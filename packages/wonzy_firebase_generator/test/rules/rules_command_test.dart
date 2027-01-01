@@ -66,6 +66,9 @@ $clubPostsBlock
 Then add it to the conditions for create and update, such as:
 
 && request.resource.data.keys().hasOnly(clubPostsFields())
+
+This limits only the names of the fields. Check also who writes, and what only
+a server may change. The README of wonzy_firebase_generator has an example.
 ''',
       err: '',
     ));

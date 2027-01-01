@@ -225,10 +225,16 @@ the marked blocks. `--check` changes nothing and exits with 1 on drift, for CI.
   in Rules. Two libraries with the same accessor are an error, but only for that block.
 - **The list** has the stored names that the package writes: the fields of the model and the
   meta fields, without the id, ignored fields and what is inside of a map. Names that
-  `MetaFields` changes at run time are passed with `--meta-field=createdAt=created_at`.
+  `MetaFields` changes at run time are passed with `--meta-field=createdAt=created_at`. One
+  that is set in `lib/` and not passed is an error. A name without a constant that confirms it
+  is a warning, because the config can be in another package.
 - **Nothing of the user is deleted.** Text outside of the blocks stays byte-identical. A marker
-  without its partner, a second block with the same name, an unknown name, or anything but the
-  function inside of a block is an error, and the file is not written.
+  without its partner, a second block with the same name, an unknown name, text that only looks
+  like a marker, or anything but the function of that block is an error, and the file is not
+  written. The new content replaces the file in one step, so a full disk cannot cut it off.
+- **The list is no protection by itself.** It contains fields such as `isDeleted`. The README
+  shows conditions for the owner and for the fields of a server, and the emulator tests use
+  that text.
 - **A collection without a block** is no error, because not every collection needs a list. The
   command prints the block to paste. A file without any block is not up to date.
 
@@ -237,7 +243,7 @@ the marked blocks. `--check` changes nothing and exits with 1 on drift, for CI.
 | 0 | Every block fits the models |
 | 1 | The file has no block, or `--check` found drift |
 | 64 | Wrong command line |
-| 65 | A mistake in the file or in a model, or a file that cannot be used |
+| 65 | A mistake in the file or in a model, a renamed meta field that is not passed, or a file that cannot be used |
 
 ## 7. Native code
 
