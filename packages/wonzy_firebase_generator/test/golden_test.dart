@@ -1,0 +1,30 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+import 'support/generated.dart';
+
+/// The models are part of the other package, where a test can run the output
+/// with the real SDK and where the lints of this repository check it.
+///
+/// After a change on purpose, `UPDATE_GOLDENS=1 dart test test/golden_test.dart`
+/// writes the files again. Read the diff.
+void main() {
+  const directory = 'test/codegen/models';
+  File file(String name) => File('../wonzy_firebase/$directory/$name');
+
+  test('the output in wonzy_firebase is up to date', () async {
+    final outputs = await generate({
+      for (final name in ['everything.dart', 'place.dart'])
+        'wonzy_firebase|$directory/$name': file(name).readAsStringSync(),
+    });
+
+    for (final name in ['everything.g.dart', 'place.g.dart']) {
+      final output = outputs['wonzy_firebase|$directory/$name'];
+      if (Platform.environment['UPDATE_GOLDENS'] == '1') {
+        file(name).writeAsStringSync(output!);
+      }
+      expect(output, file(name).readAsStringSync());
+    }
+  });
+}

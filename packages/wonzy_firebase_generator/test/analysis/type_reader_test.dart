@@ -5,13 +5,6 @@ import '../support/analysis.dart';
 /// Used as the types of fields.
 const _types = '''
 enum Color { red, green }
-enum City {
-  ankara('Ankara');
-  const City(this.name);
-  final String name;
-}
-mixin Named { String get name => 'x'; }
-enum Team with Named { red }
 enum Setting<T> { dark<bool>(), size<int>() }
 enum Range<T extends num> { low<int>() }
 
@@ -23,6 +16,29 @@ class Address {
 
 class Plain {}
 ''';
+
+const _place = {
+  'app|lib/place.dart': '''
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+@FireModel()
+class Place {
+  const Place(this.name);
+  final String name;
+}
+''',
+  'app|lib/places.dart': "export 'place.dart' hide Other;",
+  'app|lib/some.dart': "export 'place.dart' show Place;",
+  'app|lib/other.dart': '''
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+@FireModel()
+class Place {
+  const Place(this.size);
+  final int size;
+}
+''',
+  'app|lib/others.dart': "export 'others.dart'; export 'other.dart';",
+  'app|lib/plain.dart': 'class Place {}',
+};
 
 /// The spec of a field with the type [type].
 Future<String> _read(
@@ -60,8 +76,6 @@ void main() {
     'DocumentReference<Object?>': 'reference',
     'DocumentReference': 'reference',
     'Color': 'enum Color',
-    'City': 'enum City with a name',
-    'Team': 'enum Team with a name',
     'Setting<dynamic>': 'enum Setting',
     'Setting<Object?>': 'enum Setting',
     'Range<num>': 'enum Range',
@@ -121,6 +135,52 @@ class Place {
         others: others,
       ),
       'model o.Place',
+    );
+  });
+
+  group('a model is taken from an import that shows its generated code:', () {
+    const names = {
+      "import 'place.dart' show Place, PlaceFireModel;": 'Place',
+      "import 'place.dart' hide Other;": 'Place',
+      "import 'place.dart' show Place; import 'places.dart';": 'Place',
+      "import 'place.dart' show Place; import 'places.dart' as o;": 'o.Place',
+      "import 'place.dart' as a show Place; import 'place.dart' as b;":
+          'b.Place',
+      "import 'place.dart'; import 'others.dart' as o;": 'Place',
+      "import 'place.dart'; import 'others.dart' hide Place, PlaceFireModel;":
+          'Place',
+      "import 'place.dart'; import 'plain.dart' hide Place;": 'Place',
+    };
+    for (final MapEntry(key: import, value: code) in names.entries) {
+      test(import, () async {
+        expect(
+          // An alias has the same type under every import.
+          await _read(
+            'Near',
+            imports: "$import import 'near.dart';",
+            others: {
+              ..._place,
+              'app|lib/near.dart': "import 'place.dart'; typedef Near = Place;",
+            },
+          ),
+          'model $code',
+        );
+      });
+    }
+  });
+
+  test('a model hides one of the same name that its library exports', () async {
+    expect(
+      await _read(
+        'Place',
+        imports: "import 'own.dart';",
+        others: {
+          ..._place,
+          'app|lib/own.dart':
+              "export 'place.dart'; ${_place['app|lib/other.dart']}",
+        },
+      ),
+      'model Place',
     );
   });
 
@@ -269,6 +329,38 @@ class Club { const Club(this.value); final Plain value; }
             'Import it, or exclude the field with @FireField(ignore: true). A '
             'class that another generator writes cannot be the type of a '
             'field.',
+      );
+    });
+
+    for (final import in [
+      "import 'place.dart' show Place;",
+      "import 'place.dart' hide PlaceFireModel;",
+      "import 'some.dart';",
+    ]) {
+      test('a model whose generated code is hidden by "$import"', () async {
+        await expectUnsupported(
+          'Place',
+          problem:
+              'Club.value needs `PlaceFireModel`, but the import of `Place` '
+              'hides it.',
+          fix:
+              'Add `PlaceFireModel` to the `show` of the import, or of the '
+              'export.',
+          imports: import,
+          others: _place,
+        );
+      });
+    }
+
+    test('a model whose generated code has the name of another', () async {
+      await expectUnsupported(
+        'Place',
+        problem:
+            'Club.value needs `PlaceFireModel`, which is generated in '
+            'package:app/other.dart and in package:app/place.dart.',
+        fix: 'Import one of them with a prefix, or hide its `PlaceFireModel`.',
+        imports: "import 'place.dart'; import 'others.dart' hide Place;",
+        others: _place,
       );
     });
 

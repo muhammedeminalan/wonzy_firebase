@@ -23,6 +23,25 @@ import 'package:meta/meta_meta.dart';
 ///
 /// Then run `dart run build_runner build`. A model that cannot be generated is
 /// a build error that names the field. An annotation does nothing at run time.
+///
+/// A field can be a `String`, `int`, `double`, `num`, `bool`, [DateTime], an
+/// enum, a `GeoPoint`, `Blob` or `DocumentReference`, a class with
+/// [FireModel], and a `List`, `Set` or `Map<String, ...>` of these. Each of
+/// them may be nullable. Enums are stored by the name of the value.
+///
+/// Reading a document fails when a field is missing or has another type. A
+/// missing field is fine when its parameter has a default value or accepts
+/// `null`, so give a new field one of both while old documents exist.
+///
+/// Firestore stores a [DateTime] as a moment, without its time zone, and it is
+/// read in UTC. A local time is therefore not `==` to what comes back: compare
+/// with [DateTime.isAtSameMomentAs], or show it with [DateTime.toLocal].
+///
+/// The package sets the fields of `MetaFields` itself. A field with such a name
+/// is read but never written: `createdAt` and `updatedAt` in every collection,
+/// `isDeleted`, `deletedAt` and `deletedBy` only with [softDelete]. Without it
+/// they are fields like any other. Declare the times nullable, because a fresh
+/// document has no server time yet.
 @immutable
 @Target({TargetKind.classType})
 final class FireCollection {
@@ -66,6 +85,10 @@ final class FireCollection {
 /// ```
 ///
 /// A map has no document id, so a field named `id` is stored like any other.
+///
+/// The extension `AddressFireModel` is generated next to the class. A library
+/// that uses the class as the type of a field needs both, so do not hide the
+/// extension with `show` when you import or export the class.
 @immutable
 @Target({TargetKind.classType})
 final class FireModel {
