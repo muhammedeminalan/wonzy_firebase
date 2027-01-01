@@ -8,7 +8,7 @@ import 'package:meta/meta.dart';
 @immutable
 final class AuthClaims {
   /// Copies [claims], for example to return them from a fake in a test.
-  AuthClaims(Map<String, Object?> claims) : all = Map.unmodifiable(claims);
+  AuthClaims(Map<String, Object?> claims) : all = _copyOf(claims);
 
   /// Every claim, for what [value] cannot tell.
   final Map<String, Object?> all;
@@ -20,10 +20,25 @@ final class AuthClaims {
   /// The claim [name], or `null` when it is missing or is not a [T].
   ///
   /// Ask for a [num] when it is a number, because the web has no [int] of its
-  /// own, and for a `List<Object?>` when it is a list.
+  /// own, for a `List<Object?>` when it is a list, and for a
+  /// `Map<String, Object?>` when it has claims of its own.
   T? value<T extends Object>(String name) => switch (all[name]) {
     final T value => value,
     _ => null,
+  };
+
+  /// The SDK gives a nested map as a `Map<Object?, Object?>`, although a token
+  /// is JSON and has no other keys than texts.
+  static Map<String, Object?> _copyOf(Map<Object?, Object?> claims) =>
+      Map.unmodifiable({
+        for (final MapEntry(:key, :value) in claims.entries)
+          '$key': _valueOf(value),
+      });
+
+  static Object? _valueOf(Object? value) => switch (value) {
+    final Map<Object?, Object?> map => _copyOf(map),
+    final List<Object?> list => List<Object?>.unmodifiable(list.map(_valueOf)),
+    _ => value,
   };
 
   /// Only the names: a log must not collect personal data.
