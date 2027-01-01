@@ -231,20 +231,19 @@ differ per platform.
 
 ## Phase 7 — Other products (`v0.7.0`)
 
-### WF-90 Packaging decision — STOP
-Write an ADR with both options and real numbers: added plugins, app size on Android and
-iOS, minimum OS versions and required native setup. Recommendation to start from: keep
-Functions, Remote Config, App Check and Realtime Database in the package only if their cost
-is small; put Messaging, Analytics and Crashlytics in companion packages. **The owner decides.**
+### WF-90 Packaging decision
+Decided in [ADR-0006](adr/0006-companion-packages.md): Functions and Remote Config are in
+`wonzy_firebase`. Messaging, Analytics and Realtime Database are companion packages. App Check and
+Crashlytics get a guide.
 
 | Task | Branch | Scope |
 |---|---|---|
 | WF-91 | `feat/wf-91-functions` | Typed callable functions, regions, timeouts, errors |
 | WF-92 | `feat/wf-92-remote-config` | Typed parameters with defaults and live updates |
-| WF-93 | `feat/wf-93-app-check` | Activation and debug providers |
-| WF-94 | `feat/wf-94-messaging` | Permission, token, topics, open events; native badge and image notifications through `wf-native` |
-| WF-95 | `feat/wf-95-analytics-crashlytics` | Typed events; unexpected errors wired to Crashlytics |
-| WF-96 | `feat/wf-96-realtime-database` | Result, streams and paging for Realtime Database |
+| WF-93 | `docs/wf-93-app-check` | Guide: activation and debug providers, compiled by a test |
+| WF-94 | `feat/wf-94-messaging` | `wonzy_firebase_messaging`: permission, token, topics, open events; native badge and image notifications through `wf-native` |
+| WF-95 | `feat/wf-95-analytics-crashlytics` | `wonzy_firebase_analytics`: typed events. Guide: unexpected errors wired to Crashlytics |
+| WF-96 | `feat/wf-96-realtime-database` | `wonzy_firebase_database`: result, streams and paging for Realtime Database |
 | WF-97 | `chore/wf-97-release` | Release 0.7.0 |
 
 ---

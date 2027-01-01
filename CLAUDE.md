@@ -58,14 +58,18 @@ packages/
     lib/
       wonzy_firebase.dart     # exports core + firestore + annotations
       core.dart  firestore.dart  auth.dart  storage.dart  testing.dart
-      src/{annotations,core,firestore,auth,storage,testing}/
+      functions.dart  remote_config.dart
+      src/{annotations,core,firestore,auth,storage,functions,remote_config,testing}/
     example/  test/
+  wonzy_firebase_core/        # result and error types, pure Dart, shared by all
+  wonzy_firebase_<product>/   # companions: messaging, analytics, database. ADR-0006
   wonzy_firebase_generator/   # dev dependency, pure Dart
     lib/{wonzy_firebase_generator.dart,src/}  bin/  test/
 ```
 
-- `src/firestore`, `src/auth` and `src/storage` import only `src/core`, never each other.
+- The products below `src/` import only `src/core`, never each other.
 - `src/core` imports no Firebase product package. Pure Dart only.
+- A companion depends on `wonzy_firebase_core`, never on `wonzy_firebase` or another companion.
 - The generator never imports `wonzy_firebase` (it is a Flutter package). See ADR-0003.
 - Nobody imports another package's `src/`.
 - A public file appears under `lib/` only when its module ships. No empty placeholders.
