@@ -58,22 +58,28 @@ final class FirestoreReader {
     FromDoc<T> fromDoc, {
     DeletedFilter? filter,
   }) async {
-    final result = await _guard.read<DocumentSnapshot<Json>>(
-      () async {
-        final snapshot = await documentAt(collection, id).get(serverOrCache);
-        if (!snapshot.exists && snapshot.metadata.isFromCache) {
-          throw notInCache('The document is not in the local cache.');
-        }
-        return snapshot;
-      },
-      // The SDK throws when the cache does not know the document. One that does
-      // not exist here is known to be missing.
-      cache: () => documentAt(collection, id).get(cacheOnly),
-    );
+    final result = await getSnapshot(collection, id);
     return result.flatMap<T?>(
       (snapshot) => parseDocument(docFrom(snapshot), fromDoc, filter: filter),
     );
   }
+
+  /// Reads the document [id] of [collection] as it is.
+  Future<FirestoreResult<DocumentSnapshot<Json>>> getSnapshot(
+    CollectionReference<Json> collection,
+    String id,
+  ) => _guard.read(
+    () async {
+      final snapshot = await documentAt(collection, id).get(serverOrCache);
+      if (!snapshot.exists && snapshot.metadata.isFromCache) {
+        throw notInCache('The document is not in the local cache.');
+      }
+      return snapshot;
+    },
+    // The SDK throws when the cache does not know the document. One that does
+    // not exist here is known to be missing.
+    cache: () => documentAt(collection, id).get(cacheOnly),
+  );
 
   /// Turns [doc] into a model. `null` when there is none or [filter] does not
   /// let it pass.

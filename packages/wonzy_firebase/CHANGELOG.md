@@ -16,3 +16,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `PageResult` and `PageCursor`: pages that keep documents with equal sort values apart, and know whether another one follows and whether they come from the local cache.
 - Streams of documents and lists: errors are events, estimated server times, and an offline device that later learns that a list is really empty.
 - Batches of up to 500 writes, and transactions that read before they write and can be stopped with a reason.
+- `WonzyFire`, with `CollectionRef` and `SoftDeleteCollectionRef` for models written by hand: reads, queries, pages, streams and writes.
+- A memory cache for single documents, with a time limit and a size limit per collection.
