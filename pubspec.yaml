@@ -9,6 +9,7 @@ workspace:
   - packages/wonzy_firebase/example
   - packages/wonzy_firebase_core
   - packages/wonzy_firebase_generator
+  - packages/wonzy_firebase_messaging
 
 dev_dependencies:
   very_good_analysis: ^10.1.0
