@@ -2,6 +2,7 @@
 library;
 
 export 'core.dart';
+export 'src/firestore/field_rules.dart' show FieldRules;
 export 'src/firestore/fire_config.dart' show FireConfig, PageProbe;
 export 'src/firestore/fire_doc.dart' show FireDoc;
 export 'src/firestore/firestore_error.dart'

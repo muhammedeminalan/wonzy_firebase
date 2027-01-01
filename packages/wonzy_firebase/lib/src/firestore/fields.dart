@@ -37,17 +37,24 @@ base class FieldRef<V> {
   ///
   /// Values are given to the SDK as they are. For a class that it does not
   /// know, such as an enum, [encode] converts them. It is not called for
-  /// `null`.
-  const FieldRef(List<String> segments, {Object? Function(V value)? encode})
-    : _segments = segments,
-      _encode = encode;
+  /// `null`. Generated code passes the [rules] that [set] checks.
+  const FieldRef(
+    List<String> segments, {
+    Object? Function(V value)? encode,
+    FieldRules? rules,
+  }) : _segments = segments,
+       _encode = encode,
+       _rules = rules;
 
-  const FieldRef._id() : _segments = null, _encode = null;
+  const FieldRef._id() : _segments = null, _encode = null, _rules = null;
 
   /// `null` for the id of the document.
   final List<String>? _segments;
 
   final Object? Function(V value)? _encode;
+
+  /// Filters ignore it: a document may be older than a rule.
+  final FieldRules? _rules;
 
   Object? _stored(Object? value) {
     final encode = _encode;
@@ -96,7 +103,13 @@ base class FieldRef<V> {
   FireOrder descending() => FireOrder._(this, isDescending: true);
 
   /// Replaces the value.
-  FieldChange set(V value) => FieldChange._(this, _stored(value));
+  ///
+  /// When [value] breaks a rule of the model, such as `@MaxLength(20)`, the
+  /// update fails with [FirestoreErrorCode.invalidArgument] and sends nothing.
+  FieldChange set(V value) {
+    final stored = _stored(value);
+    return FieldChange._(this, stored, _rules?.problemOf(stored, '$this'));
+  }
 
   /// Removes the field from the document.
   ///
@@ -278,19 +291,24 @@ final class FireOrder {
 /// A change of one field. Create it from a [FieldRef].
 @immutable
 final class FieldChange {
-  const FieldChange._(this._field, this._value);
+  const FieldChange._(this._field, this._value, [this._problem]);
 
   final FieldRef<Object?> _field;
   final Object? _value;
 
+  /// Why the change cannot be sent, or `null`.
+  final String? _problem;
+
   /// Collects [changes] for an update of the SDK.
   ///
-  /// Throws a [FirestoreError] when two changes are about the same field, or
-  /// about a map and something in it, because only one of them could win.
+  /// Throws a [FirestoreError] when a value breaks a rule. Also when two
+  /// changes are about the same field, or about a map and something in it,
+  /// because only one of them could win.
   static Map<Object, Object?> _toUpdate(Iterable<FieldChange> changes) {
     final fields = <FieldRef<Object?>>[];
     final update = <Object, Object?>{};
-    for (final FieldChange(:_field, :_value) in changes) {
+    for (final FieldChange(:_field, :_value, :_problem) in changes) {
+      if (_problem != null) throw _invalid(_problem);
       if (_field._segments == null) {
         throw _invalid('The id of a document cannot be changed.');
       }
