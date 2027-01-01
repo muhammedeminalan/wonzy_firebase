@@ -312,6 +312,31 @@ has the limits for size and type, and who can read a URL.
 
 `firebase_storage` comes with this package too.
 
+## Functions
+
+```dart
+import 'package:wonzy_firebase/functions.dart';
+```
+
+```dart
+final joinClub = functions.callable<String, int>(
+  'joinClub',
+  encode: (clubId) => {'clubId': clubId},
+  decode: (answer) {
+    final json = answer! as Map<String, Object?>;
+    return (json['place']! as num).toInt();
+  },
+);
+
+final result = await joinClub('chess');
+```
+
+Declare a callable function once, with types, and call it like a method.
+[Functions](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/functions.md)
+explains errors, time limits and what the plugin adds to an Android app.
+
+`cloud_functions` comes with this package too.
+
 ## Guides
 
 - [Soft delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.md):
@@ -328,6 +353,8 @@ has the limits for size and type, and who can read a URL.
   every way to sign in, its platforms, and how to delete an account.
 - [Files](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/files.md):
   uploads, limits, URLs, lists.
+- [Functions](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/functions.md):
+  typed calls, errors of your own, time limits, App Check.
 - [From `cloud_firestore`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-cloud-firestore.md)
   and [from `cloud_firestore_odm`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-odm.md):
   move an app that you have.
@@ -372,6 +399,7 @@ has more packages, and what they do better.
 | `cloud_firestore` | 6.10.0 up to, not including, 8.0.0 |
 | `firebase_auth` | 6.6.1 up to, not including, 8.0.0 |
 | `firebase_storage` | 13.6.0 up to, not including, 15.0.0 |
+| `cloud_functions` | 6.5.0 up to, not including, 8.0.0 |
 | `wonzy_firebase_generator` | The same minor version as `wonzy_firebase` |
 
 Recent versions of `cloud_firestore` need a newer Flutter than this. Pub picks the newest one
