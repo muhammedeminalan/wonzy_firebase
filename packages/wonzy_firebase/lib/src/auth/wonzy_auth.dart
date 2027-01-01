@@ -5,7 +5,10 @@ import 'package:wonzy_firebase/src/auth/auth_claims.dart';
 import 'package:wonzy_firebase/src/auth/auth_config.dart';
 import 'package:wonzy_firebase/src/auth/auth_error.dart';
 import 'package:wonzy_firebase/src/auth/auth_guard.dart';
+import 'package:wonzy_firebase/src/auth/fire_credential.dart';
+import 'package:wonzy_firebase/src/auth/fire_provider.dart';
 import 'package:wonzy_firebase/src/auth/fire_user.dart';
+import 'package:wonzy_firebase/src/auth/phone_verification.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 
 /// Firebase Authentication with typed results.
@@ -106,6 +109,112 @@ final class WonzyAuth {
       () => nativeAuth.signInWithEmailAndPassword(
         email: email,
         password: password,
+      ),
+    );
+  }
+
+  /// Signs in a guest, who has an id but no way to prove who they are.
+  ///
+  /// Returns the same guest when one is signed in already, and replaces any
+  /// other user. Signing out loses the account for good. Needs the network.
+  /// Works on every platform.
+  Future<AuthResult<FireUser>> signInAnonymously() =>
+      _signIn(nativeAuth.signInAnonymously);
+
+  /// Opens the window of [provider] and signs in with the account that the user
+  /// chooses. Creates the account at the first time.
+  ///
+  /// | | Android | iOS | macOS | Web | Windows |
+  /// |---|---|---|---|---|---|
+  /// | Google | browser (1) | browser (1, 2) | no | pop-up | no |
+  /// | Apple | browser | system dialog | system dialog | pop-up | no |
+  ///
+  /// 1. The Firebase documentation only describes the `google_sign_in` plugin
+  ///    here, which shows the accounts of the device. Prefer it, and pass its
+  ///    token to [signInWithCredential].
+  /// 2. On iOS the SDK loses the code of what goes wrong after the window has
+  ///    closed, for every provider but Apple. A disabled account, no network
+  ///    and a second factor are all [AuthErrorCode.unknown] there, so nobody
+  ///    with a second factor can sign in this way. Only
+  ///    [AuthErrorCode.accountExistsWithDifferentCredential] keeps its code.
+  ///    [signInWithCredential] does not have this problem.
+  ///
+  /// Where the table says no, it fails with
+  /// [AuthErrorCode.unsupportedPlatform], and [signInWithCredential] still
+  /// works. Setup: https://firebase.google.com/docs/auth/flutter/federated-auth
+  ///
+  /// Fails with [AuthErrorCode.cancelled] when the user closes the window, with
+  /// [AuthErrorCode.accountExistsWithDifferentCredential], with
+  /// [AuthErrorCode.popupBlocked] on the web, or with
+  /// [AuthErrorCode.misconfigured]. There is no time limit, because it waits
+  /// for the user. Needs the network.
+  ///
+  /// Disable the button while this runs. On iOS and macOS, a second call for
+  /// Apple fails while the dialog of the first one is open, with the same
+  /// [AuthErrorCode.misconfigured] as a provider that is not enabled.
+  Future<AuthResult<FireUser>> signInWithProvider(FireProvider provider) =>
+      _guard.runWithUser(
+        () async => _userOf(
+          await askProvider(
+            provider,
+            popup: nativeAuth.signInWithPopup,
+            native: nativeAuth.signInWithProvider,
+          ),
+        ),
+      );
+
+  /// Signs in with a token that the app holds already. Creates the account at
+  /// the first time. Works on every platform.
+  ///
+  /// Fails with [AuthErrorCode.invalidCredentials] when the token has expired
+  /// or is for another app, with [AuthErrorCode.invalidVerificationCode] for a
+  /// wrong code from an SMS, or with
+  /// [AuthErrorCode.accountExistsWithDifferentCredential]. Needs the network.
+  Future<AuthResult<FireUser>> signInWithCredential(
+    FireCredential credential,
+  ) async {
+    if (problemOf(credential) case final problem?) return FireFailure(problem);
+    return _signIn(
+      () => nativeAuth.signInWithCredential(credential.nativeCredential),
+    );
+  }
+
+  /// Sends an SMS with a code to [phoneNumber], which needs its country code,
+  /// for example `+905551112233`.
+  ///
+  /// ```dart
+  /// switch (await auth.verifyPhoneNumber('+905551112233')) {
+  ///   case FireSuccess(data: final verification):
+  ///     final code = await askForCode(); // A screen of your app.
+  ///     await auth.signInWithCredential(verification.withCode(code));
+  ///   case FireFailure(:final error):
+  ///     showError(error.code);
+  /// }
+  /// ```
+  ///
+  /// The credential can also be linked to the signed-in user. To send another
+  /// SMS to the same number, pass the earlier verification as [resend]:
+  /// without it, Android sends none for a while.
+  ///
+  /// Works on Android, on iOS, and on the web with an invisible reCAPTCHA. On
+  /// macOS and Windows it fails with [AuthErrorCode.unsupportedPlatform].
+  /// Setup: https://firebase.google.com/docs/auth/flutter/phone-auth
+  ///
+  /// Fails with [AuthErrorCode.invalidPhoneNumber], with
+  /// [AuthErrorCode.tooManyRequests], or with [AuthErrorCode.misconfigured]
+  /// when the app cannot prove that it is the real one. There is no time limit,
+  /// because a reCAPTCHA can wait for the user. Needs the network, and an SMS
+  /// can cost money: https://firebase.google.com/pricing
+  Future<AuthResult<PhoneVerification>> verifyPhoneNumber(
+    String phoneNumber, {
+    PhoneVerification? resend,
+  }) async {
+    if (phoneNumber.isEmpty) return const FireFailure(_noPhoneNumber);
+    return _guard.runWithUser(
+      () => verifyPhone(
+        nativeAuth,
+        phoneNumber: phoneNumber,
+        resendToken: resend?.resendToken,
       ),
     );
   }
@@ -263,6 +372,11 @@ final class WonzyAuth {
   static const _noNewPassword = AuthError(
     AuthErrorCode.weakPassword,
     message: 'The password is empty.',
+  );
+
+  static const _noPhoneNumber = AuthError(
+    AuthErrorCode.invalidPhoneNumber,
+    message: 'The phone number is empty.',
   );
 
   /// The SDK types the user as nullable for a redirect without a result, which

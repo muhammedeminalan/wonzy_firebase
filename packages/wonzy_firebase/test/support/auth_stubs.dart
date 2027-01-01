@@ -72,6 +72,53 @@ class StubAuth extends Fake implements FirebaseAuth {
   }) => _signIn('signInWithEmail $email $password');
 
   @override
+  Future<UserCredential> signInAnonymously() => _signIn('signInAnonymously');
+
+  @override
+  Future<UserCredential> signInWithProvider(AuthProvider provider) =>
+      _signIn('signInWithProvider ${provider.providerId}');
+
+  @override
+  Future<UserCredential> signInWithPopup(AuthProvider provider) =>
+      _signIn('signInWithPopup ${provider.providerId}');
+
+  @override
+  Future<UserCredential> signInWithCredential(AuthCredential credential) =>
+      _signIn('signInWithCredential ${credential.providerId}');
+
+  /// The callbacks of the last [verifyPhoneNumber], for the test to call.
+  late PhoneVerificationCompleted verificationCompleted;
+  late PhoneVerificationFailed verificationFailed;
+  late PhoneCodeSent codeSent;
+  late PhoneCodeAutoRetrievalTimeout codeAutoRetrievalTimeout;
+
+  /// Called before [verifyPhoneNumber] returns, as the web does.
+  void Function()? onVerifyPhoneNumber;
+
+  @override
+  Future<void> verifyPhoneNumber({
+    required PhoneVerificationCompleted verificationCompleted,
+    required PhoneVerificationFailed verificationFailed,
+    required PhoneCodeSent codeSent,
+    required PhoneCodeAutoRetrievalTimeout codeAutoRetrievalTimeout,
+    String? phoneNumber,
+    PhoneMultiFactorInfo? multiFactorInfo,
+    String? autoRetrievedSmsCodeForTesting,
+    Duration timeout = const Duration(seconds: 30),
+    int? forceResendingToken,
+    MultiFactorSession? multiFactorSession,
+  }) {
+    this.verificationCompleted = verificationCompleted;
+    this.verificationFailed = verificationFailed;
+    this.codeSent = codeSent;
+    this.codeAutoRetrievalTimeout = codeAutoRetrievalTimeout;
+    return script.answer(
+      'verifyPhoneNumber $phoneNumber $forceResendingToken',
+      () => onVerifyPhoneNumber?.call(),
+    );
+  }
+
+  @override
   Future<void> sendPasswordResetEmail({
     required String email,
     ActionCodeSettings? actionCodeSettings,
