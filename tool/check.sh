@@ -62,7 +62,10 @@ for package in packages/*/; do
     else
       step "test $package" in_package "$package" pure_dart_tests
     fi
-    step "coverage $package" coverage "$package"
+    # A package without lib/src has no code to measure yet.
+    if [ -d "$package/lib/src" ]; then
+      step "coverage $package" coverage "$package"
+    fi
   fi
 
   if [ "$MODE" = "--release" ]; then
