@@ -66,16 +66,18 @@ final class FirestoreReader {
         }
         return snapshot;
       },
-      cache: () async {
-        final snapshot = await documentAt(collection, id).get(cacheOnly);
-        return snapshot.exists ? snapshot : null;
-      },
+      // The SDK throws when the cache does not know the document. One that does
+      // not exist here is known to be missing.
+      cache: () => documentAt(collection, id).get(cacheOnly),
     );
     return result.flatMap<T?>(
-      (snapshot) =>
-          snapshot.exists && (filter?.allows(snapshot.data() ?? {}) ?? true)
-          ? parse<T?>(snapshot, fromDoc)
-          : FireSuccess<T?, FirestoreError>(null),
+      (snapshot) => switch (docFrom(snapshot)) {
+        final doc? when filter?.allows(doc.data) ?? true => parse<T?>(
+          doc,
+          fromDoc,
+        ),
+        _ => FireSuccess<T?, FirestoreError>(null),
+      },
     );
   }
 
@@ -85,7 +87,9 @@ final class FirestoreReader {
     FromDoc<T> fromDoc,
   ) async {
     final result = await _getSnapshot(query);
-    return result.flatMap((snapshot) => parseAll(snapshot.docs, fromDoc));
+    return result.flatMap(
+      (snapshot) => parseAll(snapshot.docs.map(docFrom).nonNulls, fromDoc),
+    );
   }
 
   /// Reads the next [limit] documents of [query].
@@ -120,7 +124,7 @@ final class FirestoreReader {
         PageProbe.lookahead => found.length > limit,
         PageProbe.optimistic => found.length == limit,
       };
-      return parseAll(docs, fromDoc).map(
+      return parseAll(docs.map(docFrom).nonNulls, fromDoc).map(
         (items) => PageResult(
           items: items,
           next: hasNext ? DocumentCursor(docs.last) : null,
@@ -150,19 +154,16 @@ final class FirestoreReader {
     StackTrace.current,
   );
 
-  /// Turns [snapshot] into a model.
-  FirestoreResult<T> parse<T>(
-    DocumentSnapshot<Json> snapshot,
-    FromDoc<T> fromDoc,
-  ) {
+  /// Turns [doc] into a model.
+  FirestoreResult<T> parse<T>(FireDoc doc, FromDoc<T> fromDoc) {
     try {
-      return FireSuccess(fromDoc(FireDoc.fromSnapshot(snapshot)));
+      return FireSuccess(fromDoc(doc));
     } on Object catch (error, stackTrace) {
       return _guard.failure(
         FirestoreError(
           FirestoreErrorCode.parse,
           message: '$error',
-          path: snapshot.reference.path,
+          path: doc.path,
           cause: error,
           stackTrace: stackTrace,
         ),
@@ -171,15 +172,15 @@ final class FirestoreReader {
     }
   }
 
-  /// Turns [snapshots] into models. One that does not fit fails them all: a
+  /// Turns [docs] into models. One that does not fit fails them all: a
   /// shorter list would hide it.
   FirestoreResult<List<T>> parseAll<T>(
-    List<DocumentSnapshot<Json>> snapshots,
+    Iterable<FireDoc> docs,
     FromDoc<T> fromDoc,
   ) {
     final items = <T>[];
-    for (final snapshot in snapshots) {
-      switch (parse(snapshot, fromDoc)) {
+    for (final doc in docs) {
+      switch (parse(doc, fromDoc)) {
         case FireSuccess(:final data):
           items.add(data);
         case FireFailure(:final error):
