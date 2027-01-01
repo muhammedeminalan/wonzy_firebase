@@ -8,6 +8,7 @@ export 'src/firestore/fire_config.dart' show FireConfig, PageProbe;
 export 'src/firestore/fire_doc.dart' show FireDoc;
 export 'src/firestore/firestore_error.dart'
     show FirestoreError, FirestoreErrorCode, FirestoreResult, TransactionAbort;
+export 'src/firestore/live_pages.dart' show LivePage, LivePages;
 export 'src/firestore/meta_fields.dart' show MetaFields;
 export 'src/firestore/read_policy.dart' show ReadPolicy;
 export 'src/firestore/wonzy_fire.dart'
