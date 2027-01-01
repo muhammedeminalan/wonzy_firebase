@@ -1,3 +1,6 @@
+import 'package:cloud_firestore/cloud_firestore.dart'
+    show FieldValue, GetOptions, SetOptions, Source;
+
 import 'support.dart';
 
 void testValues(FirebaseFirestore Function() db) {
@@ -33,6 +36,57 @@ void testValues(FirebaseFirestore Function() db) {
     expect(
       (saved['createdAt']! as DateTime).difference(DateTime.now()).abs(),
       lessThan(const Duration(minutes: 1)),
+    );
+  });
+
+  test('a write of the SDK that merges', () async {
+    final fire = newFire(db());
+    final ref = newCollection(fire).nativeReference.doc('a');
+    Future<Map<String, Object?>?> merge(Map<String, Object?> fields) async {
+      (await fire.runBatch(
+        (batch) => batch.nativeBatch.set(ref, fields, SetOptions(merge: true)),
+      )).okay;
+      return (await ref.get(const GetOptions(source: Source.server))).data();
+    }
+
+    // It creates the document, and a dot is a part of the name.
+    expect(
+      await merge({
+        'n': FieldValue.increment(1),
+        'map': {'a': 1, 'b': 1},
+        'old': {'a': 1},
+        'gone': 1,
+        'a.b': 1,
+      }),
+      {
+        'n': 1,
+        'map': {'a': 1, 'b': 1},
+        'old': {'a': 1},
+        'gone': 1,
+        'a.b': 1,
+      },
+    );
+    expect(
+      await merge({
+        'n': FieldValue.increment(1),
+        'map': {
+          'a': FieldValue.delete(),
+          'c': {'d': 1},
+        },
+        'old': <String, Object?>{},
+        'gone': FieldValue.delete(),
+        'list': [1],
+      }),
+      {
+        'n': 2,
+        'map': {
+          'b': 1,
+          'c': {'d': 1},
+        },
+        'old': <String, Object?>{},
+        'a.b': 1,
+        'list': [1],
+      },
     );
   });
 

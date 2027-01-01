@@ -33,7 +33,7 @@ void main() {
     ],
     AuthErrorCode.userDisabled: ['user-disabled'],
     AuthErrorCode.tooManyRequests: ['quota-exceeded', 'too-many-requests'],
-    AuthErrorCode.network: [
+    AuthErrorCode.unavailable: [
       'network-request-failed',
       'timeout',
       'web-network-request-failed',
@@ -294,7 +294,7 @@ void main() {
   });
 
   test('an AuthError stays as it is', () {
-    const original = AuthError(AuthErrorCode.network);
+    const original = AuthError(AuthErrorCode.unavailable);
 
     expect(toAuthError(original, stack), same(original));
   });

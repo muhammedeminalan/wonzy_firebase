@@ -1,3 +1,6 @@
+// What was written shows in the next read.
+// ignore_for_file: unused_result
+
 import 'dart:async';
 import 'dart:typed_data';
 

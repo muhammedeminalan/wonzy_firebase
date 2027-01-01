@@ -30,7 +30,7 @@ switch (result) {
 
 ## Write a companion package
 
-Implement `FireError` with an enum `code`, and return `FireResult` from every call that can
+Extend `FireError` with an enum `code`, and return `FireResult` from every call that can
 fail. Depend on this package, not on `wonzy_firebase`: a dependency brings its native code into
 every app.
 

@@ -29,7 +29,11 @@ void main() {
         'uploadFile': (storage, size, type) {
           final file = File('${directory.path}/a')
             ..writeAsBytesSync(Uint8List(size));
-          return storage.uploadFile(_path, file.path, contentType: type);
+          return storage.uploadFile(
+            _path,
+            localPath: file.path,
+            contentType: type,
+          );
         },
       };
 
@@ -69,7 +73,9 @@ void main() {
       test('sends up to maxBytes and not one byte more', () async {
         final storage = WonzyStorage(
           sdk,
-          uploadPolicy: const StorageUploadPolicy(maxBytes: 10),
+          config: const StorageConfig(
+            uploadPolicy: StorageUploadPolicy(maxBytes: 10),
+          ),
         );
 
         expectSent(storage, 9, 'image/jpeg');
@@ -85,8 +91,10 @@ void main() {
       test('sends only the allowed types, letter by letter', () async {
         final storage = WonzyStorage(
           sdk,
-          uploadPolicy: const StorageUploadPolicy(
-            allowedContentTypes: {'image/jpeg', 'image/png'},
+          config: const StorageConfig(
+            uploadPolicy: StorageUploadPolicy(
+              allowedContentTypes: {'image/jpeg', 'image/png'},
+            ),
           ),
         );
 
@@ -107,9 +115,11 @@ void main() {
   test('a rejected upload says what the policy allows', () async {
     final storage = WonzyStorage(
       sdk,
-      uploadPolicy: const StorageUploadPolicy(
-        maxBytes: 1,
-        allowedContentTypes: {'image/jpeg', 'image/png'},
+      config: const StorageConfig(
+        uploadPolicy: StorageUploadPolicy(
+          maxBytes: 1,
+          allowedContentTypes: {'image/jpeg', 'image/png'},
+        ),
       ),
     );
 
@@ -137,7 +147,7 @@ void main() {
       StorageUploadPolicy(allowedContentTypes: {}),
     ]) {
       expect(
-        () => WonzyStorage(sdk, uploadPolicy: policy),
+        () => WonzyStorage(sdk, config: StorageConfig(uploadPolicy: policy)),
         throwsArgumentError,
       );
     }

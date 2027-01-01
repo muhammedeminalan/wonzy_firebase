@@ -3,7 +3,8 @@ import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 
 /// What a stored value must be like to be written.
 ///
-/// Only generated code uses it, so it can change together with the generator.
+/// Only generated code uses it. It changes in a major version only, because an
+/// app can have different minor versions of this package and the generator.
 /// The annotations `@Min`, `@Max`, `@MaxLength` and `@NotEmpty` describe the
 /// rules.
 @immutable

@@ -68,7 +68,7 @@ void main() {
           ('wrong-password', AuthErrorCode.invalidCredentials),
           ('no-such-provider', AuthErrorCode.providerNotLinked),
           ('provider-already-linked', AuthErrorCode.providerAlreadyLinked),
-          ('network-request-failed', AuthErrorCode.network),
+          ('network-request-failed', AuthErrorCode.unavailable),
         ]) {
           failWith(sdkCode);
           final result = await call();

@@ -130,7 +130,7 @@ void main() {
   });
 }
 
-final class _OtherError implements FireError {
+final class _OtherError extends FireError {
   const _OtherError();
 
   @override

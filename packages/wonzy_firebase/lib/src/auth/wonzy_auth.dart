@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/auth/auth_claims.dart';
 import 'package:wonzy_firebase/src/auth/auth_config.dart';
 import 'package:wonzy_firebase/src/auth/auth_error.dart';
@@ -12,6 +13,7 @@ import 'package:wonzy_firebase/src/auth/fire_user.dart';
 import 'package:wonzy_firebase/src/auth/phone_verification.dart';
 import 'package:wonzy_firebase/src/auth/second_factor.dart';
 import 'package:wonzy_firebase/src/auth/sign_in_throttle.dart';
+import 'package:wonzy_firebase/src/core/fire_clock.dart';
 import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// Firebase Authentication with typed results.
@@ -28,10 +30,14 @@ import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 final class WonzyAuth {
   /// Wraps [nativeAuth]. Create one and share it.
   ///
-  /// Throws an [ArgumentError] when [config] cannot work.
-  WonzyAuth(this.nativeAuth, {AuthConfig config = const AuthConfig()})
-    : _guard = AuthGuard(config),
-      _lock = SignInLock(config.throttle) {
+  /// The [clock] tells the time. Replace it to test the lock of a
+  /// `SignInThrottle`. Throws an [ArgumentError] when [config] cannot work.
+  WonzyAuth(
+    this.nativeAuth, {
+    AuthConfig config = const AuthConfig(),
+    FireClock clock = systemClock,
+  }) : _guard = AuthGuard(config),
+       _lock = SignInLock(config.throttle, clock) {
     checkAuthConfig(config);
   }
 
@@ -58,6 +64,7 @@ final class WonzyAuth {
   /// An error of the SDK is a failure event, and the stream goes on. Each
   /// listener has its own subscription to the SDK, which ends with it, so the
   /// same stream can be listened to again.
+  @useResult
   Stream<AuthResult<FireUser?>> watchUser() => Stream.multi((controller) {
     final changes = nativeAuth
         .userChanges()
@@ -84,6 +91,7 @@ final class WonzyAuth {
   /// That does not stop somebody who tries addresses by registering, because a
   /// success says that the address was free. App Check and the quotas of
   /// Firebase slow that down.
+  @useResult
   Future<AuthResult<FireUser>> registerWithEmail({
     required String email,
     required String password,
@@ -105,6 +113,7 @@ final class WonzyAuth {
   /// an unknown address alike, with [AuthErrorCode.userDisabled], with
   /// [AuthErrorCode.tooManyRequests], or with [AuthErrorCode.lockedOut] when
   /// [AuthConfig.throttle] is set. Needs the network.
+  @useResult
   Future<AuthResult<FireUser>> signInWithEmail({
     required String email,
     required String password,
@@ -127,6 +136,7 @@ final class WonzyAuth {
   /// Returns the same guest when one is signed in already, and replaces any
   /// other user. Signing out loses the account for good. Needs the network.
   /// Works on every platform.
+  @useResult
   Future<AuthResult<FireUser>> signInAnonymously() =>
       _signIn(nativeAuth.signInAnonymously);
 
@@ -161,6 +171,8 @@ final class WonzyAuth {
   /// Disable the button while this runs. On iOS and macOS, a second call for
   /// Apple fails while the dialog of the first one is open, with the same
   /// [AuthErrorCode.misconfigured] as a provider that is not enabled.
+  @experimental
+  @useResult
   Future<AuthResult<FireUser>> signInWithProvider(FireProvider provider) =>
       _guard.runWithUser(
         () async => _userOf(
@@ -179,6 +191,7 @@ final class WonzyAuth {
   /// or is for another app, with [AuthErrorCode.invalidVerificationCode] for a
   /// wrong code from an SMS, or with
   /// [AuthErrorCode.accountExistsWithDifferentCredential]. Needs the network.
+  @useResult
   Future<AuthResult<FireUser>> signInWithCredential(
     FireCredential credential,
   ) async {
@@ -217,6 +230,8 @@ final class WonzyAuth {
   /// when the app cannot prove that it is the real one. There is no time limit,
   /// because a reCAPTCHA can wait for the user. Needs the network, and an SMS
   /// can cost money: https://firebase.google.com/pricing
+  @experimental
+  @useResult
   Future<AuthResult<PhoneVerification>> verifyPhoneNumber(
     String phoneNumber, {
     PhoneVerification? resend,
@@ -241,6 +256,8 @@ final class WonzyAuth {
   /// [verifyPhoneNumber]. Also fails with [AuthErrorCode.unknown] when Android
   /// verifies the number without an SMS, which the SDK does not accept here:
   /// offer another factor then. Needs the network, and an SMS can cost money.
+  @experimental
+  @useResult
   Future<AuthResult<PhoneVerification>> sendSecondFactorCode(
     SecondFactorChallenge challenge, {
     required PhoneSecondFactor factor,
@@ -268,6 +285,8 @@ final class WonzyAuth {
   /// user can try again with the same [challenge]. When the right code fails as
   /// well, the sign-in has expired: start again with the first step. Needs the
   /// network.
+  @experimental
+  @useResult
   Future<AuthResult<FireUser>> confirmSecondFactorSms(
     SecondFactorChallenge challenge, {
     required PhoneVerification verification,
@@ -285,6 +304,8 @@ final class WonzyAuth {
   ///
   /// Works on Android, on iOS, on macOS and on the web. Fails like
   /// [confirmSecondFactorSms]. Needs the network.
+  @experimental
+  @useResult
   Future<AuthResult<FireUser>> confirmSecondFactorTotp(
     SecondFactorChallenge challenge, {
     required TotpSecondFactor factor,
@@ -316,6 +337,7 @@ final class WonzyAuth {
   ///
   /// Fails with [AuthErrorCode.tooManyRequests] when called too often, so let
   /// the user wait before sending another one. Needs the network.
+  @useResult
   Future<AuthResult<void>> sendEmailVerification() =>
       _withUser((user) => user.sendEmailVerification());
 
@@ -325,6 +347,7 @@ final class WonzyAuth {
   /// Security Rules read the id token instead, which keeps its old content for
   /// up to an hour: call [getClaims] with `forceRefresh: true` as well when a
   /// rule depends on the change. Needs the network.
+  @useResult
   Future<AuthResult<FireUser>> reload() async {
     final reloaded = await _withUser((user) => user.reload());
     return reloaded.flatMap(
@@ -340,6 +363,7 @@ final class WonzyAuth {
   /// Succeeds as well when there is no account with this address, whatever the
   /// settings of the project. Show: "If there is an account with this address,
   /// we have sent a link to it." Needs the network.
+  @useResult
   Future<AuthResult<void>> sendPasswordReset(String email) async {
     if (email.isEmpty) return const FireFailure(_noEmail);
     return _guard.run(
@@ -354,6 +378,7 @@ final class WonzyAuth {
   ///
   /// Fails with [AuthErrorCode.requiresRecentLogin] when the last sign-in is
   /// too long ago, or with [AuthErrorCode.weakPassword]. Needs the network.
+  @useResult
   Future<AuthResult<void>> changePassword(String newPassword) async {
     if (newPassword.isEmpty) return const FireFailure(_noNewPassword);
     return _withUser((user) => user.updatePassword(newPassword));
@@ -369,6 +394,7 @@ final class WonzyAuth {
   ///
   /// Fails with [AuthErrorCode.requiresRecentLogin] when the last sign-in is
   /// too long ago. Needs the network.
+  @useResult
   Future<AuthResult<void>> requestEmailChange(String newEmail) async {
     if (newEmail.isEmpty) return const FireFailure(_noEmail);
     return _withUser(
@@ -390,6 +416,8 @@ final class WonzyAuth {
   /// when another user has its address, or with
   /// [AuthErrorCode.providerAlreadyLinked]. Platforms, time limit and the other
   /// failures are those of [signInWithProvider].
+  @experimental
+  @useResult
   Future<AuthResult<FireUser>> linkWithProvider(FireProvider provider) => _link(
     (user) => askProvider(
       provider,
@@ -406,6 +434,7 @@ final class WonzyAuth {
   /// With [FireCredential.email], an address that is taken fails with
   /// [AuthErrorCode.invalidCredentials]: see [registerWithEmail]. Needs the
   /// network.
+  @useResult
   Future<AuthResult<FireUser>> linkWithCredential(
     FireCredential credential,
   ) async {
@@ -421,6 +450,7 @@ final class WonzyAuth {
   ///
   /// Without the last one the user cannot come back after signing out, so keep
   /// one. Fails with [AuthErrorCode.providerNotLinked]. Needs the network.
+  @useResult
   Future<AuthResult<FireUser>> unlink(String providerId) =>
       _withUser((user) async => fireUserOf(await user.unlink(providerId)));
 
@@ -430,6 +460,8 @@ final class WonzyAuth {
   /// Fails with [AuthErrorCode.userMismatch] when the user chooses another
   /// account; the session stays as it was. Platforms, time limit and the other
   /// failures are those of [signInWithProvider].
+  @experimental
+  @useResult
   Future<AuthResult<void>> reauthenticateWithProvider(FireProvider provider) =>
       _reauthenticate(
         (user) => askProvider(
@@ -450,6 +482,7 @@ final class WonzyAuth {
   ///
   /// Windows needs `firebase_auth` 6.7.0. Before it, the SDK never answers
   /// after a right password, and this fails with [AuthErrorCode.timeout].
+  @useResult
   Future<AuthResult<void>> reauthenticateWithCredential(
     FireCredential credential,
   ) async {
@@ -474,6 +507,7 @@ final class WonzyAuth {
   ///
   /// Fails with [AuthErrorCode.requiresRecentLogin] when the last sign-in is
   /// too long ago. Needs the network.
+  @useResult
   Future<AuthResult<void>> deleteAccount() =>
       _withUser((user) => user.delete());
 
@@ -495,7 +529,7 @@ final class WonzyAuth {
   ///
   /// Fails with [AuthErrorCode.unauthenticated] when nobody is signed in or the
   /// session was ended elsewhere. Works offline while the kept token is valid,
-  /// and fails with [AuthErrorCode.network] after that.
+  /// and fails with [AuthErrorCode.unavailable] after that.
   ///
   /// Two platforms need a later SDK than this package does:
   ///
@@ -503,6 +537,7 @@ final class WonzyAuth {
   ///   the claims, and this fails with [AuthErrorCode.unsupportedPlatform].
   /// - Android needs 7.1.0 to say that the session was ended. Before it, that
   ///   is [AuthErrorCode.unknown], because the SDK loses the code.
+  @useResult
   Future<AuthResult<AuthClaims>> getClaims({bool forceRefresh = false}) =>
       _withUser((user) async {
         final token = await user.getIdTokenResult(forceRefresh);

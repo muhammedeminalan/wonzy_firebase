@@ -8,6 +8,8 @@ typedef AuthResult<T> = FireResult<T, AuthError>;
 ///
 /// No code says whether an account exists, except to somebody who has proven
 /// to own it. The one exception is [userDisabled].
+///
+/// A minor version can add values, so end a `switch` with `_`.
 enum AuthErrorCode {
   /// The account is not accepted as it was given.
   ///
@@ -47,9 +49,9 @@ enum AuthErrorCode {
   lockedOut,
 
   /// The server cannot be reached. Ask to check the connection.
-  network,
+  unavailable,
 
-  /// The server did not answer in time. Show the same as for [network].
+  /// The server did not answer in time. Show the same as for [unavailable].
   ///
   /// That does not stop the call. It may still get through later, and a sign-in
   /// then signs the user in, even after a `signOut()`. Only this package
@@ -142,7 +144,7 @@ enum AuthErrorCode {
 }
 
 /// A failed Auth call. Switch on [code].
-final class AuthError implements FireError {
+final class AuthError extends FireError {
   /// Creates an error, for example to return a failure from a fake in a test.
   const AuthError(
     this.code, {
@@ -201,7 +203,7 @@ final class AuthError implements FireError {
     AuthErrorCode.userDisabled ||
     AuthErrorCode.tooManyRequests ||
     AuthErrorCode.lockedOut ||
-    AuthErrorCode.network ||
+    AuthErrorCode.unavailable ||
     AuthErrorCode.timeout ||
     AuthErrorCode.requiresRecentLogin ||
     AuthErrorCode.unauthenticated ||

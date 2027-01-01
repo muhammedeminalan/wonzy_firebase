@@ -1,5 +1,5 @@
 import 'package:wonzy_firebase_generator/src/analysis/meta_names_reader.dart';
-import 'package:wonzy_firebase_generator/src/rules/written_fields.dart';
+import 'package:wonzy_firebase_generator/src/specs.dart';
 
 /// Compares the names on the command line with those in the code.
 final class MetaNames {

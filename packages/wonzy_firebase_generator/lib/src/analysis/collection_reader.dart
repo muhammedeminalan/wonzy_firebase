@@ -32,12 +32,27 @@ CollectionSpec readCollection(
     );
   }
   _checkAccessor(element, name, scope);
+  final softDelete = annotation.getField('softDelete')?.toBoolValue() ?? false;
   return CollectionSpec(
     path: path,
-    softDelete: annotation.getField('softDelete')?.toBoolValue() ?? false,
+    softDelete: softDelete,
     accessor: name,
+    metaFields: [
+      ..._timesOf(annotation.getField('times')),
+      if (softDelete) ...[
+        MetaField.isDeleted,
+        MetaField.deletedAt,
+        MetaField.deletedBy,
+      ],
+    ],
   );
 }
+
+/// The fields of [times], a value of `FireTimes`.
+List<MetaField> _timesOf(DartObject? times) => [
+  if (times?.getField('hasCreated')?.toBoolValue() ?? true) MetaField.createdAt,
+  if (times?.getField('hasUpdated')?.toBoolValue() ?? true) MetaField.updatedAt,
+];
 
 /// Ends the messages about accessors.
 const _chooseAccessor =

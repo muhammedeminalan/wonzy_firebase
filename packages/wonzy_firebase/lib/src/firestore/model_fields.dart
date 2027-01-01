@@ -4,7 +4,7 @@ part of 'wonzy_fire.dart';
 ///
 /// The generator creates it. [V] is the type of the field in the model, such as
 /// `List<String>` or `Set<int>?`.
-base class ListFieldRef<E, V extends Iterable<E>?> extends FieldRef<V> {
+final class ListFieldRef<E, V extends Iterable<E>?> extends FieldRef<V> {
   /// Creates a reference. [encodeItem] converts one item, as `encode` of
   /// [FieldRef.new] does for a whole value. It is not called for `null`.
   ListFieldRef(
@@ -109,6 +109,7 @@ extension TimeFieldChanges on FieldRef<DateTime?> {
 ///
 /// A whole map cannot have the time of the server. Set the map first, and
 /// then the time in another update.
+@reopen
 abstract base class MapFieldRef<V> extends FieldRef<V> {
   /// Lets generated code extend this class.
   const MapFieldRef(super.segments, {super.encode, super.rules});

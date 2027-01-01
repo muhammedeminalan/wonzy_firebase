@@ -77,7 +77,7 @@ void main() {
         for (final (sdkCode, code) in const [
           ('requires-recent-login', AuthErrorCode.requiresRecentLogin),
           ('user-not-found', AuthErrorCode.unauthenticated),
-          ('network-request-failed', AuthErrorCode.network),
+          ('network-request-failed', AuthErrorCode.unavailable),
           ('weak-password', AuthErrorCode.weakPassword),
         ]) {
           failWith(sdkCode);
@@ -134,7 +134,7 @@ void main() {
       for (final (sdkCode, code) in const [
         ('invalid-email', AuthErrorCode.invalidEmail),
         ('too-many-requests', AuthErrorCode.tooManyRequests),
-        ('network-request-failed', AuthErrorCode.network),
+        ('network-request-failed', AuthErrorCode.unavailable),
       ]) {
         failWith(sdkCode);
         final result = await auth.sendPasswordReset(_email);

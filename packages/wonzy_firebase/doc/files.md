@@ -8,9 +8,11 @@ import 'package:wonzy_firebase/storage.dart';
 ```dart
 final storage = WonzyStorage(
   FirebaseStorage.instance,
-  uploadPolicy: const StorageUploadPolicy(
-    maxBytes: 5 * 1024 * 1024,
-    allowedContentTypes: {'image/jpeg', 'image/png'},
+  config: const StorageConfig(
+    uploadPolicy: StorageUploadPolicy(
+      maxBytes: 5 * 1024 * 1024,
+      allowedContentTypes: {'image/jpeg', 'image/png'},
+    ),
   ),
 );
 ```
@@ -52,7 +54,7 @@ queued while the device is offline, unlike a write to Firestore.
 ## Show a file
 
 ```dart
-final url = await storage.downloadUrl(path);
+final url = await storage.getDownloadUrl(path);
 ```
 
 Whoever has this URL can read the file, also without signing in and whatever your Security Rules
@@ -64,7 +66,7 @@ another `maxBytes`.
 ## List and delete
 
 ```dart
-final page = await storage.list('users/$userId', limit: 20);
+final page = await storage.getPage('users/$userId', limit: 20);
 for (final entry in page.dataOrNull?.items ?? const <StorageEntry>[]) {
   print(entry.path);
 }

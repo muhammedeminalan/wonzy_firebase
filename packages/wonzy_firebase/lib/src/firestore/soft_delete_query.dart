@@ -12,18 +12,22 @@ final class SoftDeleteQuery<T extends Object, F extends TypedFields>
 base mixin _LiveDocuments<T extends Object, F extends TypedFields>
     on FireQuery<T, F> {
   @override
+  @useResult
   SoftDeleteQuery<T, F> where(FireFilter Function(F fields) filter) =>
       SoftDeleteQuery._(super.where(filter));
 
   @override
+  @useResult
   SoftDeleteQuery<T, F> orderBy(FireOrder Function(F fields) order) =>
       SoftDeleteQuery._(super.orderBy(order));
 
   @override
+  @useResult
   SoftDeleteQuery<T, F> limit(int count) =>
       SoftDeleteQuery._(super.limit(count));
 
   @override
+  @useResult
   SoftDeleteQuery<T, F> limitToLast(int count) =>
       SoftDeleteQuery._(super.limitToLast(count));
 
@@ -33,6 +37,7 @@ base mixin _LiveDocuments<T extends Object, F extends TypedFields>
   /// [FirestoreErrorCode.invalidArgument].
   ///
   /// It works and fails as [updateAll] does.
+  @useResult
   Future<FirestoreResult<BulkReceipt>> softDeleteAll({
     required String actorId,
   }) => _writeAll(() {
@@ -50,23 +55,28 @@ final class DeletedQuery<T extends Object, F extends TypedFields>
   DeletedQuery._(super.query) : super._of();
 
   @override
+  @useResult
   DeletedQuery<T, F> where(FireFilter Function(F fields) filter) =>
       DeletedQuery._(super.where(filter));
 
   @override
+  @useResult
   DeletedQuery<T, F> orderBy(FireOrder Function(F fields) order) =>
       DeletedQuery._(super.orderBy(order));
 
   @override
+  @useResult
   DeletedQuery<T, F> limit(int count) => DeletedQuery._(super.limit(count));
 
   @override
+  @useResult
   DeletedQuery<T, F> limitToLast(int count) =>
       DeletedQuery._(super.limitToLast(count));
 
   /// Undoes the soft delete of every document that matches.
   ///
   /// It works and fails as [updateAll] does.
+  @useResult
   Future<FirestoreResult<BulkReceipt>> restoreAll() => _writeAll(
     () =>
         (batch, collection, id) => batch.restore(collection, id, _payloads),

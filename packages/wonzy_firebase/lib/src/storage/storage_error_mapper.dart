@@ -90,7 +90,8 @@ StorageErrorCode storageErrorCodeOf(String code) => switch (code) {
   'quota-exceeded' => StorageErrorCode.quotaExceeded,
   'invalid-checksum' || 'server-file-wrong-size' => StorageErrorCode.corrupted,
   // The first one is for a list on Windows.
-  'unimplemented' || 'unsupported-environment' => StorageErrorCode.unsupported,
+  'unimplemented' ||
+  'unsupported-environment' => StorageErrorCode.unsupportedPlatform,
   // 'app-deleted', 'internal-error', 'no-download-url', 'unknown', 'UNKNOWN'
   // and whatever a later SDK adds.
   _ => StorageErrorCode.unknown,

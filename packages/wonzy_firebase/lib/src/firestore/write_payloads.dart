@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:wonzy_firebase/src/core/fire_times.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 import 'package:wonzy_firebase/src/firestore/meta_fields.dart';
@@ -9,11 +10,16 @@ import 'package:wonzy_firebase/src/firestore/meta_fields.dart';
 /// guarded call, which turns that into a failure before anything is sent.
 final class WritePayloads {
   /// Creates the payloads of one collection.
-  const WritePayloads(this._meta, {required bool softDelete})
-    : _softDelete = softDelete;
+  const WritePayloads(
+    this._meta, {
+    required bool softDelete,
+    FireTimes times = FireTimes.both,
+  }) : _softDelete = softDelete,
+       _times = times;
 
   final MetaPayloads _meta;
   final bool _softDelete;
+  final FireTimes _times;
 
   /// For a document that is written as a whole.
   ///
@@ -22,7 +28,7 @@ final class WritePayloads {
   Json create(Json fields) => {
     for (final MapEntry(:key, :value) in fields.entries)
       if (!_isMeta(key)) key: value,
-    ..._meta.create(softDelete: _softDelete),
+    ..._meta.create(softDelete: _softDelete, times: _times),
   };
 
   /// For a change of some fields of an existing document.
@@ -35,6 +41,30 @@ final class WritePayloads {
         message: 'There is no field to update.',
       );
     }
+    return {..._checked(changes), ..._meta.update(times: _times)};
+  }
+
+  /// For a soft delete by [actorId], with [changes] as for [update].
+  Map<Object, Object?> softDelete({
+    required String actorId,
+    Map<Object, Object?> changes = const {},
+  }) => actorId.trim().isEmpty
+      ? throw const FirestoreError(
+          FirestoreErrorCode.invalidArgument,
+          message: 'actorId must say who deletes the document.',
+        )
+      : {
+          ..._checked(changes),
+          ..._meta.softDelete(actorId: actorId, times: _times),
+        };
+
+  /// For undoing a soft delete, with [changes] as for [update].
+  Map<Object, Object?> restore([Map<Object, Object?> changes = const {}]) => {
+    ..._checked(changes),
+    ..._meta.restore(times: _times),
+  };
+
+  Map<Object, Object?> _checked(Map<Object, Object?> changes) {
     for (final key in changes.keys) {
       final field = switch (key) {
         FieldPath(:final components) => components.first,
@@ -47,24 +77,13 @@ final class WritePayloads {
         );
       }
     }
-    return {...changes, ..._meta.update()};
+    return changes;
   }
-
-  /// For a soft delete by [actorId].
-  Json softDelete({required String actorId}) => actorId.trim().isEmpty
-      ? throw const FirestoreError(
-          FirestoreErrorCode.invalidArgument,
-          message: 'actorId must say who deletes the document.',
-        )
-      : _meta.softDelete(actorId: actorId);
-
-  /// For undoing a soft delete.
-  Json restore() => _meta.restore();
 
   bool _isMeta(String field) {
     final names = _meta.fields;
-    return field == names.createdAt ||
-        field == names.updatedAt ||
+    return _times.hasCreated && field == names.createdAt ||
+        _times.hasUpdated && field == names.updatedAt ||
         _softDelete &&
             (field == names.isDeleted ||
                 field == names.deletedAt ||

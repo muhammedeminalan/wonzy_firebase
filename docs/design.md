@@ -59,7 +59,7 @@ final class FireFailure<T, E extends FireError> extends FireResult<T, E> { final
 Helpers: `isSuccess`, `dataOrNull`, `errorOrNull`, `fold`, `map`, `flatMap`.
 
 ```dart
-abstract interface class FireError {
+abstract base class FireError {
   String? get message;       // raw SDK text, for logs only
   Object? get cause;
   StackTrace? get stackTrace;
@@ -115,9 +115,11 @@ final class WriteReceipt {
 ### 4.2 Soft delete
 
 Meta fields, renameable through `MetaFields`: `createdAt`, `updatedAt`, `isDeleted`,
-`deletedAt`, `deletedBy`. Times come from the server.
+`deletedAt`, `deletedBy`. Times come from the server. `FireTimes` says for each collection
+which of `createdAt` and `updatedAt` are written; what is left out is an ordinary field.
 
-- `softDelete(id, actorId:)` and `restore(id)` write only the meta fields.
+- `softDelete(id, actorId:)` and `restore(id)` write only the meta fields, and the `changes` that
+  the caller adds to the same write.
 - Restore writes `null` to `deletedAt` and `deletedBy`; it does not remove the keys, so
   Rules can check them.
 - Queries of a soft-delete collection exclude deleted documents by default.

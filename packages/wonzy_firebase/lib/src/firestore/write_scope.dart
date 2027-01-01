@@ -22,6 +22,17 @@ abstract base class WriteScope {
 
   bool _isOpen = true;
 
+  /// Whether the caller got the object of the SDK, and may have written with
+  /// it.
+  bool get isNativeUsed => _isNativeUsed;
+  bool _isNativeUsed = false;
+
+  /// Hands over the object of the SDK that this scope wraps.
+  N giveNative<N>(N native) => attempt(() {
+    _isNativeUsed = true;
+    return native;
+  });
+
   /// Passes a write on to the SDK.
   void sendSet(DocumentReference<Json> ref, Json data);
 
@@ -62,24 +73,34 @@ abstract base class WriteScope {
     (ref) => sendUpdate(ref, payloads.update(changes)),
   );
 
-  /// Marks the document [id] as deleted by [actorId]. It must exist.
+  /// Marks the document [id] as deleted by [actorId], and applies [changes].
+  /// It must exist.
   void softDelete(
     CollectionReference<Json> collection,
     String id,
     WritePayloads payloads, {
     required String actorId,
+    Map<Object, Object?> changes = const {},
   }) => _write(
     collection,
     id,
-    (ref) => sendUpdate(ref, payloads.softDelete(actorId: actorId)),
+    (ref) => sendUpdate(
+      ref,
+      payloads.softDelete(actorId: actorId, changes: changes),
+    ),
   );
 
   /// Undoes a soft delete of the document [id], which must exist.
   void restore(
     CollectionReference<Json> collection,
     String id,
-    WritePayloads payloads,
-  ) => _write(collection, id, (ref) => sendUpdate(ref, payloads.restore()));
+    WritePayloads payloads, {
+    Map<Object, Object?> changes = const {},
+  }) => _write(
+    collection,
+    id,
+    (ref) => sendUpdate(ref, payloads.restore(changes)),
+  );
 
   /// Deletes the document [id] for good.
   void hardDelete(CollectionReference<Json> collection, String id) =>
@@ -146,6 +167,9 @@ final class BatchScope extends WriteScope {
   static const maxWrites = 500;
 
   final WriteBatch _batch;
+
+  /// The batch of the SDK.
+  WriteBatch get native => giveNative(_batch);
 
   @override
   void checkWrite() {

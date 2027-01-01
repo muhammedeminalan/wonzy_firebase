@@ -31,6 +31,7 @@ void main() {
     for (final (name, creates, updates) in const [
       ('clubs', ['add', 'set'], ['update', 'softDelete', 'restore']),
       ('clubPosts', ['set a post'], ['update a post']),
+      ('log', ['set an entry'], ['update an entry']),
     ]) {
       final writes = {
         for (final write in app.writes)

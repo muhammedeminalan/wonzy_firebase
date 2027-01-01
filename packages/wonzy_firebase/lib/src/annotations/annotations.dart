@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:meta/meta_meta.dart';
+import 'package:wonzy_firebase/src/core/fire_times.dart';
 
 /// Generates the code that reads and writes the documents of a collection.
 ///
@@ -38,8 +39,8 @@ import 'package:meta/meta_meta.dart';
 /// with [DateTime.isAtSameMomentAs], or show it with [DateTime.toLocal].
 ///
 /// The package sets the fields of `MetaFields` itself. A field with such a name
-/// is read but never written: `createdAt` and `updatedAt` in every collection,
-/// `isDeleted`, `deletedAt` and `deletedBy` only with [softDelete]. Without it
+/// is read but never written: `createdAt` and `updatedAt` as [times] says,
+/// `isDeleted`, `deletedAt` and `deletedBy` only with [softDelete]. Otherwise
 /// they are fields like any other. Declare the times nullable, because a fresh
 /// document has no server time yet. Another type, such as an `int createdAt`,
 /// is a build error, also when `FireConfig` gives the field of the package
@@ -51,7 +52,12 @@ import 'package:meta/meta_meta.dart';
 @Target({TargetKind.classType})
 final class FireCollection {
   /// Describes a collection.
-  const FireCollection(this.path, {this.softDelete = false, this.accessor});
+  const FireCollection(
+    this.path, {
+    this.softDelete = false,
+    this.accessor,
+    this.times = FireTimes.both,
+  });
 
   /// Where the documents are, such as `clubs`.
   ///
@@ -81,6 +87,13 @@ final class FireCollection {
   /// libraries have the same name. Dart reports it as an ambiguous extension
   /// member where both are imported and the name is used.
   final String? accessor;
+
+  /// Which times the package writes into every document.
+  ///
+  /// ```dart
+  /// @FireCollection('log', times: FireTimes.created)
+  /// ```
+  final FireTimes times;
 }
 
 /// Generates the code that reads and writes a map inside a document.

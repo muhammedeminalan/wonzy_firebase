@@ -17,10 +17,10 @@ void main() {
   });
 
   test('toString shows what is known', () {
-    const short = AuthError(AuthErrorCode.network);
+    const short = AuthError(AuthErrorCode.unavailable);
     const long = AuthError(AuthErrorCode.unknown, message: 'odd');
 
-    expect('$short', 'AuthError(network)');
+    expect('$short', 'AuthError(unavailable)');
     expect('$long', 'AuthError(unknown, message: odd)');
   });
 }

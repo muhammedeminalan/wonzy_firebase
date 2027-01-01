@@ -60,29 +60,33 @@ final class FirestoreWriter {
     (ref) => ref.update(payloads.update(changes)),
   );
 
-  /// Marks the document [id] as deleted by [actorId]. It must exist.
+  /// Marks the document [id] as deleted by [actorId], and applies [changes].
+  /// It must exist.
   Future<FirestoreResult<WriteReceipt>> softDelete(
     CollectionReference<Json> collection,
     String id,
     WritePayloads payloads, {
     required String actorId,
+    Map<Object, Object?> changes = const {},
   }) => _send(
     FireOperation.softDelete,
     collection,
     id,
-    (ref) => ref.update(payloads.softDelete(actorId: actorId)),
+    (ref) =>
+        ref.update(payloads.softDelete(actorId: actorId, changes: changes)),
   );
 
   /// Undoes a soft delete of the document [id], which must exist.
   Future<FirestoreResult<WriteReceipt>> restore(
     CollectionReference<Json> collection,
     String id,
-    WritePayloads payloads,
-  ) => _send(
+    WritePayloads payloads, {
+    Map<Object, Object?> changes = const {},
+  }) => _send(
     FireOperation.restore,
     collection,
     id,
-    (ref) => ref.update(payloads.restore()),
+    (ref) => ref.update(payloads.restore(changes)),
   );
 
   /// Deletes the document [id] for good. A missing document is a success.

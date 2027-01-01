@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/core/fire_clock.dart';
+import 'package:wonzy_firebase/src/core/fire_times.dart';
 import 'package:wonzy_firebase/src/core/read_cache.dart';
 import 'package:wonzy_firebase/src/firestore/batch_runner.dart';
 import 'package:wonzy_firebase/src/firestore/bulk_writer.dart';
@@ -145,6 +146,7 @@ final class WonzyFire {
   /// is queued while the device is offline.
   ///
   /// Throws a [StateError] when the batch is used after [body] has ended.
+  @useResult
   Future<FirestoreResult<WriteReceipt>> runBatch(
     void Function(FireBatch batch) body,
   ) => _batches.run((scope) => body(FireBatch._(this, scope)));
@@ -161,24 +163,36 @@ final class WonzyFire {
   /// });
   /// ```
   ///
-  /// Every read must come before the first write. [body] can run several times,
-  /// so it must not change anything but the database. To stop, throw a
+  /// Every read must come before the first write. [body] runs again when a
+  /// document that it read has changed meanwhile, up to [maxAttempts] times. So
+  /// it must not change anything but the database. To stop, throw a
   /// [TransactionAbort]; its reason arrives in [FirestoreError.reason].
   ///
-  /// A transaction needs the server: offline it fails. After
+  /// All attempts together have [FireConfig.readTimeout]. A transaction needs
+  /// the server: offline it fails. After
   /// [FirestoreErrorCode.timeout] it may still be applied, so read again what
   /// it was about, with [ReadPolicy.serverOnly].
   ///
-  /// Throws a [StateError] when [body] reads after a write, or uses the
-  /// transaction after it has ended.
+  /// Throws a [StateError] when [body] reads after a write, unless the write
+  /// went to [FireTransaction.nativeTransaction], or uses the
+  /// transaction after it has ended, and an [ArgumentError] when [maxAttempts]
+  /// is not positive.
+  @useResult
   Future<FirestoreResult<R>> runTransaction<R>(
-    Future<R> Function(FireTransaction transaction) body,
-  ) => TransactionRunner(
-    nativeFirestore,
-    _guard,
-    config.readTimeout,
-    _onWrite,
-  ).run((scope) => body(FireTransaction._(this, scope)));
+    Future<R> Function(FireTransaction transaction) body, {
+    int maxAttempts = 5,
+  }) {
+    if (maxAttempts < 1) {
+      throw ArgumentError.value(maxAttempts, 'maxAttempts', 'must be positive');
+    }
+    return TransactionRunner(
+      nativeFirestore,
+      _guard,
+      _onWrite,
+      timeout: config.readTimeout,
+      maxAttempts: maxAttempts,
+    ).run((scope) => body(FireTransaction._(this, scope)));
+  }
 
   /// Forgets every document in memory. Call it when the user signs out.
   ///

@@ -54,7 +54,7 @@ enum RemoteConfigErrorCode {
 }
 
 /// A failure of Remote Config. Switch on [code].
-final class RemoteConfigError implements FireError {
+final class RemoteConfigError extends FireError {
   /// Creates an error, for example to return a failure from a fake in a test.
   const RemoteConfigError(
     this.code, {

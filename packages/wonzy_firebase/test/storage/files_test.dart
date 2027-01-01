@@ -36,7 +36,7 @@ void main() {
         'updatedTimeMillis': 2000,
       });
 
-      final info = (await storage.metadata(_path)).dataOrNull;
+      final info = (await storage.getFileInfo(_path)).dataOrNull;
 
       expect(info?.path, _path);
       expect(info?.sizeBytes, 1234);
@@ -51,7 +51,7 @@ void main() {
     test('has the path without a slash at the start', () async {
       sdk.at(_path).onGetMetadata = () async => StubFullMetadata({'size': 1});
 
-      final info = (await storage.metadata('/$_path')).dataOrNull;
+      final info = (await storage.getFileInfo('/$_path')).dataOrNull;
 
       expect(info?.path, _path);
     });
@@ -59,7 +59,7 @@ void main() {
     test('works for a file that only has a size', () async {
       sdk.at(_path).onGetMetadata = () async => StubFullMetadata({'size': 0});
 
-      final info = (await storage.metadata(_path)).dataOrNull;
+      final info = (await storage.getFileInfo(_path)).dataOrNull;
 
       expect(info?.sizeBytes, 0);
       expect(info?.contentType, isNull);
@@ -72,17 +72,17 @@ void main() {
     test('does not take a missing size for an empty file', () async {
       sdk.at(_path).onGetMetadata = () async => StubFullMetadata({});
 
-      final result = await storage.metadata(_path);
+      final result = await storage.getFileInfo(_path);
 
       expect(result.errorOrNull?.code, StorageErrorCode.unknown);
     });
   });
 
-  test('downloadUrl is the URL of the SDK', () async {
+  test('getDownloadUrl is the URL of the SDK', () async {
     sdk.at(_path).onGetDownloadUrl = () async => 'https://host/o/a?token=t';
 
     expect(
-      await storage.downloadUrl(_path),
+      await storage.getDownloadUrl(_path),
       const FireSuccess<String, StorageError>('https://host/o/a?token=t'),
     );
   });
@@ -264,8 +264,8 @@ void main() {
   });
 
   final calls = <String, Future<StorageResult<Object?>> Function(String path)>{
-    'metadata': (path) => storage.metadata(path),
-    'downloadUrl': (path) => storage.downloadUrl(path),
+    'metadata': (path) => storage.getFileInfo(path),
+    'downloadUrl': (path) => storage.getDownloadUrl(path),
     'downloadBytes': (path) => storage.downloadBytes(path),
     'hardDelete': (path) => storage.hardDelete(path),
   };

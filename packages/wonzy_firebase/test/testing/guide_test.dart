@@ -1,4 +1,7 @@
 // The code of doc/testing.md, compiled and run.
+//
+// The examples show the call, and leave out what to do with its result.
+// ignore_for_file: unused_result
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

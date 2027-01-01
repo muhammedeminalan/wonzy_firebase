@@ -7,6 +7,8 @@ typedef FunctionsResult<T> = FireResult<T, FunctionsError>;
 ///
 /// Your function chooses most of these itself with `throw new HttpsError(...)`.
 /// The comments say when Firebase or this package uses them.
+///
+/// A minor version can add values, so end a `switch` with `_`.
 enum FunctionsErrorCode {
   /// The call was cancelled.
   cancelled,
@@ -96,7 +98,7 @@ enum FunctionsErrorCode {
 }
 
 /// A failed call of a function. Switch on [code].
-final class FunctionsError implements FireError {
+final class FunctionsError extends FireError {
   /// Creates an error, for example to return a failure from a fake in a test.
   const FunctionsError(
     this.code, {

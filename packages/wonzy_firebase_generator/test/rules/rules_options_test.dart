@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:wonzy_firebase_generator/src/rules/rules_command.dart';
 import 'package:wonzy_firebase_generator/src/rules/rules_options.dart';
-import 'package:wonzy_firebase_generator/src/rules/written_fields.dart';
+import 'package:wonzy_firebase_generator/src/specs.dart';
 
 void main() {
   test('reads the file and the names', () {

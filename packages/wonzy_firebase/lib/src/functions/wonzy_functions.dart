@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/functions/functions_config.dart';
 import 'package:wonzy_firebase/src/functions/functions_error.dart';
 import 'package:wonzy_firebase/src/functions/functions_error_mapper.dart';
@@ -169,6 +170,7 @@ final class FireCallable<In, Out> {
   /// effects: after [FunctionsErrorCode.unavailable] and
   /// [FunctionsErrorCode.deadlineExceeded] nobody knows whether it ran. Each
   /// request that reaches the function costs an invocation.
+  @useResult
   Future<FunctionsResult<Out>> call(In request) async {
     final Object? data;
     try {

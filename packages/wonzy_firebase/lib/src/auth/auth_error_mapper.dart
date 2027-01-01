@@ -114,7 +114,7 @@ AuthErrorCode authErrorCodeOf(String code) => switch (code) {
   // 'timeout' is the one of the browser. AuthErrorCode.timeout is our own.
   'network-request-failed' ||
   'web-network-request-failed' ||
-  'timeout' => AuthErrorCode.network,
+  'timeout' => AuthErrorCode.unavailable,
   'requires-recent-login' => AuthErrorCode.requiresRecentLogin,
   'no-current-user' ||
   'no-signed-in-user' ||

@@ -47,6 +47,7 @@ void main() {
               probe: probe,
               after: after,
               path: 'clubs',
+              order: 'clubs, rank ascending',
             )).dataOrNull!;
             pages.add(page);
             after = page.next;
@@ -75,6 +76,7 @@ void main() {
     FirestoreReader? by,
     FromDoc<String> fromDoc = _id,
     int limit = limit,
+    String order = 'clubs, rank ascending',
   }) => (by ?? reader).getPage(
     query,
     fromDoc,
@@ -82,6 +84,7 @@ void main() {
     probe: probe,
     after: after,
     path: 'clubs',
+    order: order,
   );
 
   StubQuery answers(List<String> ids, {bool isFromCache = false}) => StubQuery(
@@ -181,6 +184,20 @@ void main() {
 
     expect(result.errorOrNull?.code, FirestoreErrorCode.parse);
     expect(result.errorOrNull?.path, 'clubs/b');
+  });
+
+  test('a cursor belongs to its collection and order', () async {
+    final after = (await page(answers(['a', 'b', 'c', 'd']))).dataOrNull?.next;
+
+    for (final order in ['clubs, name ascending', 'posts, rank ascending']) {
+      final result = await page(
+        StubQuery(onGet: (_) => fail('the SDK must not be called')),
+        after: after,
+        order: order,
+      );
+
+      expect(result.errorOrNull?.code, FirestoreErrorCode.invalidArgument);
+    }
   });
 
   for (final (label, limit, cursor) in [

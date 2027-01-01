@@ -1,7 +1,7 @@
 // The code of the two migration guides, compiled and run.
 //
 // The code prints, as examples do.
-// ignore_for_file: avoid_print
+// ignore_for_file: avoid_print, unused_result
 
 import 'dart:io';
 
@@ -135,6 +135,12 @@ void main() {
     await fire.clubs.update(id, (c) => [c.memberCount.increment(1)]);
     expect(await stored(), containsPair('name', 'Go'));
     expect(await stored(), containsPair('memberCount', 13));
+    await fire.runBatch(
+      (batch) => batch.nativeBatch.set(fire.clubs.nativeReference.doc(id), {
+        'memberCount': FieldValue.increment(1),
+      }, SetOptions(merge: true)),
+    );
+    expect(await stored(), containsPair('memberCount', 14));
 
     await fire.clubs.add(club);
     final big = await fire.clubs

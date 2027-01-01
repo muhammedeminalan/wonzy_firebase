@@ -15,11 +15,19 @@ _Change _set(
   Object? data,
   SetOptions? options,
 ) {
-  if (options != null) {
-    throw UnimplementedError('FakeFirestore does not support SetOptions.');
+  if (options?.mergeFields != null) {
+    throw UnimplementedError('FakeFirestore does not support mergeFields.');
   }
   // The caller may change its map before the write is sent.
   final fields = copyOf(data)! as Map<Object?, Object?>;
+  if (options?.merge ?? false) {
+    final changes = _leavesOf(fields).toList();
+    return (
+      path: ref.path,
+      isUpdate: false,
+      apply: (before, time) => _applyAll(changes, before ?? const {}, time),
+    );
+  }
   return (
     path: ref.path,
     isUpdate: false,
@@ -35,8 +43,16 @@ _Change _update(DocumentReference<Object?> ref, Map<Object, Object?> data) {
   return (
     path: ref.path,
     isUpdate: true,
-    apply: (before, time) => changes.fold<Json>(
-      before!,
+    apply: (before, time) => _applyAll(changes, before!, time),
+  );
+}
+
+/// The new value of one field, which can be inside of maps.
+typedef _FieldChange = ({List<String> path, Object? value});
+
+Json _applyAll(List<_FieldChange> changes, Json fields, Object time) =>
+    changes.fold(
+      fields,
       (fields, change) => writePath(
         fields,
         change.path,
@@ -45,8 +61,22 @@ _Change _update(DocumentReference<Object?> ref, Map<Object, Object?> data) {
           final value => encodeValue(value, time: time),
         },
       ),
-    ),
-  );
+    );
+
+/// What a write that merges changes. An empty map replaces what is there, and
+/// any other map only adds to it.
+Iterable<_FieldChange> _leavesOf(
+  Map<Object?, Object?> fields, [
+  List<String> parents = const [],
+]) sync* {
+  for (final MapEntry(:key, :value) in fields.entries) {
+    final path = [...parents, checkKey(key)];
+    if (value is Map<Object?, Object?> && value.isNotEmpty) {
+      yield* _leavesOf(value, path);
+    } else {
+      yield (path: path, value: value);
+    }
+  }
 }
 
 _Change _delete(DocumentReference<Object?> ref) =>
@@ -114,6 +144,7 @@ final class _FakeTransaction implements Transaction {
   Future<DocumentSnapshot<T>> get<T extends Object?>(
     DocumentReference<T> documentReference,
   ) async {
+    assert(_changes.isEmpty, 'A transaction reads before it writes.');
     final path = documentReference.path;
     if (!_db._isOnline) throw _exception(FirestoreErrorCode.unavailable);
     await _db._ask(FakeRequest(FakeRequestKind.get, path));

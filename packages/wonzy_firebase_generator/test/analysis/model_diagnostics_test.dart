@@ -175,6 +175,31 @@ class Club { const Club(this.a); $limit final int a; }
     },
   );
 
+  test(
+    'a class called FireTimes matters only to a collection without one',
+    () async {
+      const imports =
+          "import 'package:wonzy_firebase/wonzy_firebase.dart' as w;";
+      String library(String times) =>
+          '''
+class FireTimes {}
+@FireCollection('clubs'$times)
+class Club { const Club(this.a); final int a; }
+''';
+
+      expect(await specsOf(library(''), imports: imports), hasLength(1));
+      await expectInvalid(
+        library(', times: w.FireTimes.none'),
+        imports: imports,
+        problem:
+            'Generated code needs the `FireTimes` of wonzy_firebase, but in '
+            'the library of Club this name means something else.',
+        fix: 'Rename the other `FireTimes`, or import it with a prefix.',
+        element: 'Club',
+      );
+    },
+  );
+
   test('an import that hides a name of generated code', () async {
     await expectLater(
       specsOfLibrary('''

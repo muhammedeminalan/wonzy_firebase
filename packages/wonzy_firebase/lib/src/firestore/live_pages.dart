@@ -6,9 +6,9 @@ import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// The pages of a live list that are loaded so far, as one list.
 @immutable
-final class LivePage<T> {
+final class LoadedPages<T> {
   /// Creates the list, for example to test a widget.
-  const LivePage({
+  const LoadedPages({
     required this.items,
     this.hasMore = false,
     this.isFromCache = false,
@@ -30,7 +30,8 @@ final class LivePage<T> {
 }
 
 /// Listens to the first documents that match, as many as [size].
-typedef OpenPages<T> = Stream<FirestoreResult<LivePage<T>>> Function(int size);
+typedef OpenPages<T> =
+    Stream<FirestoreResult<LoadedPages<T>>> Function(int size);
 
 /// A list that hears about changes and grows page by page.
 ///
@@ -64,12 +65,12 @@ final class LivePages<T> {
   /// How many documents [_loaded] listens to.
   int _size;
   StreamSubscription<void>? _loaded;
-  FirestoreResult<LivePage<T>>? _last;
-  final _listeners = <MultiStreamController<FirestoreResult<LivePage<T>>>>{};
+  FirestoreResult<LoadedPages<T>>? _last;
+  final _listeners = <MultiStreamController<FirestoreResult<LoadedPages<T>>>>{};
 
   /// Listens to the longer list until it takes the place of [_loaded].
   StreamSubscription<void>? _next;
-  Completer<FirestoreResult<LivePage<T>>>? _loading;
+  Completer<FirestoreResult<LoadedPages<T>>>? _loading;
   Timer? _timer;
 
   /// The loaded pages, now and again after every change.
@@ -79,7 +80,7 @@ final class LivePages<T> {
   /// pages, and pays for them again.
   ///
   /// A failure is an event. Call [loadMore] to try again.
-  late final Stream<FirestoreResult<LivePage<T>>> stream = Stream.multi((
+  late final Stream<FirestoreResult<LoadedPages<T>>> stream = Stream.multi((
     listener,
   ) {
     _listeners.add(listener);
@@ -104,7 +105,7 @@ final class LivePages<T> {
   /// [FirestoreErrorCode.cancelled].
   ///
   /// Throws a [StateError] when nobody listens to [stream].
-  Future<FirestoreResult<LivePage<T>>> loadMore() {
+  Future<FirestoreResult<LoadedPages<T>>> loadMore() {
     if (_listeners.isEmpty) {
       throw StateError('Listen to the stream before you load more.');
     }
@@ -116,8 +117,8 @@ final class LivePages<T> {
   }
 
   void _loadAfter(
-    FirestoreResult<LivePage<T>> last,
-    Completer<FirestoreResult<LivePage<T>>> loading,
+    FirestoreResult<LoadedPages<T>> last,
+    Completer<FirestoreResult<LoadedPages<T>>> loading,
   ) {
     final pages = last.dataOrNull;
     if (pages != null && !pages.hasMore) return _finish(last);
@@ -147,7 +148,7 @@ final class LivePages<T> {
     message: 'Nobody listens to the list any more.',
   );
 
-  void _tell(FirestoreResult<LivePage<T>> result) {
+  void _tell(FirestoreResult<LoadedPages<T>> result) {
     final isFirst = _last == null;
     _last = result;
     for (final listener in _listeners) {
@@ -160,7 +161,7 @@ final class LivePages<T> {
   }
 
   /// Ends the loading of the next page, if there is one.
-  void _finish(FirestoreResult<LivePage<T>> result) {
+  void _finish(FirestoreResult<LoadedPages<T>> result) {
     _timer?.cancel();
     unawaited(_next?.cancel());
     _next = null;

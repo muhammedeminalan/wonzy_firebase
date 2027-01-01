@@ -1,4 +1,7 @@
 // The code of doc/functions.md, compiled and run.
+//
+// The examples show the call, and leave out what to do with its result.
+// ignore_for_file: unused_result
 
 import 'dart:io';
 

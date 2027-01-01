@@ -51,6 +51,7 @@ base class DatabaseQuery<T extends Object> {
   /// which can be old or a part of the list: offline, **when the Rules reject
   /// the read**, and on Android also when the server needs more than three
   /// seconds. The SDK does not say that it did, so this cannot either.
+  @useResult
   Future<DatabaseResult<List<T>>> getList() => _db._guard.run(
     path,
     () async => [
@@ -84,6 +85,7 @@ base class DatabaseQuery<T extends Object> {
   /// of its own, or [after] is from another query, and with
   /// [DatabaseErrorCode.parse] when the last child is sorted by a map or a
   /// list, after which no page can start.
+  @useResult
   Future<DatabaseResult<PageResult<T>>> getPage({
     int? limit,
     PageCursor? after,
@@ -117,6 +119,7 @@ base class DatabaseQuery<T extends Object> {
   /// waiting.
   ///
   /// Every event has the whole list, but only changes are downloaded.
+  @useResult
   Stream<DatabaseResult<List<T>>> watchList() => _db._guard.watch(
     path,
     () => _query,

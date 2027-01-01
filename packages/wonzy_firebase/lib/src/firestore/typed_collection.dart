@@ -16,7 +16,8 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   /// ids: {'clubId': clubId},
   /// ```
   ///
-  /// With a [cache], [get] keeps documents in memory.
+  /// With a [cache], [get] keeps documents in memory. The [times] say which
+  /// times the package writes by itself.
   ///
   /// Throws an [ArgumentError] when [path] is not the path of a collection, or
   /// when one of the [ids] is missing or cannot be an id.
@@ -28,6 +29,7 @@ base class TypedCollection<T extends Object, F extends TypedFields>
     required Map<String, Object?> Function(T value) toMap,
     Map<String, String> ids = const {},
     FireCache? cache,
+    FireTimes times = FireTimes.both,
   }) : this._(
          fire,
          fire.nativeFirestore.collection(_withIds(path, ids)),
@@ -36,6 +38,7 @@ base class TypedCollection<T extends Object, F extends TypedFields>
          toMap,
          cache,
          null,
+         times,
        );
 
   TypedCollection._withSoftDelete(
@@ -46,6 +49,7 @@ base class TypedCollection<T extends Object, F extends TypedFields>
     required Map<String, Object?> Function(T value) toMap,
     Map<String, String> ids = const {},
     FireCache? cache,
+    FireTimes times = FireTimes.both,
   }) : this._(
          fire,
          fire.nativeFirestore.collection(_withIds(path, ids)),
@@ -57,6 +61,7 @@ base class TypedCollection<T extends Object, F extends TypedFields>
            fire.config.metaFields.isDeleted,
            DeletedDocuments.exclude,
          ),
+         times,
        );
 
   TypedCollection._(
@@ -67,11 +72,12 @@ base class TypedCollection<T extends Object, F extends TypedFields>
     this._toMap,
     this._cache,
     this._live,
+    FireTimes times,
   ) : super._(
         _Source(fire, nativeReference.path, _live),
         fields,
         fromDoc,
-        WritePayloads(fire._meta, softDelete: _live != null),
+        WritePayloads(fire._meta, softDelete: _live != null, times: times),
       ) {
     _cache?._check();
   }
@@ -133,6 +139,7 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   /// [policy] can say something else about the server and the cache. Calls for
   /// one document at the same time share one read, except with
   /// [ReadPolicy.serverOnly].
+  @useResult
   Future<FirestoreResult<T?>> get(
     String id, {
     ReadPolicy policy = ReadPolicy.serverFirst,
@@ -197,15 +204,24 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   ///
   /// Costs a read at the start and for each change, for every listener, unless
   /// the SDK already listens to the same document.
+  @useResult
   Stream<FirestoreResult<T?>> watch(String id) => _watch(id, _live);
 
   Stream<FirestoreResult<T?>> _watch(String id, DeletedFilter? filter) => _fire
       ._watcher
       .watchDocument(nativeReference, id, _fromDoc, filter: filter);
 
+  /// An id for a document that does not exist yet.
+  ///
+  /// The device makes it up, so this works offline and costs nothing. Use it
+  /// when something else needs the id before the document is written, such as
+  /// the path of a file, and pass it to [set].
+  String newId() => nativeReference.doc().id;
+
   /// Creates a document with a new id, which is in [AddReceipt.id].
   ///
   /// The id is valid while the write is queued too.
+  @useResult
   Future<FirestoreResult<AddReceipt>> add(T value) => _send(
     () => _toMap(value),
     (fields) => _fire._writer.add(nativeReference, _payloads, fields),
@@ -215,6 +231,7 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   ///
   /// The times of creation and change start again, and a soft delete is undone.
   /// To change an existing document, use [update].
+  @useResult
   Future<FirestoreResult<WriteReceipt>> set(String id, T value) => _send(
     () => _toMap(value),
     (fields) => _fire._writer.set(nativeReference, id, _payloads, fields),
@@ -235,6 +252,7 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   ///
   /// A change inside of a map that is `null` or missing creates an incomplete
   /// map, see [MapFieldRef].
+  @useResult
   Future<FirestoreResult<WriteReceipt>> update(
     String id,
     List<FieldChange> Function(F fields) changes,
@@ -243,10 +261,15 @@ base class TypedCollection<T extends Object, F extends TypedFields>
     (update) => _fire._writer.update(nativeReference, id, _payloads, update),
   );
 
+  Map<Object, Object?> _optional(
+    List<FieldChange> Function(F fields)? changes,
+  ) => changes == null ? const {} : FieldChange._toUpdate(changes(_fields));
+
   /// Deletes the document [id] for good. This cannot be undone.
   ///
   /// A document that does not exist is a success. Documents in collections
   /// below it stay.
+  @useResult
   Future<FirestoreResult<WriteReceipt>> hardDelete(String id) =>
       _fire._writer.hardDelete(nativeReference, id);
 
@@ -286,6 +309,7 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   /// The id of a parent is only in [FireDoc.path], so store it in a field when
   /// the model needs it. A filter on the id of the document takes its whole
   /// path.
+  @useResult
   FireQuery<T, F> collectionGroup() => FireQuery._(
     _Source(_fire, nativeReference.id, _live, isGroup: true),
     _fields,
@@ -295,6 +319,7 @@ base class TypedCollection<T extends Object, F extends TypedFields>
 
   /// Runs [build], which calls code of the app, and turns what it throws into a
   /// failure.
+  @useResult
   Future<FirestoreResult<R>> _send<I, R>(
     I Function() build,
     Future<FirestoreResult<R>> Function(I input) send,
@@ -327,6 +352,7 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
     required super.toMap,
     super.ids,
     super.cache,
+    super.times,
   }) : super._withSoftDelete();
 
   /// Reads the document [id]. `null` when it does not exist, or is soft deleted
@@ -334,6 +360,7 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
   ///
   /// See [TypedCollection.get].
   @override
+  @useResult
   Future<FirestoreResult<T?>> get(
     String id, {
     ReadPolicy policy = ReadPolicy.serverFirst,
@@ -345,17 +372,21 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
   ///
   /// See [TypedCollection.watch].
   @override
+  @useResult
   Stream<FirestoreResult<T?>> watch(String id, {bool includeDeleted = false}) =>
       _watch(id, includeDeleted ? null : _live);
 
   @override
+  @useResult
   SoftDeleteQuery<T, F> collectionGroup() =>
       SoftDeleteQuery._(super.collectionGroup());
 
   /// Every document, also the soft deleted ones.
+  @useResult
   FireQuery<T, F> includeDeleted() => _query(DeletedDocuments.include);
 
   /// Only the soft deleted documents, for example for a trash can.
+  @useResult
   DeletedQuery<T, F> onlyDeleted() =>
       DeletedQuery._(_query(DeletedDocuments.only));
 
@@ -374,22 +405,40 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
   /// Fails with [FirestoreErrorCode.notFound] when the document does not exist.
   /// Offline that is known later, through [WriteReceipt.settled]. Deleting
   /// twice is a success and replaces the time and the user.
+  ///
+  /// The [changes] are part of the same write, such as a reason. They work and
+  /// fail as those of [update], but there may be none.
+  @useResult
   Future<FirestoreResult<WriteReceipt>> softDelete(
     String id, {
     required String actorId,
-  }) => _fire._writer.softDelete(
-    nativeReference,
-    id,
-    _payloads,
-    actorId: actorId,
+    List<FieldChange> Function(F fields)? changes,
+  }) => _send(
+    () => _optional(changes),
+    (update) => _fire._writer.softDelete(
+      nativeReference,
+      id,
+      _payloads,
+      actorId: actorId,
+      changes: update,
+    ),
   );
 
   /// Undoes [softDelete] for the document [id].
   ///
   /// Fails with [FirestoreErrorCode.notFound] when the document does not exist.
   /// For a document that is not soft deleted it is a success.
-  Future<FirestoreResult<WriteReceipt>> restore(String id) =>
-      _fire._writer.restore(nativeReference, id, _payloads);
+  ///
+  /// The [changes] are part of the same write, see [softDelete].
+  @useResult
+  Future<FirestoreResult<WriteReceipt>> restore(
+    String id, {
+    List<FieldChange> Function(F fields)? changes,
+  }) => _send(
+    () => _optional(changes),
+    (update) =>
+        _fire._writer.restore(nativeReference, id, _payloads, changes: update),
+  );
 
   @override
   SoftDeleteWrites<T, F> inBatch(FireBatch batch) =>
@@ -423,6 +472,7 @@ final class CollectionRef<T extends Object>
     required super.toMap,
     super.ids,
     super.cache,
+    super.times,
   }) : super(fields: const DocFields());
 }
 
@@ -437,5 +487,6 @@ final class SoftDeleteCollectionRef<T extends Object>
     required super.toMap,
     super.ids,
     super.cache,
+    super.times,
   }) : super(fields: const DocFields());
 }

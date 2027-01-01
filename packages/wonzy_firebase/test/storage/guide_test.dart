@@ -1,7 +1,7 @@
 // The code of doc/files.md, compiled and run.
 //
 // The code prints, as examples do.
-// ignore_for_file: avoid_print
+// ignore_for_file: avoid_print, unused_result
 
 import 'dart:typed_data';
 
@@ -23,7 +23,9 @@ void main() {
     sdk = StubStorage();
     storage = WonzyStorage(
       sdk,
-      uploadPolicy: const StorageUploadPolicy(maxBytes: 4),
+      config: const StorageConfig(
+        uploadPolicy: StorageUploadPolicy(maxBytes: 4),
+      ),
     );
   });
 
@@ -35,9 +37,11 @@ void main() {
     expect(() {
       final storage = WonzyStorage(
         FirebaseStorage.instance,
-        uploadPolicy: const StorageUploadPolicy(
-          maxBytes: 5 * 1024 * 1024,
-          allowedContentTypes: {'image/jpeg', 'image/png'},
+        config: const StorageConfig(
+          uploadPolicy: StorageUploadPolicy(
+            maxBytes: 5 * 1024 * 1024,
+            allowedContentTypes: {'image/jpeg', 'image/png'},
+          ),
         ),
       );
       return storage;
@@ -97,7 +101,7 @@ void main() {
 
   test('has a URL', () async {
     sdk.at(path).onGetDownloadUrl = () async => 'https://example.com/a';
-    final url = await storage.downloadUrl(path);
+    final url = await storage.getDownloadUrl(path);
     expect(url.dataOrNull, 'https://example.com/a');
   });
 
@@ -106,7 +110,7 @@ void main() {
     sdk.at('users/u1').onList = (_) async => StubListResult(files: [path]);
     sdk.at(path).onDelete = () async => deleted = true;
     await expectLater(() async {
-      final page = await storage.list('users/$userId', limit: 20);
+      final page = await storage.getPage('users/$userId', limit: 20);
       for (final entry in page.dataOrNull?.items ?? const <StorageEntry>[]) {
         print(entry.path);
       }

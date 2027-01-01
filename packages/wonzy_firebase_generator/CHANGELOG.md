@@ -2,6 +2,12 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.8.0 (Unreleased)
+
+### Added
+
+- `@FireCollection(times:)`, also for the lists of the `rules` command.
+
 ## 0.7.0 (Unreleased)
 
 ### Changed

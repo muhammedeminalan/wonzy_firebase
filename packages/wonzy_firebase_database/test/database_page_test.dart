@@ -206,7 +206,8 @@ void main() {
 
   test('a page costs one child more than it has, and the one before', () async {
     final page = (await messages.getPage(limit: 3)).dataOrNull!;
-    await messages.getPage(limit: 3, after: page.next);
+    final next = await messages.getPage(limit: 3, after: page.next);
+    expect(next.isSuccess, isTrue);
     expect([for (final query in stub.queries) query.last['limit']], [4, 5]);
   });
 
@@ -214,7 +215,8 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     final query = messages.orderByChild('rank');
     final page = (await query.getPage(limit: 2)).dataOrNull!;
-    await query.getPage(limit: 2, after: page.next);
+    final next = await query.getPage(limit: 2, after: page.next);
+    expect(next.isSuccess, isTrue);
     expect(stub.queries.last, [
       {'type': 'orderBy', 'name': 'orderByChild', 'path': 'rank'},
       {'type': 'cursor', 'name': 'startAt', 'key': 'k01'},

@@ -1,7 +1,7 @@
 // The code of the guides in doc/, compiled and run.
 //
 // The code prints, as examples do.
-// ignore_for_file: avoid_print
+// ignore_for_file: avoid_print, unused_result
 
 import 'dart:async';
 
@@ -68,6 +68,19 @@ void main() {
       expect(await meta(), [false, false, false, true]);
       await clubs.hardDelete(clubId);
       expect(await stored(clubId), isNull);
+    });
+
+    test('can say why', () async {
+      await clubs.softDelete(
+        clubId,
+        actorId: userId,
+        changes: (f) => [f['reason'].set('It has no members.')],
+      );
+
+      expect(
+        await stored(clubId),
+        containsPair('reason', 'It has no members.'),
+      );
     });
 
     test('hides the document until somebody asks for it', () async {
@@ -225,6 +238,24 @@ void main() {
       }
     });
 
+    test(
+      'reach the user, unless the code says that they do not matter',
+      () async {
+        final shown = <String>[];
+        void show(String text) => shown.add(text);
+        await firestore.doc('clubs/$clubId').delete();
+
+        final result = await clubs.update(
+          clubId,
+          (f) => [f['name'].set('Chess')],
+        );
+        if (result case FireFailure(:final error)) show(textOf(error));
+        unawaited(clubs.update(clubId, (f) => [f['views'].increment(1)]));
+
+        expect(shown, ['This is gone. Somebody may have deleted it.']);
+      },
+    );
+
     test('are reported when nobody expects them', () async {
       final reported = <FirestoreError>[];
       void report(FirestoreError error, StackTrace? stackTrace) =>
@@ -255,6 +286,30 @@ void main() {
       }
 
       expect(reported.single.path, 'clubs/wrong');
+    });
+
+    test('do not hide the documents that are right', () async {
+      await firestore.doc('clubs/wrong').set({'isDeleted': false});
+
+      final raw = SoftDeleteCollectionRef<FireDoc>(
+        fire,
+        path: 'clubs',
+        fromDoc: (doc) => doc,
+        toMap: (doc) => doc.data,
+      );
+
+      final docs = (await raw.getList()).dataOrNull ?? [];
+      final readable = <Club>[];
+      for (final doc in docs) {
+        try {
+          readable.add(Club.fromDoc(doc));
+        } on Object catch (error) {
+          print('${doc.path} does not fit: $error');
+        }
+      }
+
+      expect(docs, hasLength(2));
+      expect(readable.single.name, 'Go');
     });
 
     test('say why a query failed', () async {

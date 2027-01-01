@@ -111,6 +111,6 @@ For one document, use a `StreamBuilder` with `fire.clubs.watch(id)`.
   document.
 - An empty answer offline is the failure `unavailable`, and not an empty list.
 - `createdAt` and `updatedAt` are written for you. If your Security Rules list the allowed fields,
-  add them.
+  add them, or go without them with `times: FireTimes.none`.
 - A `DateTime` is in UTC. The ODM returned the local time.
 - `select` has no counterpart. It did not save any reads.

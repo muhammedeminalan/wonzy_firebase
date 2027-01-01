@@ -6,7 +6,7 @@ import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 /// The errors of one product, with a code to switch on.
 enum ClubErrorCode { offline }
 
-final class ClubError implements FireError {
+final class ClubError extends FireError {
   const ClubError(this.code, {this.message, this.cause, this.stackTrace});
 
   final ClubErrorCode code;

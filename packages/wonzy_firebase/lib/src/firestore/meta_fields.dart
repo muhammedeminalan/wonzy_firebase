@@ -1,7 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:meta/meta.dart';
+import 'package:wonzy_firebase/src/core/fire_times.dart';
 
 /// The names of the fields that this package writes by itself.
+///
+/// [FireTimes] says for each collection which of the times are written.
 ///
 /// Rename them to match an existing database:
 ///
@@ -67,9 +70,12 @@ final class MetaPayloads {
   final MetaFields fields;
 
   /// For a new document.
-  Map<String, Object?> create({required bool softDelete}) => {
-    fields.createdAt: FieldValue.serverTimestamp(),
-    fields.updatedAt: FieldValue.serverTimestamp(),
+  Map<String, Object?> create({
+    required bool softDelete,
+    FireTimes times = FireTimes.both,
+  }) => {
+    if (times.hasCreated) fields.createdAt: FieldValue.serverTimestamp(),
+    ...update(times: times),
     if (softDelete) ...{
       fields.isDeleted: false,
       fields.deletedAt: null,
@@ -78,26 +84,29 @@ final class MetaPayloads {
   };
 
   /// For a change of an existing document.
-  Map<String, Object?> update() => {
-    fields.updatedAt: FieldValue.serverTimestamp(),
+  Map<String, Object?> update({FireTimes times = FireTimes.both}) => {
+    if (times.hasUpdated) fields.updatedAt: FieldValue.serverTimestamp(),
   };
 
   /// For a soft delete by [actorId].
-  Map<String, Object?> softDelete({required String actorId}) => {
+  Map<String, Object?> softDelete({
+    required String actorId,
+    FireTimes times = FireTimes.both,
+  }) => {
     fields.isDeleted: true,
     fields.deletedAt: FieldValue.serverTimestamp(),
     fields.deletedBy: actorId,
-    fields.updatedAt: FieldValue.serverTimestamp(),
+    ...update(times: times),
   };
 
   /// For undoing a soft delete.
   ///
   /// Writes `null` instead of removing the keys, so that Security Rules can
   /// check them.
-  Map<String, Object?> restore() => {
+  Map<String, Object?> restore({FireTimes times = FireTimes.both}) => {
     fields.isDeleted: false,
     fields.deletedAt: null,
     fields.deletedBy: null,
-    fields.updatedAt: FieldValue.serverTimestamp(),
+    ...update(times: times),
   };
 }

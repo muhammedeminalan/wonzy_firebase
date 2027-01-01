@@ -396,7 +396,7 @@ void testQueries(FirebaseFirestore Function() db) {
 
     // In 2 of 150 runs the emulator did not answer a listener of the longer
     // query, neither ours nor one of the bare SDK. An app asks again too.
-    Future<LivePage<Fields>> loadMore() async {
+    Future<LoadedPages<Fields>> loadMore() async {
       final page = await pages.loadMore();
       final isTimeout = page.errorOrNull?.code == FirestoreErrorCode.timeout;
       return (isTimeout ? await pages.loadMore() : page).okay;

@@ -102,10 +102,8 @@ void main() {
   });
 
   test('a config that cannot work is rejected', () {
-    DateTime now() => DateTime.utc(2027);
     AuthConfig throttled({int maxFailures = 1, int seconds = 1}) => AuthConfig(
       throttle: SignInThrottle(
-        clock: now,
         maxFailures: maxFailures,
         lockout: Duration(seconds: seconds),
       ),

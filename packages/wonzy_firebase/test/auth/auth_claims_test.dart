@@ -110,7 +110,7 @@ void main() {
     for (final (sdk, code) in const [
       ('user-token-expired', AuthErrorCode.unauthenticated),
       ('user-not-found', AuthErrorCode.unauthenticated),
-      ('network-request-failed', AuthErrorCode.network),
+      ('network-request-failed', AuthErrorCode.unavailable),
     ]) {
       test('fails with ${code.name} for $sdk', () async {
         script.error = FirebaseAuthException(code: sdk);

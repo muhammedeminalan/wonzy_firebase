@@ -4,6 +4,8 @@ import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 typedef FirestoreResult<T> = FireResult<T, FirestoreError>;
 
 /// Why a Firestore call failed.
+///
+/// A minor version can add values, so end a `switch` with `_`.
 enum FirestoreErrorCode {
   /// Security Rules rejected the call.
   permissionDenied,
@@ -79,7 +81,7 @@ enum FirestoreErrorCode {
 }
 
 /// A failed Firestore call. Switch on [code].
-final class FirestoreError implements FireError, Exception {
+final class FirestoreError extends FireError implements Exception {
   /// Creates an error, for example to return a failure from a fake in a test.
   const FirestoreError(
     this.code, {

@@ -78,7 +78,7 @@ final class FirestoreWatcher {
 
   /// Listens to the first [limit] documents of [query], whose collection is at
   /// [path].
-  Stream<FirestoreResult<LivePage<T>>> watchPages<T>(
+  Stream<FirestoreResult<LoadedPages<T>>> watchPages<T>(
     Query<Json> query,
     FromDoc<T> fromDoc, {
     required String path,
@@ -91,7 +91,7 @@ final class FirestoreWatcher {
         message: FirestoreReader.invalidLimit(limit),
       );
     }
-    return _watch<QuerySnapshot<Json>, LivePage<T>>(
+    return _watch<QuerySnapshot<Json>, LoadedPages<T>>(
       open: () => query
           .limit(probe.countFor(limit))
           .snapshots(includeMetadataChanges: true),
@@ -110,7 +110,7 @@ final class FirestoreWatcher {
         return _reader
             .parseAll(found.nonNulls, fromDoc)
             .map(
-              (items) => LivePage(
+              (items) => LoadedPages(
                 // Every listener gets the same list.
                 items: List.unmodifiable(items),
                 hasMore: hasMore,

@@ -1,6 +1,8 @@
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
+import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/storage/sdk_upload.dart';
+import 'package:wonzy_firebase/src/storage/storage_config.dart';
 import 'package:wonzy_firebase/src/storage/storage_entry.dart';
 import 'package:wonzy_firebase/src/storage/storage_error.dart';
 import 'package:wonzy_firebase/src/storage/storage_error_mapper.dart';
@@ -47,20 +49,23 @@ import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 /// firebase_storage 14.2.0, a call without a connection fails at once with
 /// [StorageErrorCode.unknown], and the setters above do nothing.
 final class WonzyStorage {
-  /// Uses the bucket of a [FirebaseStorage], and uploads only what
-  /// [uploadPolicy] allows.
+  /// Uses the bucket of [nativeStorage]. Create one and share it.
   ///
-  /// Where one folder has other limits, create another [WonzyStorage] for it.
-  /// Throws an [ArgumentError] when the policy allows nothing.
+  /// Where one folder has other limits, create another one with its own
+  /// [config]. Throws an [ArgumentError] when its policy allows nothing.
   WonzyStorage(
-    this._storage, {
-    StorageUploadPolicy uploadPolicy = const StorageUploadPolicy(),
-  }) : _uploadPolicy = uploadPolicy {
-    checkUploadPolicy(uploadPolicy);
+    this.nativeStorage, {
+    StorageConfig config = const StorageConfig(),
+  }) : _config = config {
+    checkUploadPolicy(config.uploadPolicy);
   }
 
-  final FirebaseStorage _storage;
-  final StorageUploadPolicy _uploadPolicy;
+  /// The instance of the SDK, for what this package does not cover, such as
+  /// changing the metadata of a file.
+  ///
+  /// Its calls throw a [FirebaseException] instead of returning a failure.
+  final FirebaseStorage nativeStorage;
+  final StorageConfig _config;
 
   /// Uploads [bytes] to [path]. The upload starts at once.
   ///
@@ -93,16 +98,17 @@ final class WonzyStorage {
   ///
   /// Fails with [StorageErrorCode.unreadableFile] when there is no file at
   /// [localPath], which has to be a path of the file system and not the URI of
-  /// a content provider. Always fails with [StorageErrorCode.unsupported] on
-  /// the web: use [uploadBytes] there.
+  /// a content provider. Always fails with
+  /// [StorageErrorCode.unsupportedPlatform] on the web: use [uploadBytes]
+  /// there.
   ///
   /// Do not change or delete the file before the upload has ended. The
   /// [StorageUploadPolicy] sees the size that the file has now: one that grows
   /// before it is sent passes, and only Security Rules can stop it. Everything
   /// else is as in [uploadBytes].
   StorageUpload uploadFile(
-    String path,
-    String localPath, {
+    String path, {
+    required String localPath,
     required String contentType,
     String? cacheControl,
     Map<String, String> customMetadata = const {},
@@ -128,7 +134,7 @@ final class WonzyStorage {
         return SdkUpload.rejected(error);
       case FireSuccess(data: (:final size, :final upload)):
         final violation = findUploadViolation(
-          _uploadPolicy,
+          _config.uploadPolicy,
           size: size,
           contentType: contentType,
         );
@@ -143,7 +149,7 @@ final class WonzyStorage {
         return SdkUpload(
           path: fullPath,
           totalBytes: size,
-          start: () => upload(_storage.ref(fullPath), metadata),
+          start: () => upload(nativeStorage.ref(fullPath), metadata),
         );
     }
   }
@@ -154,7 +160,8 @@ final class WonzyStorage {
   /// gets the URL can read the file, until the file is deleted or the token is
   /// revoked in the Firebase console. Fails with [StorageErrorCode.notFound]
   /// when there is no file.
-  Future<StorageResult<String>> downloadUrl(String path) =>
+  @useResult
+  Future<StorageResult<String>> getDownloadUrl(String path) =>
       _call(path, (file) => file.getDownloadURL());
 
   /// Downloads the file at [path] into memory.
@@ -168,6 +175,7 @@ final class WonzyStorage {
   /// SDK gets the content with one request that it does not try again. Without
   /// CORS, or when the connection breaks there, this fails with
   /// [StorageErrorCode.unknown].
+  @useResult
   Future<StorageResult<Uint8List>> downloadBytes(
     String path, {
     int maxBytes = 10 * 1024 * 1024,
@@ -180,7 +188,7 @@ final class WonzyStorage {
         if (!_isOn(TargetPlatform.windows) || bytes.length < maxBytes) {
           return FireSuccess(bytes);
         }
-        return switch (await metadata(path)) {
+        return switch (await getFileInfo(path)) {
           FireFailure(:final error) => FireFailure(error),
           FireSuccess(:final data) when data.sizeBytes > maxBytes =>
             FireFailure(_tooLarge(maxBytes)),
@@ -204,7 +212,7 @@ final class WonzyStorage {
       !kIsWeb && defaultTargetPlatform == platform;
 
   Future<bool> _isLargerThan(int maxBytes, String path) async {
-    final size = (await metadata(path)).dataOrNull?.sizeBytes;
+    final size = (await getFileInfo(path)).dataOrNull?.sizeBytes;
     return size != null && size > maxBytes;
   }
 
@@ -216,7 +224,8 @@ final class WonzyStorage {
   /// Asks the server about the file at [path].
   ///
   /// Fails with [StorageErrorCode.notFound] when there is none.
-  Future<StorageResult<StorageFileInfo>> metadata(String path) => _call(
+  @useResult
+  Future<StorageResult<StorageFileInfo>> getFileInfo(String path) => _call(
     path,
     (file) async => _infoOf(file.fullPath, await file.getMetadata()),
   );
@@ -224,6 +233,7 @@ final class WonzyStorage {
   /// Deletes the file at [path] for good. There is no way back.
   ///
   /// Fails with [StorageErrorCode.notFound] when there is none.
+  @useResult
   Future<StorageResult<void>> hardDelete(String path) =>
       _call(path, (file) => file.delete());
 
@@ -236,16 +246,17 @@ final class WonzyStorage {
   /// request, so a smaller [limit] does not cost less.
   ///
   /// ```dart
-  /// final first = await storage.list('users/$uid');
+  /// final first = await storage.getPage('users/$uid');
   /// final next = first.dataOrNull?.next;
-  /// if (next != null) await storage.list('users/$uid', after: next);
+  /// if (next != null) await storage.getPage('users/$uid', after: next);
   /// ```
   ///
   /// Give [PageResult.next] as [after] for the following page of the same
   /// folder. Any other cursor fails with [StorageErrorCode.invalidArgument].
   /// Needs Security Rules with `rules_version = '2'` that allow `list`. Always
-  /// fails with [StorageErrorCode.unsupported] on Windows.
-  Future<StorageResult<PageResult<StorageEntry>>> list(
+  /// fails with [StorageErrorCode.unsupportedPlatform] on Windows.
+  @useResult
+  Future<StorageResult<PageResult<StorageEntry>>> getPage(
     String path, {
     int limit = 1000,
     PageCursor? after,
@@ -260,13 +271,13 @@ final class WonzyStorage {
       case null:
         token = null;
       case StoragePageCursor()
-          when after.bucket == _storage.bucket && after.folder == folder:
+          when after.bucket == nativeStorage.bucket && after.folder == folder:
         token = after.token;
       default:
         return _invalid('after is not a cursor of this folder.');
     }
     return _run(() async {
-      final page = await _storage
+      final page = await nativeStorage
           .ref(folder)
           .list(ListOptions(maxResults: limit, pageToken: token));
       final next = page.nextPageToken;
@@ -280,7 +291,7 @@ final class WonzyStorage {
         next: next == null
             ? null
             : StoragePageCursor(
-                bucket: _storage.bucket,
+                bucket: nativeStorage.bucket,
                 folder: folder,
                 token: next,
               ),
@@ -316,7 +327,7 @@ final class WonzyStorage {
   ) async {
     final fullPath = _filePath(path);
     if (fullPath == null) return const FireFailure(_invalidPath);
-    return _run(() => call(_storage.ref(fullPath)));
+    return _run(() => call(nativeStorage.ref(fullPath)));
   }
 
   /// Runs [call] and turns what it throws into a failure.

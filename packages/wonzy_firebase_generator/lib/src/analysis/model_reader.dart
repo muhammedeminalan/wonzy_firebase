@@ -56,17 +56,17 @@ ModelSpec? _readModel(Element element, LibraryElement library) {
     );
   }
   final scope = LibraryScope(library);
+  final spec = collection == null
+      ? null
+      : readCollection(element, collection, scope);
   checkNames(
     element,
     scope,
-    isCollection: collection != null,
+    isCollection: spec != null,
     hasRules: hasRules(element),
+    hasTimes: spec != null && !spec.hasBothTimes,
   );
-  return _ModelReader(
-    element,
-    scope,
-    collection == null ? null : readCollection(element, collection, scope),
-  ).read();
+  return _ModelReader(element, scope, spec).read();
 }
 
 final class _ModelReader {
@@ -312,19 +312,12 @@ final class _ModelReader {
   void _checkMetaField(ModelProperty property, FieldSpec field) {
     final collection = _collection;
     if (collection == null) return;
-    final written = switch (field.storedName) {
-      'createdAt' || 'updatedAt' => (ScalarKind.dateTime, 'DateTime'),
-      'isDeleted' when collection.softDelete => (ScalarKind.boolean, 'bool'),
-      'deletedAt' when collection.softDelete => (
-        ScalarKind.dateTime,
-        'DateTime',
-      ),
-      'deletedBy' when collection.softDelete => (ScalarKind.string, 'String'),
-      _ => null,
-    };
+    final written = collection.metaFields
+        .where((meta) => meta.name == field.storedName)
+        .firstOrNull;
     if (written == null) return;
-    final (expected, type) = written;
-    if (field.type case ScalarTypeSpec(:final kind) when kind == expected) {
+    final MetaField(:type) = written;
+    if (field.type case ScalarTypeSpec(:final kind) when kind == written.kind) {
       // The value of the model is not written, so it must not fail a write.
       return checkHasNoLimits(property);
     }

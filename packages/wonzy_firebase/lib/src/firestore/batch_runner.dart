@@ -44,7 +44,7 @@ final class BatchRunner {
     } finally {
       scope.close();
     }
-    if (scope.paths.isEmpty) {
+    if (scope.paths.isEmpty && !scope.isNativeUsed) {
       return FireSuccess(
         WriteReceipt(
           status: WriteStatus.confirmed,

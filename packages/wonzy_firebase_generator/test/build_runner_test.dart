@@ -123,14 +123,20 @@ import 'package:wonzy_firebase/wonzy_firebase.dart';
 
 Future<Object?> use(WonzyFire fire, Map<String, dynamic> json) async {
   final event = Event.fromJson(json).copyWith(title: 'Chess');
-  await fire.events.add(event);
-  await fire
+  final added = await fire.events.add(event);
+  final updated = await fire
       .tickets(eventId: event.id)
       .update('a', (t) => [t.cents.increment(1)]);
   final events = await fire.events
       .where((e) => e.venue.city.isEqualTo(event.venue.city))
       .getList();
-  return [events, event.toJson(), Ticket.fromJson(json).toJson()];
+  return [
+    added,
+    updated,
+    events,
+    event.toJson(),
+    Ticket.fromJson(json).toJson(),
+  ];
 }
 ''',
   'firestore.rules': '''

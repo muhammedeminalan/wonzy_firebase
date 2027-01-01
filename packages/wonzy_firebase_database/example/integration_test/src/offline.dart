@@ -171,8 +171,8 @@ void testOffline(
     final subscription = db.watchConnection().listen((isConnected) async {
       connection.add(isConnected);
       if (!isConnected) return;
-      await presence.setOnDisconnect('offline');
-      await presence.set('online');
+      final order = await presence.setOnDisconnect('offline');
+      if (order.isSuccess) unawaited(presence.set('online'));
     });
     final theirs = <Object?>[];
     final other = nativeOther()

@@ -30,7 +30,8 @@ void main() {
     expect(await events.moveNext(), isTrue);
     expect(events.current.dataOrNull, [const Message('Hi')]);
 
-    await messages.child('m2').set(const Message('Ho'));
+    final written = await messages.child('m2').set(const Message('Ho'));
+    expect(written.isSuccess, isTrue);
     stub.emit(_list);
     expect(await events.moveNext(), isTrue);
     expect(events.current.dataOrNull, hasLength(2));
@@ -43,7 +44,7 @@ void main() {
       db,
     ).watch().listen((result) => seen.add(result.dataOrNull));
     stub.emit('rooms/a/count');
-    await counterOf(db).set(1);
+    expect((await counterOf(db).set(1)).isSuccess, isTrue);
     stub.emit('rooms/a/count');
     await pumpEventQueue();
     expect(seen, [null, 1]);

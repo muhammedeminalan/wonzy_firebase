@@ -84,7 +84,7 @@ void main() {
           AuthErrorCode.invalidCredentials =>
             'The address or the password is wrong.',
           AuthErrorCode.tooManyRequests => 'Too many attempts. Please wait.',
-          AuthErrorCode.network ||
+          AuthErrorCode.unavailable ||
           AuthErrorCode.timeout => 'You seem to be offline.',
           _ => 'Something went wrong. Please try again.',
         },

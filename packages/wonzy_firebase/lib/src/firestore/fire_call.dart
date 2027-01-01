@@ -2,6 +2,8 @@ import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 
 /// What a [FireCall] did.
+///
+/// A minor version can add values, so end a `switch` with `_`.
 enum FireOperation {
   /// Read one document.
   get,
@@ -72,7 +74,7 @@ final class FireCall {
     required this.documentCount,
     required this.reads,
     required this.isLocal,
-    this.error,
+    this.errorCode,
   });
 
   /// What was done.
@@ -105,7 +107,7 @@ final class FireCall {
   final bool isLocal;
 
   /// Why it failed. `null` after a success.
-  final FirestoreErrorCode? error;
+  final FirestoreErrorCode? errorCode;
 
   @override
   String toString() {
@@ -116,7 +118,7 @@ final class FireCall {
       '$documentCount documents',
       '$reads reads',
       if (isLocal) 'local',
-      if (error case final error?) 'failed: ${error.name}',
+      if (errorCode case final code?) 'failed: ${code.name}',
     ];
     return 'FireCall(${parts.join(', ')})';
   }

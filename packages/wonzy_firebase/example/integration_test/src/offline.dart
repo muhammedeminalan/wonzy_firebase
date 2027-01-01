@@ -106,7 +106,7 @@ void testOffline(FirebaseFirestore Function() db) {
       (await things.set(id, {})).okay;
     }
     final pages = things.watchPages(pageSize: 2);
-    FirestoreResult<LivePage<Fields>>? last;
+    FirestoreResult<LoadedPages<Fields>>? last;
     final subscription = pages.stream.listen((list) => last = list);
     addTearDown(subscription.cancel);
     await until(() => last != null && !last!.okay.isFromCache);

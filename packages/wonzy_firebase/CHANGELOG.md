@@ -2,6 +2,37 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.8.0 (Unreleased)
+
+### Added
+
+- `FireTimes` for a collection: both times, only `createdAt`, only `updatedAt`, or none.
+- `softDelete` and `restore` take `changes` of other fields for the same write.
+- `FireBatch.nativeBatch` and `FireTransaction.nativeTransaction`: the ones of the SDK, for a
+  write that the package does not cover.
+- `newId()` makes an id before anything is written.
+- `runTransaction` takes `maxAttempts`.
+- `FakeFirestore` supports writes that merge, and says what is wrong next to
+  `fake_cloud_firestore`.
+- `StorageConfig`, and `WonzyStorage.nativeStorage`.
+
+### Changed
+
+- The analyzer warns about a result that nobody uses, and about a query that nobody reads.
+- `getPage` fails with `invalidArgument` for a cursor of another collection or another order. It
+  left out documents before.
+- Same thing, same name: `unavailable` instead of `network` in `AuthErrorCode`, and
+  `unsupportedPlatform` instead of `unsupported` in `StorageErrorCode`. In `WonzyStorage`,
+  `getPage`, `getFileInfo` and `getDownloadUrl` instead of `list`, `metadata` and `downloadUrl`.
+- `WonzyStorage(config: StorageConfig(uploadPolicy:))` instead of `uploadPolicy:`, and
+  `uploadFile(path, localPath:)`, because two texts in the wrong order compiled.
+- `WonzyAuth(clock:)` instead of `SignInThrottle(clock:)`, `FireCall.errorCode` instead of
+  `error`, and `LoadedPages` instead of `LivePage`.
+- `FireError` is a base class: extend it instead of implementing it. `FieldRef` and
+  `ListFieldRef` cannot be extended.
+- Signing in with a provider, a phone number or a second factor is `@experimental` until it was
+  tried on devices.
+
 ## 0.7.0 (Unreleased)
 
 ### Added

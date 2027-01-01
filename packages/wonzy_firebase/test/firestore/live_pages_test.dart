@@ -11,7 +11,7 @@ import 'package:wonzy_firebase/src/firestore/firestore_watcher.dart';
 
 import '../support/firestore_stubs.dart';
 
-typedef _List = FirestoreResult<LivePage<String>>;
+typedef _List = FirestoreResult<LoadedPages<String>>;
 
 const _timeout = Duration(seconds: 5);
 
@@ -34,7 +34,7 @@ final class _Lists {
   void send(int count, {bool hasMore = true, bool isFromCache = false}) =>
       opened.last.events.add(
         FireSuccess(
-          LivePage(
+          LoadedPages(
             items: [for (var i = 0; i < count; i++) '$i'],
             hasMore: hasMore,
             isFromCache: isFromCache,
@@ -103,7 +103,7 @@ void main() {
       await pumpEventQueue();
       final more = pages.loadMore();
       lists.opened.first.events.add(
-        const FireSuccess(LivePage(items: ['changed'], hasMore: true)),
+        const FireSuccess(LoadedPages(items: ['changed'], hasMore: true)),
       );
       await pumpEventQueue();
       expect(heard, [2, 1]);
@@ -387,7 +387,7 @@ void main() {
 
     test('a change is in the right place across the pages', () async {
       final pages = ranked();
-      LivePage<String>? last;
+      LoadedPages<String>? last;
       final subscription = pages.stream.listen(
         (result) => last = result.dataOrNull,
       );

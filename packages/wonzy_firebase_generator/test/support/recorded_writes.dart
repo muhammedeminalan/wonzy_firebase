@@ -8,7 +8,7 @@ import 'generated.dart';
 import 'readme.dart';
 import 'sources.dart';
 
-/// An app with three collections, and what `wonzy_firebase` writes into them.
+/// An app with four collections, and what `wonzy_firebase` writes into them.
 final class RecordedApp {
   RecordedApp._(this.directory, this.writes);
 
@@ -93,8 +93,8 @@ final class RecordedWrite {
   }
 }
 
-/// Names that Security Rules have to escape, a field of each origin, and a
-/// collection without soft delete.
+/// Names that Security Rules have to escape, a field of each origin, a
+/// collection without soft delete, and one without the time of a change.
 const _models = r'''
 @FireCollection('clubs', softDelete: true)
 class Club {
@@ -135,6 +135,12 @@ class Post {
   final String text;
   final bool isDeleted;
 }
+
+@FireCollection('clubs/{clubId}/log', times: FireTimes.created)
+class Entry {
+  const Entry(this.text);
+  final String text;
+}
 ''';
 
 /// Who signed in, and which fields are protected, is not what these are about.
@@ -146,6 +152,8 @@ service cloud.firestore {
     // wonzy:end clubs
     // wonzy:begin clubPosts
     // wonzy:end clubPosts
+    // wonzy:begin log
+    // wonzy:end log
 
     match /clubs/{club} {
       allow create, update:
@@ -154,6 +162,11 @@ service cloud.firestore {
       match /posts/{post} {
         allow create, update:
           if request.resource.data.keys().hasOnly(clubPostsFields());
+      }
+
+      match /log/{entry} {
+        allow create, update:
+          if request.resource.data.keys().hasOnly(logFields());
       }
     }
   }
@@ -275,6 +288,7 @@ void main() {
   test('records', () async {
     final fire = WonzyFire(_Firestore());
     final posts = fire.clubPosts(clubId: 'a');
+    final log = fire.log(clubId: 'a');
     final club = Club(
       id: 'a',
       name: 'Chess',
@@ -299,6 +313,8 @@ void main() {
       'set a post': () => posts.set('p', const Post('Hello')),
       'update a post': () =>
           posts.update('p', (p) => [p.text.set('Bye'), p.isDeleted.set(true)]),
+      'set an entry': () => log.set('e', const Entry('Hello')),
+      'update an entry': () => log.update('e', (e) => [e.text.set('Bye')]),
       'set a user': () => fire.users.set('ada', const User(name: 'Ada')),
       'rename a user': () =>
           fire.users.update('ada', (u) => [u.name.set('Ada L.')]),

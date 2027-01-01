@@ -129,7 +129,7 @@ switch (await clubs.get(clubId)) {
 ```
 
 `CollectionRef` is the same without soft delete. `createdAt` and `updatedAt` are written for
-you; `MetaFields` renames them. A collection below a document names the ids in its path:
+you: `MetaFields` renames them, and `times: FireTimes.none` leaves them out of a collection. A collection below a document names the ids in its path:
 `path: 'clubs/{clubId}/posts', ids: {'clubId': clubId}`.
 
 ## Queries and pages
@@ -250,9 +250,12 @@ final reason = result.errorOrNull?.reason; // What was given to TransactionAbort
 
 ## Errors
 
-`FirestoreError.code` is an enum, so a `switch` tells you when one is missing:
-`permissionDenied`, `notFound`, `unavailable`, `timeout`, `parse` and others. The original
-error and its stack are in `cause` and `stackTrace`. To report the unexpected ones:
+Nothing throws, so look at every result: the analyzer warns about one that nobody uses. The
+short examples here leave that out.
+
+`FirestoreError.code` is an enum: `permissionDenied`, `notFound`, `unavailable`, `timeout`,
+`parse` and others. The original error and its stack are in `cause` and `stackTrace`. To report
+the unexpected ones:
 
 ```dart
 final fire = WonzyFire(
@@ -437,6 +440,19 @@ that fits your SDK.
 The tests run against the Firestore emulator on macOS. Other platforms use the same Dart code,
 but are not tested automatically yet. Signing in and files are tested without
 Firebase only.
+
+## Versions
+
+The package follows [semantic versioning](https://semver.org). 0.8 is what 1.0.0 will be, unless
+the first apps in production show that something has to change. From 1.0.0 on, a minor version can
+add
+
+- values to an enum and cases to a sealed class whose comment says so: end a `switch` over them
+  with `_`,
+- members to `WonzyFire`, to the fields of a collection and to the interfaces. When a name in your
+  models is taken by then, the generator says so.
+
+What is marked `@experimental` can change in a minor version.
 
 ## License
 

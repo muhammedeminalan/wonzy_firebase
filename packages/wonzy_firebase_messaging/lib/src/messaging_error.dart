@@ -60,7 +60,7 @@ enum MessagingErrorCode {
 
 /// A failed Messaging call, or an event that could not be read. Switch on
 /// [code].
-final class MessagingError implements FireError {
+final class MessagingError extends FireError {
   /// Creates an error, for example to return a failure from a fake in a test.
   const MessagingError(this.code, {this.message, this.cause, this.stackTrace});
 
