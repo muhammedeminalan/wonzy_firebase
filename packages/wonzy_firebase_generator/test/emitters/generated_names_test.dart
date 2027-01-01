@@ -29,7 +29,7 @@ class Club {
   final Map<String, Set<Color>> colors;
   final List<String> tags;
 }
-@FireCollection('clubs/{clubId}/posts')
+@FireCollection('clubs/{clubId}/posts', times: FireTimes.created)
 class Post {
   const Post(this.place, this.text);
   final Place place;
@@ -97,7 +97,7 @@ void main() {
   });
 
   test('the names of other libraries', () {
-    expect(used.runtime, {...runtimeNames, ...ruleNames});
+    expect(used.runtime, {...runtimeNames, ...ruleNames, ...timesNames});
     // The types of fields, which are checked where they are read.
     expect(used.core.difference({'List', 'Set'}), coreNames);
   });

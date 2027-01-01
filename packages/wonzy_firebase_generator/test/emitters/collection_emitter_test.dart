@@ -74,6 +74,24 @@ extension PostWonzyFire on WonzyFire {
     );
   });
 
+  test('the times are there when they are not the usual ones', () async {
+    for (final times in ['created', 'updated', 'none']) {
+      final output = await generateClub('''
+@FireCollection('clubs', times: FireTimes.$times)
+class Club { const Club(this.name); final String name; }
+''');
+
+      expect(
+        output,
+        contains('''
+        toMap: _\$ClubToMap,
+        times: FireTimes.$times,
+      );
+'''),
+      );
+    }
+  });
+
   test('ids with the names of other parameters compile', () async {
     expect(
       await problemsOf({

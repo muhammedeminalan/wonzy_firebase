@@ -48,6 +48,7 @@ final class CollectionSpec {
     required this.path,
     required this.softDelete,
     required this.accessor,
+    required this.metaFields,
   });
 
   /// Where the documents are.
@@ -58,6 +59,45 @@ final class CollectionSpec {
 
   /// The name of the getter or method that returns the collection.
   final String accessor;
+
+  /// The fields that the package writes by itself.
+  final List<MetaField> metaFields;
+
+  /// Whether the package writes when a document was created and changed, which
+  /// it does unless told otherwise.
+  bool get hasBothTimes =>
+      metaFields.contains(MetaField.createdAt) &&
+      metaFields.contains(MetaField.updatedAt);
+}
+
+/// A field that `wonzy_firebase` writes by itself, in the documents of a
+/// collection that asks for it.
+///
+/// They are called like the parameters of `MetaFields`, which can rename them.
+/// That happens at run time, so the generator never sees it.
+enum MetaField {
+  /// When the document was created.
+  createdAt(ScalarKind.dateTime, 'DateTime'),
+
+  /// When the document was changed last.
+  updatedAt(ScalarKind.dateTime, 'DateTime'),
+
+  /// Whether the document is soft deleted.
+  isDeleted(ScalarKind.boolean, 'bool'),
+
+  /// When the document was soft deleted.
+  deletedAt(ScalarKind.dateTime, 'DateTime'),
+
+  /// Who soft deleted the document.
+  deletedBy(ScalarKind.string, 'String');
+
+  const MetaField(this.kind, this.type);
+
+  /// What is written.
+  final ScalarKind kind;
+
+  /// The name of the type in Dart.
+  final String type;
 }
 
 /// The path of a collection, such as `clubs/{clubId}/posts`.
@@ -311,6 +351,9 @@ const runtimeNames = {
 
 /// What the generated code of a model with a limit calls too.
 const ruleNames = {'FieldRules'};
+
+/// What the generated code of a collection without one of the times calls too.
+const timesNames = {'FireTimes'};
 
 /// What the generated code of any model calls by its name in `dart:core`.
 ///

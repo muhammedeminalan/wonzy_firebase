@@ -5,7 +5,16 @@ import 'package:wonzy_firebase_generator/src/specs.dart';
 /// accessor.
 String emitCollection(ModelSpec model, CollectionSpec collection) {
   final ModelSpec(:name) = model;
-  final CollectionSpec(:path, :softDelete, :accessor) = collection;
+  final CollectionSpec(:path, :softDelete, :accessor, :metaFields) = collection;
+  final times = switch ((
+    metaFields.contains(MetaField.createdAt),
+    metaFields.contains(MetaField.updatedAt),
+  )) {
+    (true, true) => '',
+    (true, false) => 'times: FireTimes.created,',
+    (false, true) => 'times: FireTimes.updated,',
+    (false, false) => 'times: FireTimes.none,',
+  };
   final ids = path.parentIds;
   final parent = softDelete ? 'TypedSoftDeleteCollection' : 'TypedCollection';
   final required = ids.map((id) => 'required String $id').toList();
@@ -26,7 +35,7 @@ $throws  ${name}Collection(super.fire, {${[...required, 'super.cache'].join(', '
         path: ${dartString(path.template)},$idsArgument
         fields: const ${name}Fields(),
         fromDoc: _\$${name}FromDoc,
-        toMap: _\$${name}ToMap,
+        toMap: _\$${name}ToMap,$times
       );
 }
 

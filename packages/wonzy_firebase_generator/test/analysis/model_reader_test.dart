@@ -55,6 +55,46 @@ class Post {
     expect(collection?.accessor, 'clubPosts');
   });
 
+  for (final (arguments, expected) in const [
+    ('', ['createdAt', 'updatedAt']),
+    ('times: FireTimes.both', ['createdAt', 'updatedAt']),
+    ('times: FireTimes.created', ['createdAt']),
+    ('times: FireTimes.updated', ['updatedAt']),
+    ('times: FireTimes.none', <String>[]),
+    (
+      'times: FireTimes.updated, softDelete: true',
+      ['updatedAt', 'isDeleted', 'deletedAt', 'deletedBy'],
+    ),
+  ]) {
+    test('the package writes $expected with "$arguments"', () async {
+      final models = await specsOf('''
+@FireCollection('clubs', $arguments)
+class Club {
+  const Club(this.name);
+  final String name;
+}
+''');
+
+      expect(
+        models.single.collection?.metaFields.map((field) => field.name),
+        expected,
+      );
+    });
+  }
+
+  test('a time that the package does not write can have any type', () async {
+    final models = await specsOf('''
+@FireCollection('clubs', times: FireTimes.updated)
+class Club {
+  const Club(this.createdAt, this.updatedAt);
+  final int createdAt;
+  final DateTime? updatedAt;
+}
+''');
+
+    expect(_storedNames(models.single), hasLength(2));
+  });
+
   test('the accessor is the last part of the path as a Dart name', () async {
     const accessors = {
       'clubs': 'clubs',

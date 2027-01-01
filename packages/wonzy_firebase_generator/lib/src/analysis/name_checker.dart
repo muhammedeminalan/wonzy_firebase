@@ -14,8 +14,13 @@ void checkNames(
   LibraryScope scope, {
   required bool isCollection,
   required bool hasRules,
+  required bool hasTimes,
 }) {
-  for (final name in {...runtimeNames, if (hasRules) ...ruleNames}) {
+  for (final name in {
+    ...runtimeNames,
+    if (hasRules) ...ruleNames,
+    if (hasTimes) ...timesNames,
+  }) {
     final element = scope.lookup(name);
     if (element == null) {
       throw invalid(
