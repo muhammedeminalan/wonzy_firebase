@@ -2,6 +2,13 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.4.0-dev (Unreleased)
+
+### Added
+
+- `FakeFirestore` in `testing.dart`: a Firestore in memory for tests, with calls that fail or
+  wait, and a device that goes offline.
+
 ## 0.3.0-dev (Unreleased)
 
 ### Added

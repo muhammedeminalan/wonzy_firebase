@@ -235,6 +235,8 @@ applied twice.
   the reads of every call, and how to have fewer.
 - [Errors](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/errors.md):
   every code, missing indexes, documents that do not fit.
+- [Testing](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/testing.md):
+  a Firestore in memory, calls that fail, a device that is offline.
 
 ## Limits
 
