@@ -7,6 +7,16 @@ import '../support/storage_stubs.dart';
 
 const _path = 'users/u1/avatar.jpg';
 
+/// The exception of package:http, which the SDK does not convert.
+final class _ClientException implements Exception {
+  const _ClientException(this.uri);
+
+  final Uri uri;
+
+  @override
+  String toString() => 'ClientException: Failed to fetch, uri=$uri';
+}
+
 void main() {
   late StubStorage sdk;
   late WonzyStorage storage;
@@ -139,6 +149,23 @@ void main() {
         expect(result.errorOrNull?.cause, same(exception));
       });
     }
+
+    test('a failure does not show the download URL', () async {
+      // ReferenceWeb.getData gets the bytes from the download URL.
+      final url = Uri.parse('https://host/v0/b/b/o/a?alt=media&token=t0k3n');
+      sdk.at(_path).onGetData = (_) async => throw _ClientException(url);
+
+      final result = await storage.downloadBytes(_path);
+
+      final error = result.errorOrNull;
+      expect(error?.code, StorageErrorCode.unknown);
+      expect(error?.isUnexpected, isTrue);
+      expect(error?.cause, isNull);
+      expect(
+        '$result $error ${error?.message}',
+        allOf(isNot(contains('t0k3n')), isNot(contains('://'))),
+      );
+    });
 
     test('other errors do not ask for the size', () async {
       var questions = 0;

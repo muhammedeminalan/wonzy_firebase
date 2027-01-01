@@ -160,14 +160,24 @@ void main() {
     expect(error.stackTrace, same(stack));
   });
 
-  test('anything else becomes unknown and keeps the original', () {
-    const exception = FormatException('odd');
+  test('a bug becomes unknown and keeps the original', () {
+    final original = StateError('odd');
 
-    final error = toStorageError(exception, stack);
+    final error = toStorageError(original, stack);
 
     expect(error.code, StorageErrorCode.unknown);
     expect(error.message, contains('odd'));
-    expect(error.cause, same(exception));
+    expect(error.cause, same(original));
+    expect(error.stackTrace, same(stack));
+  });
+
+  test('an exception of another package becomes unknown without a trace', () {
+    final error = toStorageError(const FormatException('odd'), stack);
+
+    expect(error.code, StorageErrorCode.unknown);
+    expect(error.message, contains('not from Firebase'));
+    expect(error.message, isNot(contains('odd')));
+    expect(error.cause, isNull);
     expect(error.stackTrace, same(stack));
   });
 

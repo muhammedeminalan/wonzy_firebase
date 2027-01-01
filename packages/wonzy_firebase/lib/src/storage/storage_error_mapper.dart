@@ -23,10 +23,20 @@ StorageError toStorageError(Object error, StackTrace stackTrace) =>
         cause: error,
         stackTrace: stackTrace,
       ),
-      _ => StorageError(
+      // A bug, such as a TypeError. It knows no URL.
+      Error() => StorageError(
         StorageErrorCode.unknown,
         message: '$error',
         cause: error,
+        stackTrace: stackTrace,
+      ),
+      // On the web this is the exception of package:http, which holds the
+      // download URL with its token, in the text and in a field.
+      _ => StorageError(
+        StorageErrorCode.unknown,
+        message:
+            'An exception that is not from Firebase. It is left out, because '
+            'it can hold a secret download URL.',
         stackTrace: stackTrace,
       ),
     };

@@ -53,7 +53,8 @@ enum StorageErrorCode {
   /// web.
   unsupported,
 
-  /// Any other error of the SDK. Look at [StorageError.cause].
+  /// Any other error. Look at [StorageError.cause] and
+  /// [StorageError.stackTrace].
   unknown,
 }
 
@@ -68,6 +69,10 @@ final class StorageError implements FireError {
   @override
   final String? message;
 
+  /// What the SDK threw, if anything.
+  ///
+  /// An exception that is not from Firebase is left out, because on the web it
+  /// can hold a download URL, and whoever has this URL can read the file.
   @override
   final Object? cause;
 
