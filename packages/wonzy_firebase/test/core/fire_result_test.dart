@@ -84,6 +84,26 @@ void main() {
     expect(chained.errorOrNull, same(error));
   });
 
+  test('flatMap works when the error type is widened', () {
+    const FireResult<int, FireError> wideSuccess = success;
+    const FireResult<int, FireError> wideFailure = failure;
+    const other = _OtherError();
+
+    final chained = wideSuccess.flatMap<int>((_) => const FireFailure(other));
+    final kept = wideFailure.flatMap<int>((_) => const FireFailure(other));
+
+    expect(chained.errorOrNull, same(other));
+    expect(kept.errorOrNull, same(error));
+  });
+
+  test('equality does not depend on the side', () {
+    const wide = FireSuccess<num, TestError>(1);
+    const FireSuccess<num, TestError> narrow = FireSuccess<int, TestError>(1);
+
+    expect(wide == narrow, isFalse);
+    expect(narrow == wide, isFalse);
+  });
+
   test('results with equal contents are equal', () {
     final two = [1, 2].last;
 
@@ -108,4 +128,20 @@ void main() {
     expect('$success', 'FireSuccess(1)');
     expect('$failure', 'FireFailure(TestError(offline))');
   });
+}
+
+final class _OtherError implements FireError {
+  const _OtherError();
+
+  @override
+  String? get message => null;
+
+  @override
+  Object? get cause => null;
+
+  @override
+  StackTrace? get stackTrace => null;
+
+  @override
+  bool get isUnexpected => false;
 }
