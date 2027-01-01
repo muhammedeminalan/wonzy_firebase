@@ -22,3 +22,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   collection into marked blocks of your Security Rules. Nothing else in the file changes.
 - The same command with `--check` changes nothing, prints the difference and exits with 1 when a
   block does not fit the models, for CI.
+- Names that `MetaFields` changes in `lib/` are compared with `--meta-field`, and one that is not
+  passed is an error.
