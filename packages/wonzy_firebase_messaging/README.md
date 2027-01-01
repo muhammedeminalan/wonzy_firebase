@@ -25,7 +25,7 @@ messaging.watchOpened(Push.fromJson).listen((event) {
 
 It belongs to
 [`wonzy_firebase`](https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase)
-and works without it. This is an early version: the API can change before 1.0.
+and works without it. The API is stable.
 
 **On this page:**
 [Quick start](#quick-start) ·
@@ -90,12 +90,13 @@ switch (result.dataOrNull) {
   case MessagingPermission.blocked:
     // On Android also after a swipe: asking again shows the dialog.
     print('Turn notifications on here, or in the settings of your device.');
-  case MessagingPermission.denied || MessagingPermission.notAsked || null:
+  case _:
     print('You can turn them on later.');
 }
 ```
 
-`getPermission()` reads the state and asks nothing. `isAllowed` is a short way to ask whether a
+End the `switch` with `_`: a minor version can add states. `getPermission()` reads the state and
+asks nothing. `isAllowed` is a short way to ask whether a
 notification can reach the user:
 
 ```dart
@@ -394,8 +395,7 @@ text of the system, and counts as unexpected.
 ## Türkçe
 
 Firebase Cloud Messaging ile push mesajları: tipli sonuçlar, tek bir izin durumu ve uygulamayı açan her
-bildirim için, geç dinlemeye başlasanız bile çalışan tek bir stream. Bu erken bir sürüm: API 1.0'dan önce
-değişebilir.
+bildirim için, geç dinlemeye başlasanız bile çalışan tek bir stream. API kararlı.
 
 **SDK, siz hiçbir çağrı yapmadan, Firebase başlar başlamaz bir token oluşturur ve cihaz bilgisi gönderir.**
 Bunu nasıl kapatacağınız da Türkçe sayfada.

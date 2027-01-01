@@ -18,6 +18,8 @@ import 'package:meta/meta.dart';
 /// }
 /// ```
 ///
+/// Extend this class and do not implement it: a minor version can add members.
+///
 /// Nothing is checked here. `WonzyAnalytics.log` does it, because a wrong event
 /// must not break the app.
 @immutable

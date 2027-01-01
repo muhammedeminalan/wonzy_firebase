@@ -86,9 +86,7 @@ class _AppState extends State<App> {
         MessagingPermission.provisional => 'Notifications are on.',
         MessagingPermission.blocked =>
           'Turn notifications on here, or in the settings of your device.',
-        MessagingPermission.denied ||
-        MessagingPermission.notAsked ||
-        null => 'You can turn them on later.',
+        _ => 'You can turn them on later.',
       },
     );
   }

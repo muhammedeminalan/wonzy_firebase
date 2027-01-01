@@ -19,7 +19,7 @@ final result = await messages.push(const Message(author: 'Ada', text: 'Hi'));
 - **Uygulamayı durduran hiçbir şey yok.** Adında `.` olan bir alan ya da yanlış bir sınır değeri, iOS
   uygulamasını SDK'nın içinde durdurur. Burada bu bir hatadır ve hiçbir şey gönderilmez.
 
-Bu erken bir sürüm: API 1.0'dan önce değişebilir. Cloud Firestore için olan
+API kararlı. Cloud Firestore için olan
 [`wonzy_firebase`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.tr.md)
 paketinin yan paketidir ve ona ihtiyaç duymaz.
 

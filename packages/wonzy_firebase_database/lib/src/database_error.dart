@@ -4,6 +4,8 @@ import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 typedef DatabaseResult<T> = FireResult<T, DatabaseError>;
 
 /// Why a Realtime Database call failed.
+///
+/// A minor version can add values, so end a `switch` with `_`.
 enum DatabaseErrorCode {
   /// Security Rules rejected the call.
   ///

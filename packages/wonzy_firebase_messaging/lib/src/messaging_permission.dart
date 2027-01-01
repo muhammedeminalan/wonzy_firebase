@@ -13,6 +13,8 @@ import 'package:wonzy_firebase_messaging/src/messaging_platform.dart';
 /// | Android 12 and older, turned off | [denied] | does nothing |
 /// | iOS and macOS | [blocked] | does nothing |
 /// | Web | [blocked] | does nothing |
+///
+/// A minor version can add values, so end a `switch` with `_`.
 enum MessagingPermission {
   /// The user has not been asked yet.
   ///

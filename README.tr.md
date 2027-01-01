@@ -17,7 +17,7 @@ koleksiyonlar.
 | [`wonzy_firebase_database`](packages/wonzy_firebase_database/README.tr.md) | Realtime Database |
 | [`wonzy_firebase_core`](packages/wonzy_firebase_core/README.tr.md) | Diğer paketlerin sonuç ve hata tipleri. Onlarla birlikte gelir |
 
-> **1.0 kararlı sürüm.** Mevcut kodu bozan bir değişiklik için 2.0 gerekir.
+> **1.0 kararlı sürüm**, ailedeki her paket için. Mevcut kodu bozan bir değişiklik için 2.0 gerekir.
 
 | Sürüm | Ne getirdi |
 |---|---|

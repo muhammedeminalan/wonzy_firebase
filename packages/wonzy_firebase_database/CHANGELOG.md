@@ -2,6 +2,12 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 1.0.0 (2027-01-02)
+
+The API is stable: a breaking change needs version 2.0.0. The code is the same as in 0.2.0.
+
+`DatabaseErrorCode` says that a minor version can add values.
+
 ## 0.2.0 (2027-01-02)
 
 ### Changed

@@ -24,7 +24,7 @@ messaging.watchOpened(Push.fromJson).listen((event) {
   kendi kodu var.
 
 [`wonzy_firebase`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.tr.md)
-ailesinin parçasıdır ve onsuz da çalışır. Bu erken bir sürüm: API 1.0'dan önce değişebilir.
+ailesinin parçasıdır ve onsuz da çalışır. API kararlı.
 
 **Bu sayfada:**
 [Hızlı başlangıç](#hızlı-başlangıç) ·
@@ -89,12 +89,13 @@ switch (result.dataOrNull) {
   case MessagingPermission.blocked:
     // On Android also after a swipe: asking again shows the dialog.
     print('Turn notifications on here, or in the settings of your device.');
-  case MessagingPermission.denied || MessagingPermission.notAsked || null:
+  case _:
     print('You can turn them on later.');
 }
 ```
 
-`getPermission()` durumu okur ve hiçbir şey sormaz. `isAllowed`, bir bildirimin kullanıcıya ulaşıp ulaşamayacağını
+`switch`'i `_` ile bitirin: bir minor sürüm yeni durum ekleyebilir. `getPermission()` durumu okur ve
+hiçbir şey sormaz. `isAllowed`, bir bildirimin kullanıcıya ulaşıp ulaşamayacağını
 sormanın kısa yoludur:
 
 ```dart

@@ -93,7 +93,7 @@ void main() {
           print(
             'Turn notifications on here, or in the settings of your device.',
           );
-        case MessagingPermission.denied || MessagingPermission.notAsked || null:
+        case _:
           print('You can turn them on later.');
       }
     }
