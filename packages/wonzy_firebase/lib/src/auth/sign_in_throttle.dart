@@ -4,6 +4,9 @@ import 'package:wonzy_firebase/src/core/fire_result.dart';
 
 /// Makes somebody who types wrong passwords wait.
 ///
+/// Counts for each address, when signing in with a password and when proving
+/// again who is there. Registering and other ways to sign in stay open.
+///
 /// This is a brake in the app and not security. It lives in the memory of this
 /// device: a restart, another device or a changed clock gets around it, and a
 /// script that talks to Firebase never meets it. What protects the accounts is
