@@ -4,7 +4,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 0.8.0 is the first version on pub.dev. The ones below it were steps in the repository.
 
-## 0.8.1 (Unreleased)
+## 0.8.1 (2027-01-02)
 
 ### Added
 
