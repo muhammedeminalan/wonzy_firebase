@@ -231,4 +231,15 @@ void main() {
       );
     });
   });
+
+  test('a change of every document is not written', () async {
+    await db.doc('reviews/a').set({'stars': 3});
+
+    final result = await reviews
+        .where((r) => r.stars.isEqualTo(3))
+        .updateAll((r) => [r.stars.set(9)]);
+
+    expectInvalid(result, 'The field "stars" must be at most 5.');
+    expect(await stored('a'), {'stars': 3});
+  });
 }
