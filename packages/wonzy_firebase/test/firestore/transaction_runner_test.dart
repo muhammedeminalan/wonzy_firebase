@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/firestore.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
-import 'package:wonzy_firebase/src/firestore/firestore_reader.dart';
 import 'package:wonzy_firebase/src/firestore/meta_fields.dart'
     show MetaPayloads;
 import 'package:wonzy_firebase/src/firestore/transaction_runner.dart';
@@ -32,13 +31,7 @@ void main() {
 
   TransactionRunner runnerFor(FirebaseFirestore db) {
     final guard = FirestoreGuard(FireConfig(onUnexpectedError: reported.add));
-    return TransactionRunner(
-      db,
-      guard,
-      FirestoreReader(guard),
-      timeout,
-      written.add,
-    );
+    return TransactionRunner(db, guard, timeout, written.add);
   }
 
   /// Runs a body once with [transaction].

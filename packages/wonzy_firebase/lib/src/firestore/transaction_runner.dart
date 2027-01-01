@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/document_id.dart';
+import 'package:wonzy_firebase/src/firestore/fire_config.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
@@ -11,10 +12,13 @@ import 'package:wonzy_firebase/src/firestore/write_scope.dart';
 /// The reads and writes of one attempt of a transaction.
 final class TransactionScope extends WriteScope {
   /// Passes reads and writes on to [_transaction].
-  TransactionScope(this._transaction, this._reader);
+  TransactionScope(this._transaction);
+
+  /// Only parses. It has no listener for errors, because what this scope throws
+  /// ends the transaction, which reports it once.
+  static const _reader = FirestoreReader(FirestoreGuard(FireConfig()));
 
   final Transaction _transaction;
-  final FirestoreReader _reader;
 
   /// Reads the document [id] of [collection] from the server. `null` when it
   /// does not exist or [filter] does not let it pass.
@@ -63,17 +67,10 @@ final class TransactionScope extends WriteScope {
 final class TransactionRunner {
   /// Creates a runner. The listener gets the path of every document that
   /// changes when the transaction has ended.
-  const TransactionRunner(
-    this._db,
-    this._guard,
-    this._reader,
-    this._timeout,
-    this._onWrite,
-  );
+  const TransactionRunner(this._db, this._guard, this._timeout, this._onWrite);
 
   final FirebaseFirestore _db;
   final FirestoreGuard _guard;
-  final FirestoreReader _reader;
   final Duration _timeout;
   final void Function(String path) _onWrite;
 
@@ -88,7 +85,7 @@ final class TransactionRunner {
     final result = await _guard.transaction(() async {
       try {
         return await _db.runTransaction((transaction) async {
-          final scope = last = TransactionScope(transaction, _reader);
+          final scope = last = TransactionScope(transaction);
           try {
             final value = await body(scope);
             scope.throwProblem();
