@@ -71,8 +71,8 @@ compile.
 | `Address` with `@FireModel` | `address.toFireMap()`, `AddressFireModel.fromFireMap(map)` | The map that Firestore stores, and back |
 | | `AddressFieldRef` | The fields inside of the map: `c.address.city` |
 
-The code goes into the `.g.dart` part that other generators use too. Classes of `freezed` work,
-and so does `json_serializable` on the same class.
+The code goes into the `.g.dart` part that other generators use too. Classes of `freezed` with
+one variant work, and so does `json_serializable` on the same class.
 
 ## Models
 
@@ -83,10 +83,15 @@ and so does `json_serializable` on the same class.
   or a type that accepts `null` while old documents exist.
 - `createdAt` and `updatedAt` are read and never written by the model: the package sets them.
   With `softDelete: true` the same is true for `isDeleted`, `deletedAt` and `deletedBy`.
+  Another type, such as `int createdAt`, is a build error. The generator does not know the
+  names that `FireConfig` sets, so this is also true when you have renamed them.
 - `@FireField(name: 'member_count')` changes the stored name. It is one name, also with a dot
   in it.
 - `@FireField(ignore: true)` leaves a field out. Its parameter needs a default value or a type
   that accepts `null`.
+
+- A change inside of a map that is `null` or missing, such as `c.address.city.set('Ankara')`,
+  creates a map with only this field. Set the whole `address` first if the model needs more.
 
 ### Types
 
@@ -122,7 +127,11 @@ These are build errors that name the field and suggest a fix:
 - any other type, such as `dynamic`, a record or a class without `@FireModel()`. There are no
   custom converters
 - a list directly inside of a list, which Firestore cannot store
-- a class with type parameters, with inherited fields or without an unnamed constructor
+- a class that is private, has type parameters, has inherited fields or has no unnamed
+  constructor
+- a class with several variants, such as a union of `freezed`. Use one class with an enum
+- a name of the table above that exists in the library already, and a model called like a
+  name that generated code needs, such as `Map`, `Typed` or `Fire`
 - a field with the name of a member of the generated fields, such as `set` in a `@FireModel()`.
   Rename it in Dart and keep the stored name with `@FireField(name: 'set')`
 - an accessor with the name of a member of `WonzyFire`, or of another collection in the same

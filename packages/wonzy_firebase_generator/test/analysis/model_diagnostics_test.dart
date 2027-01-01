@@ -247,6 +247,47 @@ class CityPost { const CityPost(this.text); final String text; }
     );
   });
 
+  for (final annotation in ["FireCollection('clubs')", 'FireModel()']) {
+    test('a private class with @$annotation', () async {
+      await expectInvalid(
+        '@$annotation class _Club { const _Club(this.x); final int x; }',
+        problem:
+            '_Club is private, and so would be the classes that are generated '
+            'for it.',
+        fix: 'Make it public.',
+        element: '_Club',
+      );
+    });
+  }
+
+  for (final (name, type, written) in [
+    ('createdAt', 'int', 'DateTime'),
+    ('updatedAt', 'String?', 'DateTime'),
+    ('isDeleted', 'DateTime?', 'bool'),
+    ('deletedAt', 'List<DateTime>', 'DateTime'),
+    ('deletedBy', 'int?', 'String'),
+  ]) {
+    test('a field $name of the type $type', () async {
+      await expectInvalid(
+        '''
+@FireCollection('clubs', softDelete: true)
+class Club {
+  const Club(this.value);
+  @FireField(name: '$name')
+  final $type value;
+}
+''',
+        problem:
+            'Club.value has the type `$type`, but the package writes a '
+            '`$written` to `$name` of every document.',
+        fix:
+            'Use `$written?`, or store the field under another name with '
+            '@FireField(name: ...).',
+        element: 'value',
+      );
+    });
+  }
+
   test('type parameters', () async {
     await expectInvalid(
       '''

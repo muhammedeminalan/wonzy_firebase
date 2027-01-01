@@ -170,6 +170,16 @@ final class TypeReader {
   Exception _unsupported(DartType type, DartType whole) {
     final inside = type == whole ? '' : ' in `$whole`';
     final element = type.element;
+    if (element != null && FireAnnotation.collection.valueOn(element) != null) {
+      return invalid(
+        this.element,
+        '$fieldName has the unsupported type `$type`$inside.',
+        fix:
+            'The documents of `${element.name}` have a collection of their '
+            'own. Store their id as a String, copy what you need into a class '
+            'with @FireModel(), or $ignoreHint.',
+      );
+    }
     // Nobody can annotate a class of somebody else.
     final canBeModel =
         element is ClassElement &&

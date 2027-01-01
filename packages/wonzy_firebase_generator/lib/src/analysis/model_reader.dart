@@ -46,6 +46,14 @@ ModelSpec? _readModel(Element element, LibraryElement library) {
           'of its own, because the copy has no document id.',
     );
   }
+  if (name.startsWith('_')) {
+    throw invalid(
+      element,
+      '$name is private, and so would be the classes that are generated for '
+      'it.',
+      fix: 'Make it public.',
+    );
+  }
   final scope = LibraryScope(library);
   checkNames(element, scope, isCollection: collection != null);
   return _ModelReader(
@@ -268,10 +276,44 @@ final class _ModelReader {
       );
     }
     _checkMember(property);
-    return FieldSpec(
+    final field = FieldSpec(
       name: name,
       storedName: storedName ?? name,
       type: TypeReader(_scope, element, fullName).read(property.type),
+    );
+    _checkMetaField(property, field);
+    return field;
+  }
+
+  /// The package writes some fields itself, and a document that the model
+  /// cannot read would be the result.
+  ///
+  /// `FireConfig` can rename them when the app runs, which is not known here.
+  void _checkMetaField(ModelProperty property, FieldSpec field) {
+    final collection = _collection;
+    if (collection == null) return;
+    final written = switch (field.storedName) {
+      'createdAt' || 'updatedAt' => (ScalarKind.dateTime, 'DateTime'),
+      'isDeleted' when collection.softDelete => (ScalarKind.boolean, 'bool'),
+      'deletedAt' when collection.softDelete => (
+        ScalarKind.dateTime,
+        'DateTime',
+      ),
+      'deletedBy' when collection.softDelete => (ScalarKind.string, 'String'),
+      _ => null,
+    };
+    if (written == null) return;
+    final (expected, type) = written;
+    if (field.type case ScalarTypeSpec(:final kind) when kind == expected) {
+      return;
+    }
+    throw invalid(
+      property.element,
+      '${property.fullName} has the type `${property.type}`, but the package '
+      'writes a `$type` to `${field.storedName}` of every document.',
+      fix:
+          'Use `$type?`, or store the field under another name with '
+          '@FireField(name: ...).',
     );
   }
 

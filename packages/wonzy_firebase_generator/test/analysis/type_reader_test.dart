@@ -302,6 +302,25 @@ class Place {
       );
     });
 
+    test('a class with documents of its own', () async {
+      await expectInvalid(
+        '''
+@FireCollection('owners')
+class Owner { const Owner(this.name); final String name; }
+@FireModel()
+class Club { const Club(this.owners); final List<Owner> owners; }
+''',
+        problem:
+            'Club.owners has the unsupported type `Owner` in `List<Owner>`.',
+        fix:
+            'The documents of `Owner` have a collection of their own. Store '
+            'their id as a String, copy what you need into a class with '
+            '@FireModel(), or exclude the field with '
+            '@FireField(ignore: true).',
+        element: 'owners',
+      );
+    });
+
     test('a class of the package, used in its tests', () async {
       await expectLater(
         specsOfLibrary(
