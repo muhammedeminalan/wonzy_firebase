@@ -7,6 +7,7 @@ import 'package:wonzy_firebase_generator/src/analysis/library_scope.dart';
 import 'package:wonzy_firebase_generator/src/analysis/model_property.dart';
 import 'package:wonzy_firebase_generator/src/analysis/name_checker.dart';
 import 'package:wonzy_firebase_generator/src/analysis/redirect_reader.dart';
+import 'package:wonzy_firebase_generator/src/analysis/rule_reader.dart';
 import 'package:wonzy_firebase_generator/src/analysis/type_reader.dart';
 import 'package:wonzy_firebase_generator/src/specs.dart';
 
@@ -55,7 +56,12 @@ ModelSpec? _readModel(Element element, LibraryElement library) {
     );
   }
   final scope = LibraryScope(library);
-  checkNames(element, scope, isCollection: collection != null);
+  checkNames(
+    element,
+    scope,
+    isCollection: collection != null,
+    hasRules: hasRules(element),
+  );
   return _ModelReader(
     element,
     scope,
@@ -79,6 +85,10 @@ final class _ModelReader {
     final constructor = _constructor();
     final properties = _properties(constructor);
     final idField = _idField(properties);
+    checkLimitPlaces(_class, properties);
+    properties
+        .where((property) => property == idField || property.isIgnored)
+        .forEach(checkHasNoLimits);
     final fields = {
       for (final property in properties)
         if (property != idField && !property.isIgnored)
@@ -104,6 +114,7 @@ final class _ModelReader {
       idField: idField?.name,
       fields: fields.values.toList(),
       arguments: arguments,
+      hasRules: _collection == null && hasRules(_class),
       usesDeprecated: [
         _class,
         constructor,
@@ -283,10 +294,12 @@ final class _ModelReader {
       );
     }
     _checkMember(property);
+    final type = TypeReader(_scope, element, fullName).read(property.type);
     final field = FieldSpec(
       name: name,
       storedName: storedName ?? name,
-      type: TypeReader(_scope, element, fullName).read(property.type),
+      type: type,
+      limits: readLimits(property, type),
     );
     _checkMetaField(property, field);
     return field;
@@ -312,7 +325,8 @@ final class _ModelReader {
     if (written == null) return;
     final (expected, type) = written;
     if (field.type case ScalarTypeSpec(:final kind) when kind == expected) {
-      return;
+      // The value of the model is not written, so it must not fail a write.
+      return checkHasNoLimits(property);
     }
     throw invalid(
       property.element,

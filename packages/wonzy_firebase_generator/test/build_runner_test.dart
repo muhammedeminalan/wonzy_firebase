@@ -55,6 +55,7 @@ abstract class Event with _$Event {
 }
 ''',
   'lib/venue.dart': r'''
+import 'package:app/address.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:wonzy_firebase/wonzy_firebase.dart';
 
@@ -64,9 +65,32 @@ part 'venue.g.dart';
 @freezed
 @FireModel()
 abstract class Venue with _$Venue {
-  const factory Venue({required String city, @Default(0) int seats}) = _Venue;
+  const factory Venue({
+    required String city,
+    @Default(0) int seats,
+    Address? address,
+  }) = _Venue;
 
   factory Venue.fromJson(Map<String, dynamic> json) => _$VenueFromJson(json);
+}
+''',
+  'lib/address.dart': r'''
+import 'package:json_annotation/json_annotation.dart';
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+
+part 'address.g.dart';
+
+@JsonSerializable()
+@FireModel()
+class Address {
+  const Address({required this.street});
+
+  factory Address.fromJson(Map<String, dynamic> json) =>
+      _$AddressFromJson(json);
+
+  final String street;
+
+  Map<String, dynamic> toJson() => _$AddressToJson(this);
 }
 ''',
   'lib/ticket.dart': r'''
@@ -186,5 +210,21 @@ void main() {
       await writtenAfter('lib/event.dart', (source) => '// A note.\n$source'),
       isEmpty,
     );
+  });
+
+  test('a new limit reaches every document that contains the model', () async {
+    expect(
+      await writtenAfter(
+        'lib/address.dart',
+        (source) => source.replaceFirst('  final String', '''
+  @NotEmpty()
+  @MaxLength(40)
+  final String'''),
+      ),
+      // event.dart does not even import address.dart.
+      unorderedEquals(['address.g.dart', 'venue.g.dart', 'event.g.dart']),
+    );
+    // The test before this one broke use.dart.
+    await dart(['analyze', '--fatal-infos', 'lib/event.g.dart']);
   });
 }
