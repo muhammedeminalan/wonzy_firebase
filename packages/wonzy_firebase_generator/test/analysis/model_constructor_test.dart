@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 import 'package:wonzy_firebase_generator/src/specs.dart';
 
 import '../support/analysis.dart';
+import '../support/sources.dart';
 
 /// The stored name of every field after its name in Dart.
 Map<String, String> _storedNames(ModelSpec model) => {
@@ -92,6 +93,46 @@ abstract class Club with _$Club {
         'name: <name>',
         'level: <level?>',
       ]);
+    });
+
+    test('of a freezed class has the default values of @Default', () async {
+      final models = await specsOf(
+        r'''
+@FireModel()
+abstract class Club with _$Club {
+  const factory Club({
+    @Default(3) int level,
+    @Default([]) List<String> tags,
+    @f.Default({'a': [1]}) Map<String, List<int>>? scores,
+    @Default(Club.first) String name,
+  }) = _Club;
+  static const first = 'x';
+}
+''',
+        imports:
+            "import 'package:freezed_annotation/freezed_annotation.dart';\n"
+            "import 'package:freezed_annotation/freezed_annotation.dart' as f;",
+        others: freezedSources,
+      );
+
+      expect(_arguments(models.single), [
+        'level: <level> or 3',
+        'tags: <tags> or const []',
+        "scores: <scores?> or const {'a' : [1]}",
+        'name: <name> or Club.first',
+      ]);
+    });
+
+    test('ignores a @Default of another package', () async {
+      final models = await specsOf(r'''
+class Default { const Default(this.value); final Object? value; }
+@FireModel()
+abstract class Club with _$Club {
+  const factory Club({@deprecated @Default(3) int? level}) = _Club;
+}
+''');
+
+      expect(_arguments(models.single), ['level: <level?>']);
     });
   });
 

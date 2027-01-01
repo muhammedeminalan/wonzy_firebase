@@ -1,5 +1,6 @@
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/nullability_suffix.dart';
+import 'package:wonzy_firebase_generator/src/analysis/annotation_reader.dart';
 import 'package:wonzy_firebase_generator/src/analysis/default_value_code.dart';
 import 'package:wonzy_firebase_generator/src/analysis/diagnostics.dart';
 import 'package:wonzy_firebase_generator/src/analysis/model_property.dart';
@@ -84,7 +85,9 @@ final class ArgumentReader {
         parameter,
         '${property.fullName} is optional, but it has no default value in the '
         'constructor.',
-        fix: 'Make it required or nullable, or give it a default value.',
+        fix:
+            'Make it required or nullable, or give it a default value. In a '
+            'class of freezed, that is @Default(...).',
       );
     }
     return FieldArgument(
@@ -121,7 +124,10 @@ final class ArgumentReader {
   }
 
   String? _defaultCode(FormalParameterElement parameter) {
-    final code = parameter.defaultValueCode;
+    final freezedCode = freezedDefaultOf(parameter);
+    final code =
+        parameter.defaultValueCode ??
+        (freezedCode == null ? null : constantCode(freezedCode));
     if (code == null) return null;
     return defaultValueCode(
       code,

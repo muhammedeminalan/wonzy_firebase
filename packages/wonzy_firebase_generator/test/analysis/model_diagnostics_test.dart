@@ -1,6 +1,7 @@
 import 'package:test/test.dart';
 
 import '../support/analysis.dart';
+import '../support/sources.dart';
 
 void main() {
   test('an annotation on something that is no class', () async {
@@ -230,13 +231,18 @@ class Club {
       r'''
 @FireModel()
 abstract class Club with _$Club {
-  const factory Club({@Default(1) int level}) = _Club;
+  const factory Club({@zero int level}) = _Club;
 }
+const zero = Default(0);
 ''',
+      imports: "import 'package:freezed_annotation/freezed_annotation.dart';",
+      others: freezedSources,
       problem:
           'Club.level is optional, but it has no default value in the '
           'constructor.',
-      fix: 'Make it required or nullable, or give it a default value.',
+      fix:
+          'Make it required or nullable, or give it a default value. In a '
+          'class of freezed, that is @Default(...).',
       element: 'level',
     );
   });

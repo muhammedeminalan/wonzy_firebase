@@ -36,4 +36,31 @@ void main() {
       );
     });
   }
+
+  group('outside of an annotation', () {
+    const codes = {
+      '1': '1',
+      "'a(b)'": "'a(b)'",
+      'Level.low': 'Level.low',
+      '[]': 'const []',
+      '<int>[1, 2]': 'const <int>[1, 2]',
+      '{}': 'const {}',
+      "{'a': [1]}": "const {'a': [1]}",
+      "Address('x', zip: Zip(1))": "const Address('x', zip: Zip(1))",
+      'p.Address.empty()': 'const p.Address.empty()',
+      'Box<int>([1])': 'const Box<int>([1])',
+      'const []': 'const []',
+      'const Box([1])': 'const Box([1])',
+      'other ? [] : Box([1])': 'other ? const [] : const Box([1])',
+      'other ?? [1]': 'other ?? const [1]',
+      '(other ? [] : [1])': '(other ? const [] : const [1])',
+      '(1 + 2) * 3': '(1 + 2) * 3',
+      r"'${other}'": r"'${other}'",
+    };
+    for (final MapEntry(key: code, value: expected) in codes.entries) {
+      test('$code becomes $expected', () {
+        expect(constantCode(code), expected);
+      });
+    }
+  });
 }

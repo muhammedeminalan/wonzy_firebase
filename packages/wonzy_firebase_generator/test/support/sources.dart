@@ -24,6 +24,16 @@ class DocumentReference<T extends Object?> {}
 ''',
 };
 
+/// The annotation of freezed that says what a missing value becomes.
+const freezedSources = {
+  'freezed_annotation|lib/freezed_annotation.dart': '''
+class Default {
+  const Default(this.defaultValue);
+  final Object? defaultValue;
+}
+''',
+};
+
 /// The path of the library with the model in every test.
 const clubPath = 'app|lib/club.dart';
 
