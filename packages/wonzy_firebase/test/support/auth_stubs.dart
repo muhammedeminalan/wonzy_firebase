@@ -49,6 +49,24 @@ class StubAuth extends Fake implements FirebaseAuth {
     return events().asBroadcastStream(onCancel: (sub) => sub.cancel());
   }
 
+  /// Who the next sign-in returns.
+  User? nextUser = StubUser();
+
+  Future<UserCredential> _signIn(String call) =>
+      script.answer(call, () => StubUserCredential(currentUser = nextUser));
+
+  @override
+  Future<UserCredential> createUserWithEmailAndPassword({
+    required String email,
+    required String password,
+  }) => _signIn('createUser $email $password');
+
+  @override
+  Future<UserCredential> signInWithEmailAndPassword({
+    required String email,
+    required String password,
+  }) => _signIn('signInWithEmail $email $password');
+
   @override
   Future<void> signOut() => script.answer('signOut', () => currentUser = null);
 }
@@ -104,6 +122,13 @@ class StubUser extends Fake implements User {
         'getIdTokenResult $forceRefresh',
         () => StubIdTokenResult(claims),
       );
+}
+
+class StubUserCredential extends Fake implements UserCredential {
+  StubUserCredential(this.user);
+
+  @override
+  final User? user;
 }
 
 class StubIdTokenResult extends Fake implements IdTokenResult {

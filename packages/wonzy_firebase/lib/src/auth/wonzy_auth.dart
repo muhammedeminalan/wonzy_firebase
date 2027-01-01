@@ -65,6 +65,51 @@ final class WonzyAuth {
     unawaited(controller.addStream(changes).whenComplete(controller.close));
   });
 
+  /// Creates an account with [email] and [password], and signs it in.
+  ///
+  /// Fails with [AuthErrorCode.invalidCredentials] when the address is taken,
+  /// with [AuthErrorCode.weakPassword] or with [AuthErrorCode.invalidEmail].
+  /// Needs the network.
+  ///
+  /// The code is the one of a wrong password, so that no message of the app
+  /// tells by accident who has an account: show the text from its doc comment.
+  /// That does not stop somebody who tries addresses by registering, because a
+  /// success says that the address was free. App Check and the quotas of
+  /// Firebase slow that down.
+  Future<AuthResult<FireUser>> registerWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    // Android answers an empty text with an error that says nothing.
+    if (email.isEmpty) return const FireFailure(_noEmail);
+    if (password.isEmpty) return const FireFailure(_noNewPassword);
+    return _signIn(
+      () => nativeAuth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      ),
+    );
+  }
+
+  /// Signs in with [email] and [password].
+  ///
+  /// Fails with [AuthErrorCode.invalidCredentials] for a wrong password and for
+  /// an unknown address alike, with [AuthErrorCode.userDisabled] or with
+  /// [AuthErrorCode.tooManyRequests]. Needs the network.
+  Future<AuthResult<FireUser>> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    if (email.isEmpty) return const FireFailure(_noEmail);
+    if (password.isEmpty) return const FireFailure(_noPassword);
+    return _signIn(
+      () => nativeAuth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      ),
+    );
+  }
+
   /// Ends the session on this device. Works offline.
   ///
   /// Succeeds when nobody is signed in. A guest cannot come back to the account
@@ -86,6 +131,10 @@ final class WonzyAuth {
         return AuthClaims(token.claims ?? const {});
       });
 
+  Future<AuthResult<FireUser>> _signIn(
+    Future<UserCredential> Function() action,
+  ) => _guard.run(() async => _userOf(await action()));
+
   /// Runs [action] with the signed-in user. Fails when there is none.
   Future<AuthResult<T>> _withUser<T>(
     Future<T> Function(User user) action,
@@ -99,6 +148,27 @@ final class WonzyAuth {
     AuthErrorCode.unauthenticated,
     message: 'Nobody is signed in.',
   );
+
+  static const _noEmail = AuthError(
+    AuthErrorCode.invalidEmail,
+    message: 'The email is empty.',
+  );
+
+  static const _noPassword = AuthError(
+    AuthErrorCode.invalidCredentials,
+    message: 'The password is empty.',
+  );
+
+  static const _noNewPassword = AuthError(
+    AuthErrorCode.weakPassword,
+    message: 'The password is empty.',
+  );
+
+  /// The SDK types the user as nullable for a redirect without a result, which
+  /// this package does not use.
+  static FireUser _userOf(UserCredential credential) =>
+      _fireUserOrNull(credential.user) ??
+      (throw StateError('The SDK signed in without a user.'));
 
   static FireUser? _fireUserOrNull(User? user) =>
       user == null ? null : fireUserOf(user);
