@@ -33,7 +33,9 @@ const _skip =
 void main() {
   final host = FirestoreEmulator.runningHost;
 
-  group('with the generated lists, the Security Rules', () {
+  final skip = host == null ? _skip : false;
+
+  group('with the generated lists, the Security Rules', skip: skip, () {
     late FirestoreEmulator emulator;
     late List<RecordedWrite> writes;
     late String rules;
@@ -148,5 +150,5 @@ void main() {
         expect(await send(replace, user: 'ada'), 403, reason: 'deletes rank');
       });
     });
-  }, skip: host == null ? _skip : false);
+  });
 }
