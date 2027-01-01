@@ -1,0 +1,15 @@
+include: ../../../analysis_options.yaml
+
+analyzer:
+  errors:
+    # Flutter 3.47 moved Material to a package of its own, which older versions
+    # do not have. The example runs on both.
+    deprecated_member_use: ignore
+  exclude:
+    - build/**
+    - macos/**
+
+linter:
+  rules:
+    # This is an app. Nobody imports it.
+    public_member_api_docs: false
