@@ -2,19 +2,24 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 
-import '../support/firestore_stubs.dart' show StubSnapshot;
+import '../support/firestore_stubs.dart'
+    show StubDocumentSnapshot, StubSnapshot;
 
 void main() {
   final utc = DateTime.utc(2027, 1, 1, 12, 30, 15, 123, 456);
   final stored = Timestamp.fromDate(utc);
 
   test('has the id, the path and the fields of the snapshot', () {
-    final doc = FireDoc.fromSnapshot(StubSnapshot({'name': 'Chess'}));
+    final doc = docFrom(StubSnapshot({'name': 'Chess'}));
 
-    expect(doc.id, 'a');
-    expect(doc.path, 'clubs/a');
-    expect(doc.data, {'name': 'Chess'});
+    expect(doc?.id, 'a');
+    expect(doc?.path, 'clubs/a');
+    expect(doc?.data, {'name': 'Chess'});
     expect('$doc', 'FireDoc(clubs/a)');
+  });
+
+  test('a snapshot without a document gives null', () {
+    expect(docFrom(StubDocumentSnapshot(null)), isNull);
   });
 
   test('a time becomes a DateTime in UTC with microseconds', () {
