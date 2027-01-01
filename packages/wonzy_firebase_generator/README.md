@@ -157,6 +157,61 @@ and the message names the field but not the value:
 - Check the input in your form too. A wrong value that reaches a write counts as a bug, and
   `FireConfig.onUnexpectedError` hears of it.
 
+## Security Rules
+
+Security Rules cannot import anything, so the fields of a model are written there a second
+time. The `rules` command does that, in marked blocks of your own file:
+
+```
+match /databases/{database}/documents {
+  // wonzy:begin clubs
+  // wonzy:end clubs
+
+  match /clubs/{club} {
+    allow create, update: if request.auth != null
+      && request.resource.data.keys().hasOnly(clubsFields());
+  }
+}
+```
+
+Run it after you changed a model, in the package that has the models:
+
+```sh
+dart run wonzy_firebase_generator:rules --file=firestore.rules
+```
+
+It writes the function into the block, here for a model with the field `name`:
+
+```
+  // wonzy:begin clubs
+  function clubsFields() { return ['name', 'createdAt', 'updatedAt']; }
+  // wonzy:end clubs
+```
+
+- A block has the name of the accessor in Dart: `clubPosts` for `fire.clubPosts(clubId: id)`.
+  The command shows what to paste for a collection without a block.
+- The list has every field that `wonzy_firebase` writes: the stored names of the model and the
+  fields that the package sets by itself. The id, ignored fields and names inside of a map are
+  not in it.
+- Rules for `update` see the whole document after the change, also fields that a Cloud Function
+  wrote or that the model had before. Allow them with
+  `hasOnly(clubsFields().concat(['rank']))`, or check only what the update changes:
+  `request.resource.data.diff(resource.data).affectedKeys().hasOnly(clubsFields())`.
+- When the `MetaFields` of your `FireConfig` change a name, pass it:
+  `--meta-field=createdAt=created_at`.
+- Only text between the markers changes. When a block contains anything else than its function,
+  or a marker is missing, the command stops and does not touch the file.
+
+The list says which fields a document can have. Who may write, and which values are allowed,
+stays your decision in the conditions next to it.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Every block fits the models |
+| 1 | The file has no block |
+| 64 | The command line is wrong |
+| 65 | The file or a model has a mistake, or a file cannot be used. Nothing was written |
+
 ## Limits
 
 These are build errors that name the field and suggest a fix:
@@ -184,6 +239,9 @@ cannot see that a factory with a body, or your own code, creates one.
 The generator sees one library at a time. When two libraries have the same accessor, Dart
 reports an ambiguous extension member where both are imported and the name is used. Set
 `accessor:` in one of them.
+
+The `rules` command reads the models of one package, so a file with Security Rules cannot have
+blocks for the collections of several packages.
 
 An import of a `@FireModel()` class with `show` must show the generated names too:
 `show Address, AddressFieldRef, AddressFireModel`.

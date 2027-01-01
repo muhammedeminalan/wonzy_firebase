@@ -41,7 +41,7 @@ void checkNames(
     isCollection: isCollection,
   )) {
     final element = scope.lookup(name);
-    if (element == null) continue;
+    if (element == null || _isGenerated(element)) continue;
     if (element.library == scope.library) {
       throw invalid(
         model,
@@ -63,6 +63,16 @@ void checkNames(
     );
   }
 }
+
+/// Whether [element] is in code that this package generated.
+///
+/// The builder never sees its own output. Who reads a package from its files
+/// does, after a build.
+bool _isGenerated(Element element) =>
+    element.firstFragment.libraryFragment?.source.contents.data.contains(
+      '@wonzyCodegenV1',
+    ) ??
+    false;
 
 bool _isInRuntime(Element element) =>
     isInPackage(element, const {'wonzy_firebase'});

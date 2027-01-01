@@ -28,3 +28,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A collection class and an accessor for every model with `@FireCollection`: `fire.clubs`, and
   `fire.clubPosts(clubId: id)` for a subcollection. Two collections of one library with the
   same accessor are a build error.
+- `dart run wonzy_firebase_generator:rules --file=firestore.rules` writes the fields of every
+  collection into marked blocks of your Security Rules. Nothing else in the file changes.
