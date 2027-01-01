@@ -57,15 +57,12 @@ void main() {
 
     final names = <String>[];
     PageCursor? next;
-    do {
-      final page = (await storage.list(
-        'users',
-        limit: 1,
-        after: next,
-      )).dataOrNull;
-      names.addAll([for (final entry in page!.items) entry.name]);
-      next = page.next;
-    } while (next != null);
+    for (var page = 1; page <= 3; page++) {
+      final result = await storage.list('users', limit: 1, after: next);
+      names.addAll([for (final entry in result.dataOrNull!.items) entry.name]);
+      next = result.dataOrNull?.next;
+      expect(next == null, page == 3, reason: 'page $page');
+    }
 
     expect(names, ['a', 'b']);
     expect(
