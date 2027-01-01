@@ -22,7 +22,7 @@ enum StorageErrorCode {
   ///
   /// The SDK has tried again by itself before, in most cases: `WonzyStorage`
   /// says when. Windows does not tell this from other errors and returns
-  /// [unknown].
+  /// [unknown], and so does a download on the web that breaks off.
   unavailable,
 
   /// The call was cancelled.

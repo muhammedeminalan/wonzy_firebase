@@ -38,6 +38,7 @@ import 'package:wonzy_firebase/src/storage/storage_upload.dart';
 /// ```dart
 /// FirebaseStorage.instance
 ///   ..setMaxUploadRetryTime(const Duration(minutes: 1))
+///   ..setMaxDownloadRetryTime(const Duration(minutes: 1))
 ///   ..setMaxOperationRetryTime(const Duration(seconds: 10));
 /// ```
 ///
@@ -128,10 +129,13 @@ final class WonzyStorage {
   ///
   /// Fails with [StorageErrorCode.tooLarge] when it has more than [maxBytes]
   /// bytes, 10 MiB by default. Do not raise it without need: the whole file
-  /// has to fit into the memory of the device.
+  /// has to fit into the memory of the device. Windows takes memory for
+  /// [maxBytes] bytes before it starts, however small the file is.
   ///
-  /// On the web the bucket needs a CORS configuration that allows the site.
-  /// Without one this fails with [StorageErrorCode.unknown].
+  /// On the web the bucket needs a CORS configuration that allows the site. The
+  /// SDK gets the content with one request that it does not try again. Without
+  /// CORS, or when the connection breaks there, this fails with
+  /// [StorageErrorCode.unknown].
   Future<StorageResult<Uint8List>> downloadBytes(
     String path, {
     int maxBytes = 10 * 1024 * 1024,
