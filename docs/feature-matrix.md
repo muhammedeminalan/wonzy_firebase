@@ -22,7 +22,7 @@ source at the commits pinned in `tool/fetch_refs.sh`. Refresh with the `wf-rival
 ## Firestore features
 
 The last column is the version that has the feature, or is planned to have it. Everything up to
-0.6 is in the repository. Nothing is published on pub.dev yet.
+0.7 is in the repository. Nothing is published on pub.dev yet.
 
 | Feature | firestore_odm | firestore_plus | firestore_builder | cloud_firestore_odm | wonzy target |
 |---|---|---|---|---|---|
@@ -76,6 +76,7 @@ None of the packages above covers Auth and Storage next to Firestore.
 |---|---|---|---|
 | Auth | Email and password, verification, reset, reauthentication, claims, lockout | Google, Apple, phone, anonymous, linking, MFA, account deletion | 0.5 |
 | Storage | Image upload with progress, URL, metadata | Any file type, pause and resume, delete, list, download | 0.6 |
-| Functions, App Check, Analytics, Realtime Database | – | All | 0.7 |
+| Functions, Analytics, Realtime Database | – | All | 0.7 |
+| App Check, Crashlytics | – | All | Guides in 0.7, no wrapper |
 | Remote Config | App-specific getters | Typed generic access | 0.7 |
-| Messaging | Token, open events, iOS badge | Topics, channels, image notifications | 0.7, after `WF-90` |
+| Messaging | Token, open events, iOS badge | Topics, permission, image notifications | 0.7. Badges, images and channels are guides or left to the app |

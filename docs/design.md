@@ -251,7 +251,8 @@ the marked blocks. `--check` changes nothing and exits with 1 on drift, for CI.
 ## 7. Native code
 
 Only where Firebase has no API. Candidates: the iOS badge count, a Notification Service
-Extension for images, background uploads. Decide in `WF-90` and `WF-94`; see `wf-native`.
+Extension for images, background uploads; see `wf-native`. So far there is none: `WF-94` found a way without
+native code of our own for badges, and the image extension is a guide.
 
 Performance comes from fewer reads, the cache, aggregates and decoding large lists off the
 UI isolate. Firestore calls stay on the root isolate; only plain Dart data crosses over.
