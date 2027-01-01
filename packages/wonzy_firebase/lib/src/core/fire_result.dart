@@ -36,7 +36,8 @@ sealed class FireResult<T, E extends FireError> {
     FireFailure(:final error) => error,
   };
 
-  /// Turns both cases into one value.
+  /// Turns both cases into one value. Whatever the callbacks throw is not
+  /// caught.
   R fold<R>({
     required R Function(T data) onSuccess,
     required R Function(E error) onFailure,
@@ -46,14 +47,22 @@ sealed class FireResult<T, E extends FireError> {
   };
 
   /// Converts the data of a success. A failure keeps its error, and [convert]
-  /// is not called.
+  /// is not called. Whatever [convert] throws is not caught.
   FireResult<R, E> map<R>(R Function(T data) convert) => switch (this) {
     FireSuccess(:final data) => FireSuccess(convert(data)),
     FireFailure(:final error) => FireFailure(error),
   };
+}
 
+/// Chaining calls that can fail.
+///
+/// An extension, because a method would throw a [TypeError] when the result is
+/// held with a wider error type, such as `FireResult<int, FireError>`.
+extension FireResultChaining<T, E extends FireError> on FireResult<T, E> {
   /// Continues a success with [next], which can fail itself. A failure keeps
   /// its error, and [next] is not called.
+  ///
+  /// Whatever [next] throws is not caught.
   FireResult<R, E> flatMap<R>(FireResult<R, E> Function(T data) next) =>
       switch (this) {
         FireSuccess(:final data) => next(data),
@@ -71,7 +80,9 @@ final class FireSuccess<T, E extends FireError> extends FireResult<T, E> {
 
   @override
   bool operator ==(Object other) =>
-      other is FireSuccess<T, E> && other.data == data;
+      other is FireSuccess<T, E> &&
+      other.runtimeType == runtimeType &&
+      other.data == data;
 
   @override
   int get hashCode => Object.hash(FireSuccess, data);
@@ -90,7 +101,9 @@ final class FireFailure<T, E extends FireError> extends FireResult<T, E> {
 
   @override
   bool operator ==(Object other) =>
-      other is FireFailure<T, E> && other.error == error;
+      other is FireFailure<T, E> &&
+      other.runtimeType == runtimeType &&
+      other.error == error;
 
   @override
   int get hashCode => Object.hash(FireFailure, error);
