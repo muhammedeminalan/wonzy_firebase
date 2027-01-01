@@ -242,7 +242,11 @@ void main() {
   test('every block of the README is in this file', () {
     expectSnippets(
       'README.md',
-      sources: ['test/readme_test.dart', 'test/auth/guide_test.dart'],
+      sources: [
+        'test/readme_test.dart',
+        'test/auth/guide_test.dart',
+        'test/storage/guide_test.dart',
+      ],
     );
   });
 }

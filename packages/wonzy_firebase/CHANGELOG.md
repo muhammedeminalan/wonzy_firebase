@@ -2,6 +2,18 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.6.0-dev (Unreleased)
+
+### Added
+
+- `WonzyStorage` in `storage.dart`: uploads with progress, pause, resume and cancel, downloads,
+  URLs, metadata, lists in pages and `hardDelete`, with a typed `StorageError`.
+- `StorageUploadPolicy`: checks size and content type before an upload.
+
+### Changed
+
+- The package depends on `firebase_storage`.
+
 ## 0.5.0-dev (Unreleased)
 
 ### Added
