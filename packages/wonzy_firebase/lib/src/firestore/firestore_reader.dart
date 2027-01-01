@@ -71,15 +71,19 @@ final class FirestoreReader {
       cache: () => documentAt(collection, id).get(cacheOnly),
     );
     return result.flatMap<T?>(
-      (snapshot) => switch (docFrom(snapshot)) {
-        final doc? when filter?.allows(doc.data) ?? true => parse<T?>(
-          doc,
-          fromDoc,
-        ),
-        _ => FireSuccess<T?, FirestoreError>(null),
-      },
+      (snapshot) => parseDocument(docFrom(snapshot), fromDoc, filter: filter),
     );
   }
+
+  /// Turns [doc] into a model. `null` when there is none or [filter] does not
+  /// let it pass.
+  FirestoreResult<T?> parseDocument<T extends Object>(
+    FireDoc? doc,
+    FromDoc<T> fromDoc, {
+    DeletedFilter? filter,
+  }) => doc != null && (filter?.allows(doc.data) ?? true)
+      ? parse<T?>(doc, fromDoc)
+      : FireSuccess<T?, FirestoreError>(null);
 
   /// Reads every document of [query].
   Future<FirestoreResult<List<T>>> getList<T>(

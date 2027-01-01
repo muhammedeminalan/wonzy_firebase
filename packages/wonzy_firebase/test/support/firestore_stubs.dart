@@ -35,7 +35,17 @@ final class StubCollection implements CollectionReference<Json> {
 
 /// A document whose calls do what the test says.
 final class StubDocument implements DocumentReference<Json> {
-  StubDocument({this.onGet, this.onWrite});
+  StubDocument({this.onGet, this.onWrite, this.events});
+
+  /// What listeners hear. The argument `includeMetadataChanges` is required,
+  /// as in the SDK it decides whether an empty answer is ever confirmed.
+  final Stream<DocumentSnapshot<Json>>? events;
+
+  @override
+  Stream<DocumentSnapshot<Json>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) => includeMetadataChanges ? events! : throw UnimplementedError();
 
   final Future<DocumentSnapshot<Json>> Function(GetOptions options)? onGet;
   final Future<void> Function(Map<Object, Object?> data)? onWrite;
@@ -65,7 +75,16 @@ final class StubDocument implements DocumentReference<Json> {
 
 /// A query whose calls do what the test says.
 final class StubQuery implements Query<Json> {
-  StubQuery({this.onGet});
+  StubQuery({this.onGet, this.events});
+
+  /// See [StubDocument.events].
+  final Stream<QuerySnapshot<Json>>? events;
+
+  @override
+  Stream<QuerySnapshot<Json>> snapshots({
+    bool includeMetadataChanges = false,
+    ListenSource source = ListenSource.defaultSource,
+  }) => includeMetadataChanges ? events! : throw UnimplementedError();
 
   final Future<QuerySnapshot<Json>> Function(GetOptions options)? onGet;
 
@@ -144,11 +163,16 @@ final class StubSnapshot extends StubDocumentSnapshot
 
 /// What a query returns.
 final class StubQuerySnapshot implements QuerySnapshot<Json> {
-  StubQuerySnapshot(this.docs, {bool isFromCache = false})
-    : metadata = StubMetadata(isFromCache: isFromCache);
+  /// Every document counts as changed, unless [changed] says something else.
+  StubQuerySnapshot(this.docs, {bool isFromCache = false, int? changed})
+    : metadata = StubMetadata(isFromCache: isFromCache),
+      docChanges = List.filled(changed ?? docs.length, _Change());
 
   @override
   final List<StubSnapshot> docs;
+
+  @override
+  final List<DocumentChange<Json>> docChanges;
 
   @override
   final SnapshotMetadata metadata;
@@ -165,6 +189,11 @@ final class StubMetadata implements SnapshotMetadata {
 
   @override
   final bool hasPendingWrites;
+}
+
+final class _Change implements DocumentChange<Json> {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 final class _Reference implements DocumentReference<Json> {
