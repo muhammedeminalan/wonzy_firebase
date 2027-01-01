@@ -193,6 +193,69 @@ void main() {
       expect((await db.doc('things/a').get()).data(), {'n': 1});
     });
 
+    test('are sent again when the server never answered', () async {
+      db.onRequest = (_) => Completer<FirestoreErrorCode?>().future;
+      final write = db.doc('things/a').set({'n': 1});
+      await pumpEventQueue();
+
+      db.onRequest = null;
+      await db.disableNetwork();
+      await db.enableNetwork();
+      await write;
+    });
+
+    for (final code in [
+      FirestoreErrorCode.aborted,
+      FirestoreErrorCode.cancelled,
+      FirestoreErrorCode.resourceExhausted,
+      FirestoreErrorCode.unauthenticated,
+      FirestoreErrorCode.unavailable,
+      FirestoreErrorCode.unknown,
+    ]) {
+      test('stay in the queue while the server says ${code.name}', () async {
+        db.onRequest = (_) => code;
+        var saved = 0;
+        void count(_) => saved++;
+        final first = db.doc('things/a').set({'n': 1}).then(count);
+        await pumpEventQueue();
+        expect(saved, 0);
+
+        db.onRequest = null;
+        await pumpEventQueue();
+        expect(saved, 0);
+        await db.enableNetwork();
+        await first;
+
+        db.onRequest = (_) => code;
+        final second = db.doc('things/a').update({'n': 2}).then(count);
+        await pumpEventQueue();
+        db.onRequest = null;
+        await db.doc('things/b').set({'n': 3});
+        await second;
+        expect(saved, 2);
+      });
+    }
+
+    test('keep what the caller gave them', () async {
+      final tags = ['a'];
+      final data = {
+        'deep': {'tags': tags},
+      };
+      await db.disableNetwork();
+      final a = db.doc('things/a');
+      unawaited(a.set(data));
+      unawaited(a.update({'more': tags}));
+      tags.add('b');
+      data.clear();
+
+      expect((await a.get()).data(), {
+        'deep': {
+          'tags': ['a'],
+        },
+        'more': ['a'],
+      });
+    });
+
     test('a write and a transaction at once lose no change', () async {
       final a = db.doc('things/a');
       await a.set({'n': 0});
@@ -252,6 +315,55 @@ void main() {
       expect((await a.get()).data(), {'n': 3});
     });
 
+    test('a transaction tries again after an error that can pass', () async {
+      for (final code in [
+        FirestoreErrorCode.unavailable,
+        FirestoreErrorCode.alreadyExists,
+        FirestoreErrorCode.failedPrecondition,
+      ]) {
+        var requests = 0;
+        db.onRequest = (_) => ++requests < 3 ? code : null;
+        await db.runTransaction((transaction) async {
+          transaction.set(db.doc('things/${code.name}'), {'n': 1});
+        });
+        expect(requests, 3);
+
+        db.onRequest = (_) => code;
+        await expectLater(
+          db.runTransaction((transaction) async {
+            transaction.delete(db.doc('things/${code.name}'));
+          }),
+          throwsA(isA<FirebaseException>()),
+        );
+      }
+    });
+
+    test('a transaction stops after an error that is final', () async {
+      var requests = 0;
+      db.onRequest = (_) {
+        requests++;
+        return FirestoreErrorCode.permissionDenied;
+      };
+      await expectLater(
+        db.runTransaction((transaction) async {
+          transaction.delete(db.doc('things/a'));
+        }),
+        _failsWith('permission-denied'),
+      );
+      expect(requests, 1);
+    });
+
+    test('a transaction can update what it has written', () async {
+      final a = db.doc('things/a');
+      await db.runTransaction((transaction) async {
+        expect((await transaction.get(a)).exists, isFalse);
+        transaction
+          ..set(a, {'n': 1})
+          ..update(a, {'n': 2});
+      });
+      expect((await a.get()).data(), {'n': 2});
+    });
+
     test('a transaction needs the server', () async {
       await db.disableNetwork();
 
@@ -276,12 +388,13 @@ void main() {
     });
   });
 
-  test('ids are new, and the same in every run', () {
+  test('ids are new, in no order, and the same in every run', () {
     final things = db.collection('things');
-    final ids = [things.doc().id, things.doc().id];
+    final ids = [for (var i = 0; i < 100; i++) things.doc().id];
 
-    expect(ids.toSet(), hasLength(2));
-    expect(ids.first, hasLength(20));
+    expect(ids.toSet(), hasLength(100));
+    expect(ids, everyElement(hasLength(20)));
+    expect([...ids]..sort(), isNot(ids));
     expect(FakeFirestore().collection('things').doc().id, ids.first);
   });
 
