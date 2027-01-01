@@ -13,6 +13,7 @@ final class ModelSpec {
     required this.idField,
     required List<FieldSpec> fields,
     required List<ArgumentSpec> arguments,
+    this.usesDeprecated = false,
   }) : fields = List.unmodifiable(fields),
        arguments = List.unmodifiable(arguments);
 
@@ -30,6 +31,9 @@ final class ModelSpec {
 
   /// What the unnamed constructor is called with, in its own order.
   final List<ArgumentSpec> arguments;
+
+  /// Whether generated code has to use something that is deprecated.
+  final bool usesDeprecated;
 }
 
 /// What `@FireCollection` says.

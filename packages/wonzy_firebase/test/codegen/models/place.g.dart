@@ -23,9 +23,10 @@ Map<String, Object?> _$PlaceToMap(Place $model) => {
   'zone': EnumName($model.zone).name,
 };
 
-/// Stores [Place] inside of a document.
+/// Stores the model inside of a document.
 extension PlaceFireModel on Place {
-  /// Reads the [map] that [toFireMap] wrote.
+  /// Reads the [map] that [toFireMap] wrote. Every time in it is a [DateTime],
+  /// not a `Timestamp` of the SDK.
   ///
   /// Throws a [FormatException] with the name of a field that does not fit.
   static Place fromFireMap(

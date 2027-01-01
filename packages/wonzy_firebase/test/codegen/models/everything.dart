@@ -145,3 +145,20 @@ class Oddities {
   @FireField(ignore: true)
   final int total;
 }
+
+/// A field that only old documents have.
+@FireModel()
+class Renamed {
+  const Renamed({
+    this.name,
+    // Nothing else reads it from old documents.
+    // ignore: remove_deprecations_in_breaking_versions
+    @Deprecated('Use name.') this.title,
+  });
+
+  final String? name;
+  // See the constructor.
+  // ignore: remove_deprecations_in_breaking_versions
+  @Deprecated('Use name.')
+  final String? title;
+}

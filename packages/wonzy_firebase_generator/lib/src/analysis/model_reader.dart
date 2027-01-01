@@ -94,6 +94,15 @@ final class _ModelReader {
       idField: idField?.name,
       fields: fields.values.toList(),
       arguments: arguments,
+      usesDeprecated: [
+        _class,
+        constructor,
+        for (final property in properties)
+          if (!property.isIgnored) ...[
+            ?property.parameter,
+            if (property != idField) property.element,
+          ],
+      ].any((element) => element.metadata.hasDeprecated),
     );
   }
 

@@ -6,6 +6,9 @@ part of 'everything.dart';
 // Generator: WonzyFirebaseCodegen
 // **************************************************************************
 
+// Something in the models is deprecated, and old documents still have it.
+// ignore_for_file: deprecated_member_use_from_same_package
+
 @wonzyCodegenV1
 Everything _$EverythingFromMap(
   Map<String, Object?> $map, [
@@ -85,9 +88,10 @@ Map<String, Object?> _$EverythingToMap(Everything $model) => {
   ),
 };
 
-/// Stores [Everything] inside of a document.
+/// Stores the model inside of a document.
 extension EverythingFireModel on Everything {
-  /// Reads the [map] that [toFireMap] wrote.
+  /// Reads the [map] that [toFireMap] wrote. Every time in it is a [DateTime],
+  /// not a `Timestamp` of the SDK.
   ///
   /// Throws a [FormatException] with the name of a field that does not fit.
   static Everything fromFireMap(
@@ -213,9 +217,10 @@ Map<String, Object?> _$NothingToMap(Nothing $model) => {
       .toList(),
 };
 
-/// Stores [Nothing] inside of a document.
+/// Stores the model inside of a document.
 extension NothingFireModel on Nothing {
-  /// Reads the [map] that [toFireMap] wrote.
+  /// Reads the [map] that [toFireMap] wrote. Every time in it is a [DateTime],
+  /// not a `Timestamp` of the SDK.
   ///
   /// Throws a [FormatException] with the name of a field that does not fit.
   static Nothing fromFireMap(
@@ -255,9 +260,10 @@ Map<String, Object?> _$OdditiesToMap(Oddities $model) => {
   'limit': $model.limit,
 };
 
-/// Stores [Oddities] inside of a document.
+/// Stores the model inside of a document.
 extension OdditiesFireModel on Oddities {
-  /// Reads the [map] that [toFireMap] wrote.
+  /// Reads the [map] that [toFireMap] wrote. Every time in it is a [DateTime],
+  /// not a `Timestamp` of the SDK.
   ///
   /// Throws a [FormatException] with the name of a field that does not fit.
   static Oddities fromFireMap(
@@ -267,4 +273,33 @@ extension OdditiesFireModel on Oddities {
 
   /// The map that Firestore stores.
   Map<String, Object?> toFireMap() => _$OdditiesToMap(this);
+}
+
+@wonzyCodegenV1
+Renamed _$RenamedFromMap(Map<String, Object?> $map, [FireValueReader? $place]) {
+  final $fields = FireMapReader('Renamed', $map, $place);
+  return Renamed(
+    name: $fields['name'].orNull(($value) => $value.asString()),
+    title: $fields['title'].orNull(($value) => $value.asString()),
+  );
+}
+
+Map<String, Object?> _$RenamedToMap(Renamed $model) => {
+  'name': $model.name,
+  'title': $model.title,
+};
+
+/// Stores the model inside of a document.
+extension RenamedFireModel on Renamed {
+  /// Reads the [map] that [toFireMap] wrote. Every time in it is a [DateTime],
+  /// not a `Timestamp` of the SDK.
+  ///
+  /// Throws a [FormatException] with the name of a field that does not fit.
+  static Renamed fromFireMap(
+    Map<String, Object?> map, [
+    FireValueReader? place,
+  ]) => _$RenamedFromMap(map, place);
+
+  /// The map that Firestore stores.
+  Map<String, Object?> toFireMap() => _$RenamedToMap(this);
 }

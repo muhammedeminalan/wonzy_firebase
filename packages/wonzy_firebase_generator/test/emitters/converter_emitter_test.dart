@@ -3,6 +3,8 @@ import 'package:test/test.dart';
 import '../support/generated.dart';
 import '../support/sources.dart';
 
+const _name = 'final String name;';
+
 void main() {
   test('the converters of a collection', () async {
     final output = await generateClub('''
@@ -92,9 +94,10 @@ Map<String, Object?> _$AddressToMap(Address $model) => {
   'zip': $model.zip,
 };
 
-/// Stores [Address] inside of a document.
+/// Stores the model inside of a document.
 extension AddressFireModel on Address {
-  /// Reads the [map] that [toFireMap] wrote.
+  /// Reads the [map] that [toFireMap] wrote. Every time in it is a [DateTime],
+  /// not a `Timestamp` of the SDK.
   ///
   /// Throws a [FormatException] with the name of a field that does not fit.
   static Address fromFireMap(
@@ -107,6 +110,42 @@ extension AddressFireModel on Address {
 }
 '''),
     );
+  });
+
+  group('a library', () {
+    const ignore =
+        '// ignore_for_file: deprecated_member_use_from_same_package\n';
+
+    const deprecated = {
+      'model': '@deprecated class Club { const Club(this.name); $_name }',
+      'constructor': 'class Club { @deprecated const Club(this.name); $_name }',
+      'parameter': 'class Club { const Club(@deprecated this.name); $_name }',
+      'field': 'class Club { const Club(this.name); @deprecated $_name }',
+    };
+    for (final MapEntry(key: what, value: code) in deprecated.entries) {
+      test('with a deprecated $what may use it', () async {
+        final output = await generateClub('@FireModel()\n$code');
+
+        expect(ignore.allMatches(output!), hasLength(1));
+      });
+    }
+
+    test('without anything deprecated has no comment for it', () async {
+      final output = await generateClub('''
+@FireCollection('clubs')
+class Club {
+  const Club(this.id, this.name, {this.old});
+  @deprecated
+  final String id;
+  $_name
+  @FireField(ignore: true)
+  @deprecated
+  final int? old;
+}
+''');
+
+      expect(output, isNot(contains('ignore_for_file')));
+    });
   });
 
   test('the same input gives the same output in the same order', () async {
