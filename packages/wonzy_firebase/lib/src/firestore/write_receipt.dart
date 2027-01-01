@@ -1,0 +1,40 @@
+import 'package:meta/meta.dart';
+import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
+
+/// How far a write got before the call returned.
+enum WriteStatus {
+  /// The server has applied the write.
+  confirmed,
+
+  /// The server has not answered yet, usually because the device is offline.
+  ///
+  /// The write is visible on this device already, and the SDK sends it as soon
+  /// as it can. Do not repeat it: it would be applied twice.
+  queued,
+}
+
+/// What a write returns when nothing is wrong with it so far.
+@immutable
+final class WriteReceipt {
+  /// Creates a receipt, for example to return it from a fake in a test.
+  const WriteReceipt({required this.status, required this.settled});
+
+  /// Whether the server has confirmed the write.
+  final WriteStatus status;
+
+  /// The final answer of the server. Never completes with an error.
+  ///
+  /// A queued write can still be rejected, for example by Security Rules. The
+  /// SDK then undoes it on this device, and this future returns the failure.
+  ///
+  /// It stays pending for as long as the device is offline. When the app is
+  /// closed before that, the write is still sent later, but nobody hears the
+  /// answer.
+  final Future<FirestoreResult<void>> settled;
+
+  /// Whether [status] is [WriteStatus.confirmed].
+  bool get isConfirmed => status == WriteStatus.confirmed;
+
+  @override
+  String toString() => 'WriteReceipt(${status.name})';
+}
