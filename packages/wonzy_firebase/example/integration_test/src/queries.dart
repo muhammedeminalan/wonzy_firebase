@@ -1,0 +1,167 @@
+import 'package:flutter/foundation.dart' show listEquals;
+import 'support.dart';
+
+void testQueries(FirebaseFirestore Function() db) {
+  test('filters', () async {
+    final fire = newFire(db());
+    final things = newCollection(fire);
+    (await fire.runBatch(
+      (batch) => things.inBatch(batch)
+        ..set('a', {
+          'n': 1,
+          'tags': ['x', 'y'],
+          'note': null,
+          'map': {'city': 'Izmir'},
+          'at': DateTime.utc(2027, 1, 1, 0, 0, 0, 0, 1),
+        })
+        ..set('b', {
+          'n': 2,
+          'tags': ['y'],
+          'note': 'n',
+        })
+        ..set('c', {'n': 3, 'tags': <String>[]}),
+    )).okay;
+
+    final filters = <FireFilter Function(DocFields), List<String>>{
+      (f) => f['n'].isEqualTo(2): ['b'],
+      (f) => f['n'].isNotEqualTo(2): ['a', 'c'],
+      (f) => f['n'].isLessThan(2): ['a'],
+      (f) => f['n'].isLessThanOrEqualTo(2): ['a', 'b'],
+      (f) => f['n'].isGreaterThan(2): ['c'],
+      (f) => f['n'].isGreaterThanOrEqualTo(2): ['b', 'c'],
+      (f) => f['n'].isIn([1, 3]): ['a', 'c'],
+      (f) => f['n'].isNotIn([1, 3]): ['b'],
+      (f) => f['tags'].contains('x'): ['a'],
+      (f) => f['tags'].containsAny(['x', 'y']): ['a', 'b'],
+      (f) => f['map.city'].isEqualTo('Izmir'): ['a'],
+      (f) => f['at'].isEqualTo(DateTime.utc(2027, 1, 1, 0, 0, 0, 0, 1)): ['a'],
+      (f) => f.documentId.isIn(['a', 'c']): ['a', 'c'],
+      // Only a field that exists can be null or not null.
+      (f) => f['note'].isEqualTo(null): ['a'],
+      (f) => f['note'].isNotEqualTo(null): ['b'],
+    };
+    for (final MapEntry(key: filter, value: ids) in filters.entries) {
+      final result = await things.where(filter).getList();
+      expect(result.ids, ids, reason: '${filter(const DocFields())}');
+    }
+  });
+
+  for (final probe in PageProbe.values) {
+    test('pages keep equal sort values apart (${probe.name})', () async {
+      final fire = newFire(db(), pageProbe: probe);
+      final things = newCollection(fire);
+      final ids = [for (var i = 0; i < 9; i++) 'd$i'];
+      (await fire.runBatch((batch) {
+        for (final id in ids) {
+          things.inBatch(batch).set(id, {'rank': 1});
+        }
+      })).okay;
+      final query = things.orderBy((f) => f['rank'].descending());
+
+      final pages = <List<Object?>>[];
+      PageCursor? after;
+      do {
+        final page = (await query.getPage(limit: 3, after: after)).okay;
+        expect(page.isFromCache, isFalse);
+        pages.add([for (final fields in page.items) fields['id']]);
+        after = page.next;
+      } while (after != null);
+
+      // Equal values are sorted by id, in the direction of the query.
+      expect(pages.expand((page) => page), ids.reversed);
+      expect(pages, hasLength(probe == PageProbe.lookahead ? 3 : 4));
+    });
+  }
+
+  test('soft deleted documents', () async {
+    final things = newCollection(newFire(db()));
+    for (final id in ['a', 'b']) {
+      (await things.set(id, {'n': 1})).okay;
+    }
+    // Written by something else, without the meta fields.
+    await things.nativeReference.doc('c').set({'n': 1});
+    (await things.softDelete('a', actorId: 'user')).okay;
+
+    expect((await things.getList()).ids, ['b']);
+    expect((await things.onlyDeleted().getList()).ids, ['a']);
+    expect((await things.includeDeleted().getList()).ids, ['a', 'b', 'c']);
+    expect((await things.get('a')).okay, isNull);
+    expect((await things.get('c')).okay, isNotNull);
+    final deleted = (await things.get('a', includeDeleted: true)).okay!;
+    expect(deleted['deletedBy'], 'user');
+    expect(deleted['deletedAt'], deleted['updatedAt']);
+
+    (await things.restore('a')).okay;
+    expect((await things.getList()).ids, ['a', 'b']);
+  });
+
+  test('pages of a range without orderBy lose nothing', () async {
+    // The ids are in the opposite order of the values.
+    final things = newCollection(newFire(db()));
+    for (var i = 0; i < 7; i++) {
+      (await things.set('id${9 - i}', {'n': i, 'other': i % 2})).okay;
+    }
+
+    for (final query in [
+      things.where((f) => f['n'].isGreaterThan(1)),
+      things.where((f) => f['n'].isNotEqualTo(0)),
+      things
+          .where((f) => f['n'].isGreaterThan(1))
+          .orderBy((f) => f['other'].descending()),
+    ]) {
+      final all = (await query.getList()).ids;
+      final paged = <Object?>[];
+      PageCursor? after;
+      do {
+        final page = (await query.getPage(limit: 2, after: after)).okay;
+        paged.addAll([for (final fields in page.items) fields['id']]);
+        after = page.next;
+      } while (after != null);
+
+      expect(paged, all);
+    }
+  });
+
+  test('a stream hears of every change, also of local ones', () async {
+    final things = newCollection(newFire(db()));
+    final heard = <List<Object?>>[];
+    final subscription = things
+        .where((f) => f['n'].isGreaterThan(0))
+        .watchList()
+        .listen((event) {
+          final now = [for (final fields in event.okay) fields['n']];
+          // Comes once more when the server has set the times.
+          if (heard.isEmpty || !listEquals(heard.last, now)) heard.add(now);
+        });
+    addTearDown(subscription.cancel);
+
+    await until(() => heard.length == 1);
+    (await things.set('a', {'n': 1})).okay;
+    (await things.update('a', (f) => [f['n'].set(2)])).okay;
+    (await things.softDelete('a', actorId: 'user')).okay;
+    await until(() => heard.length == 4);
+
+    expect(heard, [
+      isEmpty,
+      [1],
+      [2],
+      isEmpty,
+    ]);
+  });
+
+  test('a time is never null in a stream', () async {
+    final things = newCollection(newFire(db()));
+    final times = <Object?>[];
+    final subscription = things.watch('a').listen((event) {
+      if (event.okay case final fields?) times.add(fields['createdAt']);
+    });
+    addTearDown(subscription.cancel);
+
+    (await things.set('a', {})).okay;
+    await until(() => times.isNotEmpty);
+    final saved = (await things.get('a')).okay!['createdAt'];
+    await until(() => times.last == saved);
+
+    expect(times, everyElement(isA<DateTime>()));
+  });
+}
