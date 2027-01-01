@@ -21,7 +21,7 @@ final class WritePayloads {
   /// them, and only this package writes them.
   Json create(Json fields) => {
     for (final MapEntry(:key, :value) in fields.entries)
-      if (!_isMeta(key)) key: encodeValue(value),
+      if (!_isMeta(key)) key: value,
     ..._meta.create(softDelete: _softDelete),
   };
 
@@ -35,8 +35,7 @@ final class WritePayloads {
         message: 'There is no field to update.',
       );
     }
-    final payload = <Object, Object?>{};
-    for (final MapEntry(:key, :value) in changes.entries) {
+    for (final key in changes.keys) {
       final field = switch (key) {
         FieldPath(:final components) => components.first,
         _ => '$key'.split('.').first,
@@ -47,9 +46,8 @@ final class WritePayloads {
           message: 'The field "$field" is written automatically.',
         );
       }
-      payload[key] = encodeValue(value);
     }
-    return payload..addAll(_meta.update());
+    return {...changes, ..._meta.update()};
   }
 
   bool _isMeta(String field) {
@@ -62,16 +60,3 @@ final class WritePayloads {
                 field == names.deletedBy);
   }
 }
-
-/// Converts what the SDK cannot store exactly: every [DateTime] becomes a
-/// [Timestamp], also inside lists and maps.
-///
-/// The SDK accepts a [DateTime], but keeps only its milliseconds.
-Object? encodeValue(Object? value) => switch (value) {
-  DateTime() => Timestamp.fromDate(value),
-  Map<Object?, Object?>() => {
-    for (final MapEntry(:key, :value) in value.entries) key: encodeValue(value),
-  },
-  Iterable<Object?>() => [for (final item in value) encodeValue(item)],
-  _ => value,
-};
