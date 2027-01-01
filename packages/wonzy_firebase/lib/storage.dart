@@ -14,3 +14,4 @@ export 'src/storage/storage_upload.dart'
         StorageUploadRunning,
         StorageUploadState,
         StorageUploadSucceeded;
+export 'src/storage/wonzy_storage.dart' show WonzyStorage;
