@@ -264,5 +264,28 @@ $declaration
         }
       });
     }
+
+    test('a model with a dollar sign in its name', () async {
+      const declarations = r'''
+@FireCollection('clubs')
+class Club$Data {
+  const Club$Data(this.name);
+  factory Club$Data.fromDoc(FireDoc doc) => _$Club$DataFromDoc(doc);
+  final String name;
+  Map<String, Object?> toMap() => _$Club$DataToMap(this);
+}
+@FireModel()
+class $Box {
+  const $Box(this.name);
+  final String name;
+}
+''';
+
+      expect(
+        await generateClub(declarations),
+        contains(r"FireMapReader(r'Club$Data', $doc.data)"),
+      );
+      expect(await problemsOf({clubPath: clubLibrary(declarations)}), isEmpty);
+    });
   });
 }

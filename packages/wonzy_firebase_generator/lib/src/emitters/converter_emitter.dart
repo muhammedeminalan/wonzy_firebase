@@ -34,7 +34,7 @@ $name _\$${name}FromMap(Map<String, Object?> \$map, [FireValueReader? \$place]) 
 String _create(ModelSpec model, String source) {
   final fields = model.fields.isEmpty
       ? ''
-      : "final \$fields = FireMapReader('${model.name}', $source);";
+      : 'final \$fields = FireMapReader(${dartString(model.name)}, $source);';
   final arguments = model.arguments.map((argument) {
     final label = argument.label == null ? '' : '${argument.label}: ';
     return '$label${_argument(argument)}';
