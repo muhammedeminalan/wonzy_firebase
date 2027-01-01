@@ -16,7 +16,7 @@ void main() {
     );
     expect(printed, [
       'There are 3 clubs.',
-      'That did not work: There is no network.',
+      'That did not work (offline): There is no network.',
     ]);
   });
 
