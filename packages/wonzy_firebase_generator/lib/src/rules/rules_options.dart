@@ -27,19 +27,50 @@ final class RulesOptions {
     if (options.rest case [final argument, ...]) {
       throw FormatException('"$argument" is no option.');
     }
-    final file = options.option('file') ?? '';
-    if (file.isEmpty) throw const FormatException('--file is missing.');
     return RulesOptions._(
-      file: file,
-      renamed: Map.fromEntries(options.multiOption('meta-field').map(_renamed)),
+      file: _fileIn(options.multiOption('file')),
+      renamed: _renamedIn(options.multiOption('meta-field')),
       isCheck: options.flag('check'),
     );
   }
 
-  static MapEntry<MetaField, String> _renamed(String option) {
+  static String _fileIn(List<String> files) => switch (files) {
+    [] || [''] => throw const FormatException('--file is missing.'),
+    [final file] => file,
+    _ => throw const FormatException(
+      '--file is there more than once. Run the command for each file.',
+    ),
+  };
+
+  static Map<MetaField, String> _renamedIn(List<String> options) {
+    final renamed = <MetaField, String>{};
+    for (final option in options) {
+      final (field, name) = _parse(option);
+      if (renamed.containsKey(field)) {
+        throw FormatException('--meta-field renames ${field.name} twice.');
+      }
+      renamed[field] = name;
+    }
+    // `MetaFields` rejects this too, but only when the app runs.
+    final owners = <String, MetaField>{};
+    for (final field in MetaField.values) {
+      final name = renamed[field] ?? field.name;
+      final owner = owners[name];
+      if (owner != null) {
+        throw FormatException(
+          '--meta-field gives ${owner.name} and ${field.name} the same name '
+          '"$name".',
+        );
+      }
+      owners[name] = field;
+    }
+    return renamed;
+  }
+
+  static (MetaField, String) _parse(String option) {
     final fields = MetaField.values.asNameMap();
     if (option.split('=') case [final field, final name] when name.isNotEmpty) {
-      if (fields[field] case final metaField?) return MapEntry(metaField, name);
+      if (fields[field] case final metaField?) return (metaField, name);
     }
     throw FormatException(
       '"$option" does not rename a meta field. Write for example '
@@ -61,10 +92,12 @@ ${_parser.usage}
 ''';
 
 final _parser = ArgParser()
-  ..addOption(
+  // Only one is allowed. An option that is not multiple ignores the others.
+  ..addMultiOption(
     'file',
     valueHelp: 'path',
     help: 'The file with the Security Rules, such as firestore.rules.',
+    splitCommas: false,
   )
   ..addFlag(
     'check',
