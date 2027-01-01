@@ -198,7 +198,7 @@ final class _RulesCommand {
     if (owners == null) {
       throw _mistake(
         'Line $line: no collection has the accessor `$name`. Remove the block, '
-        'or write another name in both markers: '
+        'or empty it and write another name in both markers: '
         '${collections.keys.join(', ')}.',
       );
     }

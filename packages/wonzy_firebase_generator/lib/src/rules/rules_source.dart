@@ -154,11 +154,11 @@ final class _BlockReader {
       latin1.encode(_text.substring(begin.lineEnd, end.lineStart)),
       allowMalformed: true,
     );
-    if (!_ownContent.hasMatch(content)) {
+    if (!_ownContent(begin.name).hasMatch(content)) {
       throw FormatException(
         'Line ${begin.line}: the block `${begin.name}` contains something '
-        'other than the function with its fields. Move it out of the block: '
-        'everything in there is replaced.',
+        'other than `${begin.name}Fields()` with a list of names. Move it out '
+        'of the block: everything in there is replaced.',
       );
     }
     return RulesBlock._(
@@ -218,9 +218,11 @@ final _token = RegExp('$_string|//[^\\n]*|/\\*[^]*?(?:\\*/|\$)');
 final _markerPattern = RegExp(r'^//\s*wonzy:(begin|end)\b(.*)$');
 final _name = RegExp(r'^\w+$');
 
-/// What this package writes into a block, however it is formatted, or nothing.
-final _ownContent = RegExp(
-  r'^\s*(?:function\s+\w+Fields\s*\(\s*\)\s*\{\s*return\s*\['
+/// What this package writes into the block [name], however it is formatted, or
+/// nothing.
+RegExp _ownContent(String name) => RegExp(
+  '^\\s*(?:function\\s+${name}Fields'
+  r'\s*\(\s*\)\s*\{\s*return\s*\['
   '\\s*(?:$_string\\s*(?:,\\s*)?)*'
   r'\]\s*;?\s*\}\s*)?$',
 );

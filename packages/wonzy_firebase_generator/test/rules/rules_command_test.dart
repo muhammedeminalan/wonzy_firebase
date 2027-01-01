@@ -156,7 +156,8 @@ Then add it to the conditions for create and update, such as:
         '// wonzy:begin club\n// wonzy:end club\n',
         'firestore.rules has a mistake.\n'
             'Line 3: no collection has the accessor `club`. Remove the '
-            'block, or write another name in both markers: clubs, clubPosts.\n',
+            'block, or empty it and write another name in both markers: '
+            'clubs, clubPosts.\n',
       );
     });
 

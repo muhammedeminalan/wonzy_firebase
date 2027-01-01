@@ -161,7 +161,7 @@ let c = '*/';
 
   for (final text in const [
     '  \n\t\n',
-    'function teamsFields() { return []; }',
+    'function clubsFields() { return []; }',
     'function clubsFields(){return["name",\'it\\\'s\',]}',
     "function clubsFields()\n{\n  return [\n    'name',\n    'a'\n  ];\n}\n",
   ]) {

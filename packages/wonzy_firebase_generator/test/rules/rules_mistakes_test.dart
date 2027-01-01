@@ -74,6 +74,9 @@ void main() {
       "function clubsFields() { return ['name'].concat(['rank']); }",
       'match /clubs/{club} { allow read; }',
       '/* // wonzy:end clubs */',
+      "function adminFields() { return ['role']; }",
+      "function clubFields() { return ['name']; }",
+      "function xclubsFields() { return ['name']; }",
       "function clubsFields() { return ['name'",
     ]) {
       test(text, () {
@@ -83,7 +86,7 @@ void main() {
           ),
           _throwsMessage(
             'Line 1: the block `clubs` contains something other than '
-            'the function with its fields. Move it out of the block: '
+            '`clubsFields()` with a list of names. Move it out of the block: '
             'everything in there is replaced.',
           ),
         );
