@@ -34,6 +34,55 @@ final class StubCollection implements CollectionReference<Json> {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// A collection that writes down how it is queried, and returns [docs].
+final class RecordingCollection implements CollectionReference<Json> {
+  RecordingCollection(this.calls, this.docs);
+
+  final List<String> calls;
+  final List<StubSnapshot> docs;
+
+  @override
+  String get path => 'clubs';
+
+  @override
+  Query<Json> where(
+    Object fieldOrFilter, {
+    Object? isEqualTo,
+    Object? isNotEqualTo,
+    Object? isLessThan,
+    Object? isLessThanOrEqualTo,
+    Object? isGreaterThan,
+    Object? isGreaterThanOrEqualTo,
+    Object? arrayContains,
+    Iterable<Object?>? arrayContainsAny,
+    Iterable<Object?>? whereIn,
+    Iterable<Object?>? whereNotIn,
+    bool? isNull,
+  }) => this;
+
+  @override
+  Query<Json> orderBy(Object field, {bool descending = false}) {
+    calls.add('$field ${descending ? 'down' : 'up'}');
+    return this;
+  }
+
+  @override
+  Query<Json> limit(int limit) => this;
+
+  @override
+  Query<Json> startAfterDocument(DocumentSnapshot<Object?> document) {
+    calls.add('after ${document.id}');
+    return this;
+  }
+
+  @override
+  Future<QuerySnapshot<Json>> get([GetOptions? options]) async =>
+      StubQuerySnapshot(docs);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// A document whose calls do what the test says.
 final class StubDocument implements DocumentReference<Json> {
   StubDocument({this.onGet, this.onWrite, this.events});
@@ -207,9 +256,12 @@ final class _Reference implements DocumentReference<Json> {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// A database whose batches and transactions do what the test says.
+/// A database whose calls do what the test says.
 final class StubFirestore implements FirebaseFirestore {
-  StubFirestore({this.onCommit, this.onTransaction});
+  StubFirestore({this.onCommit, this.onTransaction, this.onCollection});
+
+  /// Without it, collections are those of an empty fake.
+  final CollectionReference<Json> Function()? onCollection;
 
   final Future<void> Function()? onCommit;
 
@@ -225,7 +277,7 @@ final class StubFirestore implements FirebaseFirestore {
 
   @override
   CollectionReference<Map<String, dynamic>> collection(String collectionPath) =>
-      _collections.collection(collectionPath);
+      onCollection?.call() ?? _collections.collection(collectionPath);
 
   @override
   WriteBatch batch() {

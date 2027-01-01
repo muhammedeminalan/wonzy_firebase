@@ -62,22 +62,22 @@ base class FieldRef<V> {
 
   /// The field exists, is not `null` and differs from [value].
   FireFilter isNotEqualTo(V value) => value == null
-      ? _condition(_Operator.isNull, false)
+      ? _condition(_Operator.isNotNull, true)
       : _condition(_Operator.isNotEqualTo, _stored(value));
 
-  /// The field is less than [value].
+  /// The field is less than [value], which cannot be `null`.
   FireFilter isLessThan(V value) =>
       _condition(_Operator.isLessThan, _stored(value));
 
-  /// The field is less than or equal to [value].
+  /// The field is less than or equal to [value], which cannot be `null`.
   FireFilter isLessThanOrEqualTo(V value) =>
       _condition(_Operator.isLessThanOrEqualTo, _stored(value));
 
-  /// The field is greater than [value].
+  /// The field is greater than [value], which cannot be `null`.
   FireFilter isGreaterThan(V value) =>
       _condition(_Operator.isGreaterThan, _stored(value));
 
-  /// The field is greater than or equal to [value].
+  /// The field is greater than or equal to [value], which cannot be `null`.
   FireFilter isGreaterThanOrEqualTo(V value) =>
       _condition(_Operator.isGreaterThanOrEqualTo, _stored(value));
 
@@ -121,6 +121,27 @@ base class FieldRef<V> {
 
   static final _simpleName = RegExp(r'^[A-Za-z_]\w*$');
 
+  bool _isSameAs(FieldRef<Object?> other) =>
+      _contains(other) && other._contains(this);
+
+  /// Whether this is the same field as [other], or a map that contains it.
+  bool _contains(FieldRef<Object?> other) {
+    final (mine, others) = (_segments, other._segments);
+    if (mine == null || others == null) return mine == others;
+    return mine.length <= others.length &&
+        mine.indexed.every((entry) => others[entry.$1] == entry.$2);
+  }
+
+  /// The order in which Firestore sorts by several fields of its own choice.
+  static int _byName(FieldRef<Object?> a, FieldRef<Object?> b) {
+    final (left, right) = (a._segments!, b._segments!);
+    for (var i = 0; i < left.length && i < right.length; i++) {
+      final order = left[i].compareTo(right[i]);
+      if (order != 0) return order;
+    }
+    return left.length.compareTo(right.length);
+  }
+
   @override
   String toString() => _segments?.join('.') ?? 'documentId';
 }
@@ -130,7 +151,7 @@ final class AnyFieldRef extends FieldRef<Object?> {
   /// Creates a reference.
   const AnyFieldRef(super.segments);
 
-  /// The field is a list that contains [value].
+  /// The field is a list that contains [value], which cannot be `null`.
   FireFilter contains(Object? value) =>
       _condition(_Operator.contains, _stored(value));
 
@@ -159,21 +180,25 @@ final class AnyFieldRef extends FieldRef<Object?> {
 
 enum _Operator {
   isEqualTo,
-  isNotEqualTo,
-  isLessThan,
-  isLessThanOrEqualTo,
-  isGreaterThan,
-  isGreaterThanOrEqualTo,
+  isNotEqualTo(isSorting: true),
+  isLessThan(isSorting: true),
+  isLessThanOrEqualTo(isSorting: true),
+  isGreaterThan(isSorting: true),
+  isGreaterThanOrEqualTo(isSorting: true),
   contains,
   containsAny(maxValues: 30),
   isIn(maxValues: 30),
-  isNotIn(maxValues: 10),
-  isNull;
+  isNotIn(maxValues: 10, isSorting: true),
+  isNull,
+  isNotNull(isSorting: true);
 
-  const _Operator({this.maxValues});
+  const _Operator({this.maxValues, this.isSorting = false});
 
   /// For an operator that takes several values.
   final int? maxValues;
+
+  /// Whether Firestore sorts by the field, even when nobody asked for it.
+  final bool isSorting;
 }
 
 /// A condition on documents. Create it from a [FieldRef].
@@ -189,8 +214,12 @@ final class FireFilter {
   Query<Json> _applyTo(Query<Json> query) {
     final field = _field._path;
     final value = _value;
+    if (value == null) {
+      // The SDK would leave the condition out and return every document.
+      throw _invalid('The filter ${_operator.name} on "$_field" has no value.');
+    }
     if (_operator.maxValues case final max?) {
-      final count = (value! as List<Object?>).length;
+      final count = (value as List<Object?>).length;
       if (count == 0 || count > max) {
         throw _invalid(
           'The filter ${_operator.name} on "$_field" has $count values. '
@@ -214,14 +243,15 @@ final class FireFilter {
       _Operator.contains => query.where(field, arrayContains: value),
       _Operator.containsAny => query.where(
         field,
-        arrayContainsAny: value! as List<Object?>,
+        arrayContainsAny: value as List<Object?>,
       ),
-      _Operator.isIn => query.where(field, whereIn: value! as List<Object?>),
+      _Operator.isIn => query.where(field, whereIn: value as List<Object?>),
       _Operator.isNotIn => query.where(
         field,
-        whereNotIn: value! as List<Object?>,
+        whereNotIn: value as List<Object?>,
       ),
-      _Operator.isNull => query.where(field, isNull: value! as bool),
+      _Operator.isNull => query.where(field, isNull: true),
+      _Operator.isNotNull => query.where(field, isNull: false),
     };
   }
 
@@ -255,19 +285,22 @@ final class FieldChange {
 
   /// Collects [changes] for an update of the SDK.
   ///
-  /// Throws a [FirestoreError] when a field occurs twice, because only one of
-  /// the changes could win.
+  /// Throws a [FirestoreError] when two changes are about the same field, or
+  /// about a map and something in it, because only one of them could win.
   static Map<Object, Object?> _toUpdate(Iterable<FieldChange> changes) {
+    final fields = <FieldRef<Object?>>[];
     final update = <Object, Object?>{};
     for (final FieldChange(:_field, :_value) in changes) {
       if (_field._segments == null) {
         throw _invalid('The id of a document cannot be changed.');
       }
-      final path = _field._path;
-      if (update.containsKey(path)) {
-        throw _invalid('There are two changes of "$_field".');
+      for (final other in fields) {
+        if (other._contains(_field) || _field._contains(other)) {
+          throw _invalid('There are two changes of "$_field".');
+        }
       }
-      update[path] = _value;
+      fields.add(_field);
+      update[_field._path] = _value;
     }
     return update;
   }

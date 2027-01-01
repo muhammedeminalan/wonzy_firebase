@@ -149,7 +149,109 @@ void main() {
     await expectation;
   });
 
+  group('getPage sorts both pages by', () {
+    // Firestore sorts by the field of a range itself. The SDK does not know it
+    // when it starts after a document, so the page after would be wrong.
+    Future<List<String>> ordersOf(
+      FireQuery<String, DocFields> Function(CollectionRef<String> things) build,
+    ) async {
+      final calls = <String>[];
+      final docs = [
+        StubSnapshot({'size': 1}),
+        StubSnapshot({'size': 2}, id: 'b'),
+      ];
+      final query = build(
+        CollectionRef<String>(
+          WonzyFire(
+            StubFirestore(onCollection: () => RecordingCollection(calls, docs)),
+          ),
+          path: 'things',
+          fromDoc: (doc) => doc.id,
+          toMap: (_) => {},
+        ),
+      );
+      final first = (await query.getPage(limit: 1)).dataOrNull!;
+      final orders = [...calls];
+      calls.clear();
+      await query.getPage(limit: 1, after: first.next);
+
+      expect(calls, [...orders, 'after a']);
+      return orders;
+    }
+
+    for (final (label, filter) in <(String, FireFilter Function(DocFields f))>[
+      ('<', (f) => f['size'].isLessThan(3)),
+      ('<=', (f) => f['size'].isLessThanOrEqualTo(3)),
+      ('>', (f) => f['size'].isGreaterThan(0)),
+      ('>=', (f) => f['size'].isGreaterThanOrEqualTo(0)),
+      ('!=', (f) => f['size'].isNotEqualTo(3)),
+      ('!= null', (f) => f['size'].isNotEqualTo(null)),
+      ('not in', (f) => f['size'].isNotIn([3])),
+    ]) {
+      test('the field of a filter with $label', () async {
+        expect(await ordersOf((things) => things.where(filter)), ['size up']);
+      });
+    }
+
+    test('nothing for a filter that does not sort', () async {
+      expect(
+        await ordersOf(
+          (things) => things
+              .where((f) => f['size'].isEqualTo(1))
+              .where((f) => f['size'].isIn([1]))
+              .where((f) => f['tags'].contains('x'))
+              .where((f) => f['note'].isEqualTo(null))
+              .where((f) => f.documentId.isGreaterThan('a')),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a field once, when the caller sorts by it', () async {
+      expect(
+        await ordersOf(
+          (things) => things
+              .where((f) => f['size'].isGreaterThan(0))
+              .where((f) => f['size'].isLessThan(9))
+              .orderBy((f) => f['size'].descending()),
+        ),
+        ['size down'],
+      );
+    });
+
+    test('several fields by name, in the last direction', () async {
+      expect(
+        await ordersOf(
+          (things) => things
+              .where((f) => f['size'].isGreaterThan(0))
+              .where((f) => f['address.zip'].isGreaterThan(0))
+              .where((f) => f['address'].isGreaterThan(0))
+              .where((f) => f['address.city'].isGreaterThan(0))
+              .orderBy((f) => f['note'].descending()),
+        ),
+        [
+          'note down',
+          'address down',
+          'address.city down',
+          'address.zip down',
+          'size down',
+        ],
+      );
+    });
+  });
+
   final badQueries = <String, FireQuery<String, DocFields> Function()>{
+    '< null': () => things.where((f) => f['size'].isLessThan(null)),
+    '<= null': () => things.where((f) => f['size'].isLessThanOrEqualTo(null)),
+    '> null': () => things.where((f) => f['size'].isGreaterThan(null)),
+    '>= null': () =>
+        things.where((f) => f['size'].isGreaterThanOrEqualTo(null)),
+    'contains null': () => things.where((f) => f['tags'].contains(null)),
+    'a value that is converted to null': () => things.where(
+      (_) => FieldRef<int>(const ['size'], encode: (_) => null).isEqualTo(1),
+    ),
+    '31 values for a list': () =>
+        things.where((f) => f['tags'].containsAny(List.generate(31, (i) => i))),
     'no values': () => things.where((f) => f['size'].isIn([])),
     '31 values': () =>
         things.where((f) => f['size'].isIn(List.generate(31, (i) => i))),
@@ -173,6 +275,18 @@ void main() {
       expect(() => query().nativeQuery, throwsA(isA<FirestoreError>()));
     });
   }
+
+  test('as many values as Firestore takes are fine', () async {
+    final thirty = List.generate(30, (i) => i);
+
+    final results = [
+      await things.where((f) => f['size'].isIn(thirty)).getList(),
+      await things.where((f) => f['tags'].containsAny(thirty)).getList(),
+      await things.where((f) => f['size'].isNotIn(thirty.take(10))).getList(),
+    ];
+
+    expect(results.map((result) => result.errorOrNull), everyElement(isNull));
+  });
 
   test('getPage refuses a query with its own limit', () async {
     final result = await things.limit(2).getPage();
