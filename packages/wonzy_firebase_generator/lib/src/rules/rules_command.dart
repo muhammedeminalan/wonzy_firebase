@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:source_gen/source_gen.dart';
 import 'package:wonzy_firebase_generator/src/analysis/package_reader.dart';
 import 'package:wonzy_firebase_generator/src/rules/field_list.dart';
+import 'package:wonzy_firebase_generator/src/rules/replace_file.dart';
 import 'package:wonzy_firebase_generator/src/rules/rules_options.dart';
 import 'package:wonzy_firebase_generator/src/rules/rules_source.dart';
 import 'package:wonzy_firebase_generator/src/rules/written_fields.dart';
@@ -131,7 +132,7 @@ final class _RulesCommand {
 
   void _write(List<int> bytes) {
     try {
-      _file.writeAsBytesSync(bytes);
+      replaceFile(_file, bytes);
     } on FileSystemException catch (error) {
       throw _Failure('Cannot write ${_options.file}: ${_reasonOf(error)}.');
     }
