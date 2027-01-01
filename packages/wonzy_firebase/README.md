@@ -147,6 +147,9 @@ final members = await popular.sum((f) => f['members'].asNumber);
 final result = await popular.updateAll((f) => [f['popular'].set(true)]);
 ```
 
+A condition that compares also sorts by its field: a club without `members` is not in this result,
+even if its name is Chess.
+
 `collectionGroup()` finds the documents of every collection with one name, such as the posts
 of all clubs.
 

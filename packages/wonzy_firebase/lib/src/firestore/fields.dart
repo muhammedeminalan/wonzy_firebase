@@ -292,6 +292,10 @@ sealed class FireFilter {
 
   /// At least one of the conditions is fulfilled.
   ///
+  /// A condition that compares, such as `isGreaterThan` or `isNotEqualTo`, also
+  /// sorts by its field. So the query never finds a document without that
+  /// field, even if it fulfills the other condition.
+  ///
   /// Firestore takes 30 alternatives in a query. It counts them after it has
   /// multiplied out every `&`, and each value of `isIn` and `containsAny` is an
   /// alternative too: `a.isIn([1, 2]) & (b | c)` has four. With more, the query

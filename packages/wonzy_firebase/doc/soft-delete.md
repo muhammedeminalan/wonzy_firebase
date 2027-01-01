@@ -52,7 +52,9 @@ print('${result.dataOrNull?.count} clubs are gone for good.');
 
 This needs an index on `isDeleted` and `deletedAt`, and it costs a read and a delete for each
 document. For a large collection do it on a server instead, for example with a
-[TTL policy](https://firebase.google.com/docs/firestore/ttl).
+[TTL policy](https://firebase.google.com/docs/firestore/ttl) on `deletedAt`. Give the policy an
+expiration offset, such as 30 days. Without one it deletes every document in the trash soon, and
+nobody can restore it.
 
 Documents in collections below a deleted one stay, for `softDelete` and for `hardDelete`.
 Delete them too when nobody should find them.
@@ -79,7 +81,8 @@ Do not run it later: it would bring every deleted document back.
 
 - Firestore does not know about soft delete. Another client, or an old version of your app,
   sees the documents. Your Security Rules have to hide them, and to forbid `delete`.
-- Every sorted or filtered query has one more field, so it needs an index. See
+- Every query has one more field, `isDeleted`. So a query that sorts, compares or adds up another
+  field needs an index, also if that is its only condition. See
   [Errors](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/errors.md#a-missing-index).
 - A unique value, such as a user name, stays taken while the document exists.
 - It is not a deletion in the sense of privacy laws. Use `hardDelete` when a user asks to have
