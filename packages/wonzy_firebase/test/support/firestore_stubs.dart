@@ -69,6 +69,21 @@ final class StubQuery implements Query<Json> {
 
   final Future<QuerySnapshot<Json>> Function(GetOptions options)? onGet;
 
+  /// What the query was narrowed to, in order.
+  final calls = <String>[];
+
+  @override
+  Query<Json> limit(int limit) {
+    calls.add('limit $limit');
+    return this;
+  }
+
+  @override
+  Query<Json> startAfterDocument(DocumentSnapshot<Object?> document) {
+    calls.add('after ${document.id}');
+    return this;
+  }
+
   @override
   Future<QuerySnapshot<Json>> get([GetOptions? options]) =>
       onGet!(options ?? const GetOptions());
