@@ -30,7 +30,8 @@ are generated from your classes.
 | 1.0 | After an app in production has used 0.8. See the [roadmap](docs/roadmap.md) |
 
 The [design](docs/design.md) explains the decisions. To try the package with the Firestore
-emulator, run the [example](packages/wonzy_firebase/example).
+emulator, run the [example](packages/wonzy_firebase/example). The [benchmarks](docs/benchmarks.md)
+compare its speed with plain `cloud_firestore`.
 
 ## Contributing
 
