@@ -1,7 +1,7 @@
-// Every README and every guide is there in English and in Turkish, with the same
-// code, also its texts and comments, and with the same headings, tables, lists
-// and paragraphs in the same order. Whether the texts say the same is up to the
-// reader. The README of an example is in English only.
+// Every README and every guide is there in English and in Turkish, with the
+// same code, also its texts and comments, and with the same headings, tables,
+// lists and paragraphs in the same order. Whether the texts say the same is up
+// to the reader. The README of an example is in English only.
 
 import 'dart:io';
 
