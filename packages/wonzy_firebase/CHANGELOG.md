@@ -26,7 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `get(id, refresh: true)` is now `get(id, policy: ReadPolicy.serverOnly)`, and
   fails offline instead of returning what the cache has.
 
-## 0.1.0-dev (Unreleased)
+## 0.1.0 (Unreleased)
 
 ### Added
 
