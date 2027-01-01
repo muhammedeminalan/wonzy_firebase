@@ -3,13 +3,20 @@ import 'package:wonzy_firebase_generator/src/rules/written_fields.dart';
 
 /// What the command line of the `rules` command says.
 final class RulesOptions {
-  RulesOptions._({required this.file, required this.renamed});
+  RulesOptions._({
+    required this.file,
+    required this.renamed,
+    required this.isCheck,
+  });
 
   /// The path of the file with the Security Rules.
   final String file;
 
   /// The meta fields with a name of the user.
   final Map<MetaField, String> renamed;
+
+  /// Whether to report what is out of date instead of writing it.
+  final bool isCheck;
 
   /// Reads [arguments]. Returns `null` when they ask for help.
   ///
@@ -25,6 +32,7 @@ final class RulesOptions {
     return RulesOptions._(
       file: file,
       renamed: Map.fromEntries(options.multiOption('meta-field').map(_renamed)),
+      isCheck: options.flag('check'),
     );
   }
 
@@ -57,6 +65,11 @@ final _parser = ArgParser()
     'file',
     valueHelp: 'path',
     help: 'The file with the Security Rules, such as firestore.rules.',
+  )
+  ..addFlag(
+    'check',
+    negatable: false,
+    help: 'Change nothing, and exit with 1 when a block is not up to date.',
   )
   ..addMultiOption(
     'meta-field',

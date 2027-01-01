@@ -85,8 +85,7 @@ final class RulesBlock {
   final int _end;
 
   /// The string literals in the block, as they are written there.
-  Iterable<String> get literals =>
-      RegExp(_string).allMatches(_content).map((match) => match[0]!);
+  Iterable<String> get literals => literalsIn(_content);
 
   /// Whether the block contains exactly the lines of [function].
   bool contains(List<String> function) => _content == _contentFor(function);
@@ -94,6 +93,10 @@ final class RulesBlock {
   String _contentFor(List<String> function) =>
       [for (final line in function) '$_indent$line$_newline'].join();
 }
+
+/// The string literals in [code], as they are written there.
+Iterable<String> literalsIn(String code) =>
+    RegExp(_string).allMatches(code).map((match) => match[0]!);
 
 final class _BlockReader {
   _BlockReader(this._text);

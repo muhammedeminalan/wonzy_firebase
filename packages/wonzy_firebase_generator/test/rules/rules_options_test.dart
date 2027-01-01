@@ -15,6 +15,7 @@ void main() {
     ])!;
 
     expect(options.file, 'firebase/firestore.rules');
+    expect(options.isCheck, isFalse);
     expect(options.renamed, {
       MetaField.createdAt: 'created_at',
       MetaField.updatedAt: 'updated_at',
