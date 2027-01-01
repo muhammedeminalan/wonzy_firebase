@@ -57,10 +57,10 @@ String _getter(
   };
   final value = !isConstant
       ? '$className($path$converter)'
-      // The constructor for lists is no constant, and neither is a function.
-      : className == 'ListFieldRef' || converter.isNotEmpty
+      // The constructor for lists is no constant, and neither is a closure.
+      : className == 'ListFieldRef' || converter.contains('=>')
       ? '$className(const $path$converter)'
-      : 'const $className($path)';
+      : 'const $className($path$converter)';
   return '''
 
   /// [${model.name}.$name]
@@ -72,6 +72,7 @@ String _getter(
 ///
 /// The runtime does not call it for `null`.
 String _converter(String label, TypeSpec type) {
+  if (type is EnumTypeSpec) return ', $label: $enumWriter';
   final value = type.isNullable ? r'$value!' : r'$value';
   final code = emitWriteNonNull(type, value);
   return code == value ? '' : ', $label: (\$value) => $code';

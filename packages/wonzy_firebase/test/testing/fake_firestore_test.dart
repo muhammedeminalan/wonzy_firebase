@@ -105,6 +105,21 @@ void main() {
       expect(isDone, isTrue);
     });
 
+    test('a read without a server uses the cache', () async {
+      final a = db.doc('things/a');
+      await a.set({'n': 1});
+      db.onRequest = (_) => FirestoreErrorCode.unavailable;
+
+      final found = await a.get();
+      expect(found.data(), {'n': 1});
+      expect(found.metadata.isFromCache, isTrue);
+      await expectLater(db.doc('things/b').get(), _failsWith('unavailable'));
+      await expectLater(
+        a.get(const GetOptions(source: Source.server)),
+        _failsWith('unavailable'),
+      );
+    });
+
     test('a read that loses the network uses the cache', () async {
       final a = db.doc('things/a');
       await a.set({'n': 1});
@@ -193,6 +208,134 @@ void main() {
       expect((await db.doc('things/a').get()).data(), {'n': 1});
     });
 
+    test('are sent again when the server never answered', () async {
+      db.onRequest = (_) => Completer<FirestoreErrorCode?>().future;
+      final write = db.doc('things/a').set({'n': 1});
+      await pumpEventQueue();
+
+      db.onRequest = null;
+      await db.disableNetwork();
+      await db.enableNetwork();
+      await write;
+    });
+
+    for (final late in [null, FirestoreErrorCode.permissionDenied]) {
+      test(
+        'ignore the answer $late from before the network was lost',
+        () async {
+          final answers = <Completer<FirestoreErrorCode?>>[];
+          db.onRequest = (_) {
+            answers.add(Completer());
+            return answers.last.future;
+          };
+          var isSaved = false;
+          final write = db
+              .doc('things/a')
+              .set({'n': 1})
+              .whenComplete(() => isSaved = true);
+          await pumpEventQueue();
+          await db.disableNetwork();
+          await db.enableNetwork();
+          await pumpEventQueue();
+          expect(answers, hasLength(2));
+
+          answers.first.complete(late);
+          await pumpEventQueue();
+          expect(isSaved, isFalse);
+          answers.last.complete(null);
+          await write;
+        },
+      );
+    }
+
+    for (final code in [
+      FirestoreErrorCode.aborted,
+      FirestoreErrorCode.cancelled,
+      FirestoreErrorCode.resourceExhausted,
+      FirestoreErrorCode.unauthenticated,
+      FirestoreErrorCode.unavailable,
+      FirestoreErrorCode.unknown,
+    ]) {
+      test('stay in the queue while the server says ${code.name}', () async {
+        db.onRequest = (_) => code;
+        var saved = 0;
+        void count(_) => saved++;
+        final first = db.doc('things/a').set({'n': 1}).then(count);
+        await pumpEventQueue();
+        expect(saved, 0);
+
+        db.onRequest = null;
+        await pumpEventQueue();
+        expect(saved, 0);
+        await db.enableNetwork();
+        await first;
+
+        db.onRequest = (_) => code;
+        final second = db.doc('things/a').update({'n': 2}).then(count);
+        await pumpEventQueue();
+        db.onRequest = null;
+        await db.doc('things/b').set({'n': 3});
+        await second;
+        expect(saved, 2);
+      });
+    }
+
+    test('a wrong item fails at once, also with a listener', () async {
+      final a = db.doc('things/a');
+      await a.set({
+        'list': [1],
+      });
+      final events = <Object?>[];
+      final listener = a.snapshots().listen(
+        (event) => events.add(event.data()),
+      );
+      addTearDown(listener.cancel);
+      await pumpEventQueue();
+
+      for (final wrong in [
+        FieldValue.arrayRemove([
+          [1],
+        ]),
+        FieldValue.arrayUnion([FieldValue.serverTimestamp()]),
+      ]) {
+        await expectLater(a.update({'list': wrong}), throwsArgumentError);
+      }
+      await a.update({'n': 1});
+      expect(events.last, {
+        'list': [1],
+        'n': 1,
+      });
+    });
+
+    test('are sent by waiting for them', () async {
+      db.onRequest = (_) => FirestoreErrorCode.unavailable;
+      unawaited(db.doc('things/a').set({'n': 1}));
+      await pumpEventQueue();
+      db.onRequest = null;
+      await db.waitForPendingWrites();
+      expect((await db.doc('things/a').get()).metadata.isFromCache, isFalse);
+    });
+
+    test('keep what the caller gave them', () async {
+      final tags = ['a'];
+      final data = {
+        'deep': {'tags': tags},
+      };
+      await db.disableNetwork();
+      final a = db.doc('things/a');
+      unawaited(a.set(data));
+      unawaited(a.update({'more': tags}));
+      tags.add('b');
+      data.clear();
+
+      expect((await a.get()).data(), {
+        'deep': {
+          'tags': ['a'],
+        },
+        'more': ['a'],
+      });
+    });
+
     test('a write and a transaction at once lose no change', () async {
       final a = db.doc('things/a');
       await a.set({'n': 0});
@@ -252,6 +395,55 @@ void main() {
       expect((await a.get()).data(), {'n': 3});
     });
 
+    test('a transaction tries again after an error that can pass', () async {
+      for (final code in [
+        FirestoreErrorCode.unavailable,
+        FirestoreErrorCode.alreadyExists,
+        FirestoreErrorCode.failedPrecondition,
+      ]) {
+        var requests = 0;
+        db.onRequest = (_) => ++requests < 3 ? code : null;
+        await db.runTransaction((transaction) async {
+          transaction.set(db.doc('things/${code.name}'), {'n': 1});
+        });
+        expect(requests, 3);
+
+        db.onRequest = (_) => code;
+        await expectLater(
+          db.runTransaction((transaction) async {
+            transaction.delete(db.doc('things/${code.name}'));
+          }),
+          throwsA(isA<FirebaseException>()),
+        );
+      }
+    });
+
+    test('a transaction stops after an error that is final', () async {
+      var requests = 0;
+      db.onRequest = (_) {
+        requests++;
+        return FirestoreErrorCode.permissionDenied;
+      };
+      await expectLater(
+        db.runTransaction((transaction) async {
+          transaction.delete(db.doc('things/a'));
+        }),
+        _failsWith('permission-denied'),
+      );
+      expect(requests, 1);
+    });
+
+    test('a transaction can update what it has written', () async {
+      final a = db.doc('things/a');
+      await db.runTransaction((transaction) async {
+        expect((await transaction.get(a)).exists, isFalse);
+        transaction
+          ..set(a, {'n': 1})
+          ..update(a, {'n': 2});
+      });
+      expect((await a.get()).data(), {'n': 2});
+    });
+
     test('a transaction needs the server', () async {
       await db.disableNetwork();
 
@@ -276,12 +468,13 @@ void main() {
     });
   });
 
-  test('ids are new, and the same in every run', () {
+  test('ids are new, in no order, and the same in every run', () {
     final things = db.collection('things');
-    final ids = [things.doc().id, things.doc().id];
+    final ids = [for (var i = 0; i < 100; i++) things.doc().id];
 
-    expect(ids.toSet(), hasLength(2));
-    expect(ids.first, hasLength(20));
+    expect(ids.toSet(), hasLength(100));
+    expect(ids, everyElement(hasLength(20)));
+    expect([...ids]..sort(), isNot(ids));
     expect(FakeFirestore().collection('things').doc().id, ids.first);
   });
 

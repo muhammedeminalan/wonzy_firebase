@@ -41,7 +41,12 @@ import 'package:meta/meta_meta.dart';
 /// is read but never written: `createdAt` and `updatedAt` in every collection,
 /// `isDeleted`, `deletedAt` and `deletedBy` only with [softDelete]. Without it
 /// they are fields like any other. Declare the times nullable, because a fresh
-/// document has no server time yet.
+/// document has no server time yet. Another type, such as an `int createdAt`,
+/// is a build error, also when `FireConfig` gives the field of the package
+/// another name: the generator does not know that.
+///
+/// The names `ClubFields`, `ClubCollection` and `ClubWonzyFire` are generated
+/// for a class `Club`, so nothing else in its library can have them.
 @immutable
 @Target({TargetKind.classType})
 final class FireCollection {
