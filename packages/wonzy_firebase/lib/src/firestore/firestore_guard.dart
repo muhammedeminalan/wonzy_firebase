@@ -71,12 +71,14 @@ final class FirestoreGuard {
 
   /// Runs [call] and tells the observer about it. [path] may have ids.
   ///
-  /// A failure for which [isHidden] is `true` is not worth telling.
+  /// [factsOfFailure] is for a call that did something before it failed. A
+  /// failure for which [isHidden] is `true` is not worth telling.
   Future<FirestoreResult<T>> observe<T>(
     FireOperation operation,
     String? path,
     Future<FirestoreResult<T>> Function() call,
     CallFacts Function(T data) facts, {
+    CallFacts Function()? factsOfFailure,
     bool Function(FirestoreErrorCode code)? isHidden,
   }) async {
     if (_config.observer == null) return call();
@@ -86,7 +88,7 @@ final class FirestoreGuard {
     if (error != null && (isHidden?.call(error) ?? false)) return result;
     tell(operation, path, time.elapsed, switch (result) {
       FireSuccess(:final data) => facts(data),
-      FireFailure() => noFacts,
+      FireFailure() => factsOfFailure?.call() ?? noFacts,
     }, error: error);
     return result;
   }

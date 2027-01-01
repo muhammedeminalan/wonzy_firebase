@@ -195,7 +195,8 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   /// A write of this device arrives at once. It can arrive a second time, when
   /// the server has set its times.
   ///
-  /// Costs a read at the start and for each change, for every listener.
+  /// Costs a read at the start and for each change, for every listener, unless
+  /// the SDK already listens to the same document.
   Stream<FirestoreResult<T?>> watch(String id) => _watch(id, _live);
 
   Stream<FirestoreResult<T?>> _watch(String id, DeletedFilter? filter) => _fire

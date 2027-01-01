@@ -255,6 +255,12 @@ void testQueries(FirebaseFirestore Function() db) {
       ),
       hasLength(6),
     );
+    // A comparison also sorts by its field, so a document without it is lost.
+    (await things.set('none', {'even': true})).okay;
+    expect(
+      await idsOf((f) => f['n'].isGreaterThan(3) | f['even'].isEqualTo(true)),
+      unorderedEquals(['0', '2', '4', '5']),
+    );
     // 2 * 16 alternatives are more than Firestore takes.
     final tooMany = await things
         .where((f) => f['even'].isEqualTo(true) | f['even'].isEqualTo(false))
@@ -269,16 +275,20 @@ void testQueries(FirebaseFirestore Function() db) {
       newCollection(fire, rules: 'posts'),
       newCollection(fire, rules: 'posts'),
     ];
+    // The emulator can still have posts of an earlier run.
+    final run = posts.first.nativeReference.path;
     (await fire.runBatch((batch) {
       for (final (i, collection) in posts.indexed) {
         collection.inBatch(batch)
-          ..set('a$i', {'n': i})
-          ..set('b$i', {'n': i + 10});
+          ..set('a$i', {'run': run, 'n': i})
+          ..set('b$i', {'run': run, 'n': i + 10});
       }
     })).okay;
     (await posts.first.softDelete('b0', actorId: 'me')).okay;
 
-    final group = posts.first.collectionGroup();
+    final group = posts.first.collectionGroup().where(
+      (f) => f['run'].isEqualTo(run),
+    );
     final ranked = group.orderBy((f) => f['n'].ascending());
     expect((await ranked.getList()).ids, ['a0', 'a1', 'b1']);
     expect((await group.count()).okay, 3);

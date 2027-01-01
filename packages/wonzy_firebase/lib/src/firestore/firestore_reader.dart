@@ -9,6 +9,7 @@ import 'package:wonzy_firebase/src/firestore/fire_call.dart';
 import 'package:wonzy_firebase/src/firestore/fire_config.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
+import 'package:wonzy_firebase/src/firestore/firestore_error_mapper.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
 import 'package:wonzy_firebase/src/firestore/page_split.dart';
 import 'package:wonzy_firebase/src/firestore/read_policy.dart';
@@ -109,8 +110,10 @@ final class FirestoreReader {
     switch (policy) {
       case ReadPolicy.serverOnly:
         // Not shared: a read that is running may be older than what the caller
-        // wants to see.
-        return observed(() => _guard.read(() => source.get(_serverOnly)));
+        // wants to see. Nobody must get it after this one either.
+        return observed(
+          () => _guard.read(() => source.get(_serverOnly)),
+        ).whenComplete(() => shared.forget(source.key));
       case ReadPolicy.cacheOnly:
         return observed(() => _guard.once(fromCache));
       case ReadPolicy.cacheFirst:
@@ -309,7 +312,7 @@ final class FirestoreReader {
       return _guard.failure(
         FirestoreError(
           FirestoreErrorCode.parse,
-          message: '$error',
+          message: describe(error),
           path: doc.path,
           cause: error,
           stackTrace: stackTrace,

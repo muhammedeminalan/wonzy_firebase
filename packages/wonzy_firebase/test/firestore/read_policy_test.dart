@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/firestore.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
@@ -148,6 +150,60 @@ void main() {
     expect(result, const FireSuccess<String?, FirestoreError>(null));
   });
 
+  for (final (label, policy, cache, outcome, sources) in [
+    (
+      'cacheOnly does not try again',
+      ReadPolicy.cacheOnly,
+      () => throw sdkError('unavailable'),
+      _offline,
+      [Source.cache],
+    ),
+    (
+      'cacheFirst asks the server when the cache does not answer',
+      ReadPolicy.cacheFirst,
+      () => Completer<DocumentSnapshot<Json>>().future,
+      'new',
+      [Source.cache, Source.serverAndCache],
+    ),
+    (
+      'cacheFirst does not hide that the read itself is wrong',
+      ReadPolicy.cacheFirst,
+      () => throw sdkError('invalid-argument'),
+      FirestoreErrorCode.invalidArgument,
+      [Source.cache],
+    ),
+  ]) {
+    test(label, () {
+      fakeAsync((async) {
+        final asked = <Source>[];
+        FirestoreResult<String?>? result;
+        unawaited(
+          FirestoreReader(const FirestoreGuard(FireConfig()))
+              .getDocument(
+                StubCollection(
+                  StubDocument(
+                    onGet: (options) async {
+                      asked.add(options.source);
+                      return options.source == Source.cache
+                          ? await cache()
+                          : StubSnapshot({'name': 'new'});
+                    },
+                  ),
+                ),
+                'a',
+                name,
+                policy: policy,
+              )
+              .then((value) => result = value),
+        );
+        async.elapse(const Duration(minutes: 1));
+
+        expect(result?.errorOrNull?.code ?? result?.dataOrNull, outcome);
+        expect(asked, sources);
+      });
+    });
+  }
+
   group('with documents in memory', () {
     late List<Source> asked;
     late String saved;
@@ -227,25 +283,6 @@ void main() {
         return read.future;
       }
 
-      fire = WonzyFire(
-        StubFirestore(
-          onCollection: () => StubCollection(
-            StubDocument(
-              onGet: (_) async {
-                await wait();
-                return StubSnapshot({'name': 'Chess'});
-              },
-              onWrite: (_) async {},
-            ),
-          ),
-        ),
-      );
-      clubs = CollectionRef<String>(
-        fire,
-        path: 'clubs',
-        fromDoc: name,
-        toMap: (_) => {},
-      );
       query = StubQuery(
         onGet: (_) async {
           await wait();
@@ -253,6 +290,24 @@ void main() {
             StubSnapshot({'name': 'Chess'}),
           ]);
         },
+      );
+      // One object, as equal collections of the SDK are equal.
+      final collection = StubCollection(
+        StubDocument(
+          onGet: (_) async {
+            await wait();
+            return StubSnapshot({'name': 'Chess'});
+          },
+          onWrite: (_) async {},
+        ),
+        query: query,
+      );
+      fire = WonzyFire(StubFirestore(onCollection: () => collection));
+      clubs = CollectionRef<String>(
+        fire,
+        path: 'clubs',
+        fromDoc: name,
+        toMap: (_) => {},
       );
     });
 
@@ -290,6 +345,30 @@ void main() {
       expect(second.dataOrNull, ['Chess']);
     });
 
+    test('another document or query has its own answer', () async {
+      final db = FakeFirebaseFirestore();
+      await db.doc('clubs/a').set({'name': 'Chess'});
+      await db.doc('clubs/b').set({'name': 'Art'});
+      final clubs = CollectionRef<String>(
+        WonzyFire(db),
+        path: 'clubs',
+        fromDoc: name,
+        toMap: (_) => {},
+      );
+
+      final documents = await Future.wait([clubs.get('a'), clubs.get('b')]);
+      expect(documents.map((r) => r.dataOrNull), ['Chess', 'Art']);
+
+      final lists = await Future.wait([
+        clubs.where((f) => f['name'].isEqualTo('Chess')).getList(),
+        clubs.where((f) => f['name'].isEqualTo('Art')).getList(),
+      ]);
+      expect(lists.map((r) => r.dataOrNull), [
+        ['Chess'],
+        ['Art'],
+      ]);
+    });
+
     test('serverOnly does not wait for a read that is running', () async {
       unawaited(clubs.get('a', policy: ReadPolicy.serverOnly));
       unawaited(clubs.get('a', policy: ReadPolicy.serverOnly));
@@ -299,14 +378,33 @@ void main() {
       await answerAll();
     });
 
+    test('a read does not join one that started before serverOnly', () async {
+      final old = clubs.get('a');
+      await pumpEventQueue();
+      final newest = clubs.get('a', policy: ReadPolicy.serverOnly);
+      await pumpEventQueue();
+      reads.last.complete();
+      await newest;
+
+      unawaited(clubs.get('a'));
+      await pumpEventQueue();
+      expect(reads, hasLength(3));
+      reads.first.complete();
+      reads.last.complete();
+      await old;
+    });
+
     test('a read after a write does not join one from before', () async {
       unawaited(clubs.get('a'));
+      unawaited(clubs.getList());
       await pumpEventQueue();
+      expect(reads, hasLength(2));
       await clubs.update('a', (f) => [f['name'].set('Art')]);
       unawaited(clubs.get('a'));
+      unawaited(clubs.getList());
       await pumpEventQueue();
 
-      expect(reads, hasLength(2));
+      expect(reads, hasLength(4));
       await answerAll();
     });
 

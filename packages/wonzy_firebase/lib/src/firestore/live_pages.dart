@@ -14,7 +14,8 @@ final class LivePage<T> {
     this.isFromCache = false,
   });
 
-  /// The items of every loaded page, in the order of the list.
+  /// The items of every loaded page, in the order of the list. It cannot be
+  /// changed, because every listener gets the same one.
   final List<T> items;
 
   /// Whether [LivePages.loadMore] can find more.
@@ -94,7 +95,8 @@ final class LivePages<T> {
   ///
   /// Completes with the longer list, which [stream] has as well. Calls at the
   /// same time load one page. Without more documents it changes nothing. After
-  /// a failure of [stream] it loads the same pages again.
+  /// a failure of [stream] it loads the same pages again. Before the first
+  /// answer it waits for that, and then loads the next page.
   ///
   /// When it fails, the list stays as it is. Offline it fails with
   /// [FirestoreErrorCode.timeout], unless the local cache has the whole page.
@@ -107,15 +109,19 @@ final class LivePages<T> {
       throw StateError('Listen to the stream before you load more.');
     }
     if (_loading case final loading?) return loading.future;
-    final last = _last;
-    final pages = last?.dataOrNull;
-    if (last != null && pages != null && !pages.hasMore) {
-      return Future.value(last);
-    }
-
-    final size = pages == null ? _size : _size + _pageSize;
     final loading = _loading = Completer();
     _timer = Timer(_timeout, () => _finish(const FireFailure(_late)));
+    if (_last case final last?) _loadAfter(last, loading);
+    return loading.future;
+  }
+
+  void _loadAfter(
+    FirestoreResult<LivePage<T>> last,
+    Completer<FirestoreResult<LivePage<T>>> loading,
+  ) {
+    final pages = last.dataOrNull;
+    if (pages != null && !pages.hasMore) return _finish(last);
+    final size = pages == null ? _size : _size + _pageSize;
     _next = _open(size).listen((result) {
       if (loading.isCompleted) return _tell(result);
       if (result case FireSuccess(:final data)) {
@@ -129,7 +135,6 @@ final class LivePages<T> {
       }
       _finish(result);
     });
-    return loading.future;
   }
 
   static const _late = FirestoreError(
@@ -143,10 +148,15 @@ final class LivePages<T> {
   );
 
   void _tell(FirestoreResult<LivePage<T>> result) {
+    final isFirst = _last == null;
     _last = result;
     for (final listener in _listeners) {
       listener.add(result);
     }
+    final loading = _loading;
+    if (!isFirst || loading == null) return;
+    // Somebody wanted the next page before there was a first one.
+    result.isSuccess ? _loadAfter(result, loading) : _finish(result);
   }
 
   /// Ends the loading of the next page, if there is one.
