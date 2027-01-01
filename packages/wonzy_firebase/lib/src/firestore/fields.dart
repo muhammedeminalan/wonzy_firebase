@@ -270,6 +270,8 @@ enum _Operator {
 
 /// A condition on documents. Create it from a [FieldRef].
 ///
+/// Equal to another one with the same conditions in the same order.
+///
 /// ```dart
 /// clubs.where(
 ///   (c) =>
@@ -338,6 +340,15 @@ final class _Composite extends FireFilter {
   }
 
   static const _maxFilters = 30;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Composite &&
+      other.isOr == isOr &&
+      listEquals(other._filters, _filters);
+
+  @override
+  int get hashCode => Object.hash(isOr, Object.hashAll(_filters));
 
   @override
   String toString() => '(${_filters.join(isOr ? ' | ' : ' & ')})';
@@ -435,6 +446,16 @@ final class _Condition extends FireFilter {
   }
 
   @override
+  bool operator ==(Object other) =>
+      other is _Condition &&
+      other._field._isSameAs(_field) &&
+      other._operator == _operator &&
+      sameValue(other._value, _value);
+
+  @override
+  int get hashCode => Object.hash('$_field', _operator);
+
+  @override
   String toString() => '$_field ${_operator.name} $_value';
 }
 
@@ -490,6 +511,16 @@ final class FireOrder {
 
   Query<Json> _applyTo(Query<Json> query) =>
       query.orderBy(_field._path, descending: _isDescending);
+
+  @override
+  bool operator ==(Object other) =>
+      other is FireOrder &&
+      other._field._isSameAs(_field) &&
+      other._isDescending == _isDescending &&
+      sameValue(other._bounds, _bounds);
+
+  @override
+  int get hashCode => Object.hash('$_field', _isDescending);
 
   @override
   String toString() => '$_field ${_isDescending ? 'descending' : 'ascending'}';

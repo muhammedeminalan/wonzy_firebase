@@ -18,6 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Equal reads at the same time share one read of the server.
 - `FireQuery.watchPages`: a list that hears about changes and grows page by
   page, with one listener.
+- `FireBuilder`: a widget for a query that can be written in `build`. Queries,
+  filters and orders with the same conditions are equal.
 - `FireConfig.observer` hears about every call of the SDK: operation, path
   without ids, duration, documents, estimated reads, cache or server.
 

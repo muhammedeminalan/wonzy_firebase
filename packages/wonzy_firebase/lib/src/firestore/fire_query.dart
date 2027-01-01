@@ -1,13 +1,45 @@
 part of 'wonzy_fire.dart';
 
+/// Where the documents of a query are.
+@immutable
+final class _Source {
+  const _Source(this.fire, this.path, this.filter);
+
+  final WonzyFire fire;
+
+  /// The path of the collection.
+  final String path;
+
+  /// `null` for a collection without soft delete.
+  final DeletedFilter? filter;
+
+  /// Makes a new query. fake_cloud_firestore lets all queries of one reference
+  /// share their sort order.
+  Query<Json> get query {
+    final collection = fire.nativeFirestore.collection(path);
+    return filter?.apply(collection) ?? collection;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Source &&
+      identical(other.fire, fire) &&
+      other.path == path &&
+      other.filter == filter;
+
+  @override
+  int get hashCode => Object.hash(path, filter);
+}
+
 /// Documents that match some conditions, as models of type [T].
 ///
-/// Immutable: every method returns a new query.
+/// Immutable: every method returns a new query. Two queries are equal when they
+/// ask the same [WonzyFire] for the same documents in the same order, as models
+/// of the same type. The function that makes the models is not compared.
+@immutable
 base class FireQuery<T extends Object, F extends TypedFields> {
   const FireQuery._(
-    this._fire,
-    this._path,
-    this._base,
+    this._source,
     this._fields,
     this._fromDoc,
     this._payloads, {
@@ -23,9 +55,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// The same query, as a class that can do more.
   FireQuery._of(FireQuery<T, F> query)
     : this._(
-        query._fire,
-        query._path,
-        query._base,
+        query._source,
         query._fields,
         query._fromDoc,
         query._payloads,
@@ -35,16 +65,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
         isLimitToLast: query._isLimitToLast,
       );
 
-  final WonzyFire _fire;
-
-  /// Where the documents are.
-  final String _path;
-
-  /// Makes the query without the conditions of the caller.
-  ///
-  /// It is called every time, because fake_cloud_firestore lets all queries of
-  /// one reference share their sort order.
-  final Query<Json> Function() _base;
+  final _Source _source;
   final F _fields;
   final T Function(FireDoc doc) _fromDoc;
   final WritePayloads _payloads;
@@ -52,6 +73,8 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   final List<FireOrder> _orders;
   final int? _limit;
   final bool _isLimitToLast;
+
+  WonzyFire get _fire => _source.fire;
 
   /// Keeps documents that fulfil [filter], and every filter before it.
   ///
@@ -88,9 +111,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     int? limit,
     bool? isLimitToLast,
   }) => FireQuery._(
-    _fire,
-    _path,
-    _base,
+    _source,
     _fields,
     _fromDoc,
     _payloads,
@@ -116,8 +137,12 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   Future<FirestoreResult<List<T>>> getList({
     ReadPolicy policy = ReadPolicy.serverFirst,
   }) => _withNative(
-    (query) =>
-        _fire._reader.getList(query, _fromDoc, path: _path, policy: policy),
+    (query) => _fire._reader.getList(
+      query,
+      _fromDoc,
+      path: _source.path,
+      policy: policy,
+    ),
   );
 
   /// Reads a part of the documents.
@@ -141,7 +166,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     return _fire._reader.getPage(
       query,
       _fromDoc,
-      path: _path,
+      path: _source.path,
       limit: limit ?? _fire.config.pageSize,
       probe: _fire.config.pageProbe,
       after: after,
@@ -154,7 +179,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// server: offline it fails with [FirestoreErrorCode.unavailable] or
   /// [FirestoreErrorCode.timeout]. Writes that are still queued do not count.
   Future<FirestoreResult<int>> count() =>
-      _withNative((query) => _fire._reader.count(query, path: _path));
+      _withNative((query) => _fire._reader.count(query, path: _source.path));
 
   /// Adds up the numbers in [field] of every document that matches.
   ///
@@ -170,8 +195,11 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   Future<FirestoreResult<double>> sum(
     FieldRef<num?> Function(F fields) field,
   ) => _withNative(
-    (query) =>
-        _fire._reader.sum(query, field(_fields)._dottedPath, path: _path),
+    (query) => _fire._reader.sum(
+      query,
+      field(_fields)._dottedPath,
+      path: _source.path,
+    ),
   );
 
   /// The mean of the numbers in [field] of every document that matches.
@@ -181,8 +209,11 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   Future<FirestoreResult<double?>> average(
     FieldRef<num?> Function(F fields) field,
   ) => _withNative(
-    (query) =>
-        _fire._reader.average(query, field(_fields)._dottedPath, path: _path),
+    (query) => _fire._reader.average(
+      query,
+      field(_fields)._dottedPath,
+      path: _source.path,
+    ),
   );
 
   /// The orders, and those that Firestore adds itself.
@@ -213,15 +244,21 @@ base class FireQuery<T extends Object, F extends TypedFields> {
 
   /// Returns the documents that match now, and again after every change.
   ///
-  /// A failure is an event and does not end the stream. The first event has
-  /// what the local cache knows. When that is nothing and the server does not
-  /// answer within two seconds, it is [FirestoreErrorCode.unavailable].
+  /// A failure is an event. After one of the server, such as
+  /// [FirestoreErrorCode.permissionDenied], no other event follows: listen
+  /// again to try again. The first event has what the local cache knows. When
+  /// that is nothing and the server does not answer within two seconds, it is
+  /// [FirestoreErrorCode.unavailable], and the answer follows when it comes.
   ///
   /// Costs a read for each document at the start and for each change. Nothing
   /// is read before somebody listens, and every listener counts.
   Stream<FirestoreResult<List<T>>> watchList() {
     try {
-      return _fire._watcher.watchList(nativeQuery, _fromDoc, path: _path);
+      return _fire._watcher.watchList(
+        nativeQuery,
+        _fromDoc,
+        path: _source.path,
+      );
     } on Object catch (error, stackTrace) {
       return Stream.value(_fire._guard.failure(error, stackTrace));
     }
@@ -245,7 +282,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
           return _fire._watcher.watchPages(
             nativeQuery,
             _fromDoc,
-            path: _path,
+            path: _source.path,
             limit: limit,
             probe: _fire.config.pageProbe,
           );
@@ -320,7 +357,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
       write = build();
       return _fire._reader.references(
         query,
-        path: _path,
+        path: _source.path,
         isLimited: _limit != null,
       );
     });
@@ -336,7 +373,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// Throws a [FirestoreError] when a condition cannot be right.
   Query<Map<String, Object?>> get nativeQuery {
     try {
-      var query = _base();
+      var query = _source.query;
       final composites = <Filter>[];
       for (final filter in _filters) {
         switch (filter) {
@@ -379,4 +416,22 @@ base class FireQuery<T extends Object, F extends TypedFields> {
       return _fire._guard.failure(error, stackTrace);
     }
   }
+
+  @override
+  bool operator ==(Object other) =>
+      other is FireQuery<T, F> &&
+      other.runtimeType == runtimeType &&
+      other._source == _source &&
+      other._limit == _limit &&
+      other._isLimitToLast == _isLimitToLast &&
+      listEquals(other._filters, _filters) &&
+      listEquals(other._orders, _orders);
+
+  @override
+  int get hashCode => Object.hash(
+    _source,
+    _limit,
+    Object.hashAll(_filters),
+    Object.hashAll(_orders),
+  );
 }

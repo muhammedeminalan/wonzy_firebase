@@ -165,7 +165,7 @@ void main() {
     final posts = CollectionRef<Club>(
       fire,
       path: 'clubs/{clubId}/posts',
-      ids: {'clubId': 'a'},
+      ids: const {'clubId': 'a'},
       fromDoc: Club.fromDoc,
       toMap: (club) => club.toMap(),
       cache: const FireCache(),

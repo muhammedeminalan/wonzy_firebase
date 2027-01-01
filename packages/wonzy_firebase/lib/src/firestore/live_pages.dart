@@ -77,8 +77,7 @@ final class LivePages<T> {
   /// and stops with the last. Who comes back later gets the same number of
   /// pages, and pays for them again.
   ///
-  /// A failure is an event and does not end the stream. Call [loadMore] to try
-  /// again.
+  /// A failure is an event. Call [loadMore] to try again.
   late final Stream<FirestoreResult<LivePage<T>>> stream = Stream.multi((
     listener,
   ) {
