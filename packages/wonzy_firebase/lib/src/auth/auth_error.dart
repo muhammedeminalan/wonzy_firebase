@@ -12,8 +12,9 @@ enum AuthErrorCode {
   /// The account is not accepted as it was given.
   ///
   /// One code on purpose for a wrong password, an unknown address, an expired
-  /// token and, when registering, an address that is taken. Telling them apart
-  /// would let anybody find out who has an account. Show:
+  /// token, when registering an address that is taken, and when proving again
+  /// who is there the address of somebody else. Telling them apart would let
+  /// anybody find out who has an account. Show:
   ///
   /// - after signing in: "The email or the password is wrong."
   /// - after registering: "We could not create this account. If you already

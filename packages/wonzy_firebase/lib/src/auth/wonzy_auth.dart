@@ -342,26 +342,30 @@ final class WonzyAuth {
   /// account; the session stays as it was. Platforms, time limit and the other
   /// failures are those of [signInWithProvider].
   Future<AuthResult<void>> reauthenticateWithProvider(FireProvider provider) =>
-      _withUser((user) async {
-        await askProvider(
+      _reauthenticate(
+        (user) => askProvider(
           provider,
           popup: user.reauthenticateWithPopup,
           native: user.reauthenticateWithProvider,
-        );
-      }, waitsForUser: true);
+        ),
+        isProven: true,
+        waitsForUser: true,
+      );
 
   /// Proves again who is signed in, like [reauthenticateWithProvider]. Works on
   /// every platform.
   ///
-  /// Fails with [AuthErrorCode.invalidCredentials] for a wrong password. Needs
-  /// the network.
+  /// Fails with [AuthErrorCode.invalidCredentials] for a wrong password, and
+  /// for every other address, whether somebody has an account with it or not.
+  /// Needs the network.
   Future<AuthResult<void>> reauthenticateWithCredential(
     FireCredential credential,
   ) async {
     if (problemOf(credential) case final problem?) return FireFailure(problem);
-    return _withUser((user) async {
-      await user.reauthenticateWithCredential(credential.nativeCredential);
-    });
+    return _reauthenticate(
+      (user) => user.reauthenticateWithCredential(credential.nativeCredential),
+      isProven: credential.nativeCredential is! EmailAuthCredential,
+    );
   }
 
   /// Deletes the account of the signed-in user for good, and ends the session.
@@ -442,13 +446,27 @@ final class WonzyAuth {
       (user) async => _userOf(await action(user)),
       waitsForUser: waitsForUser,
     );
-    return switch (result) {
-      FireSuccess() => result,
-      FireFailure(:final error) => FireFailure(
-        toLinkError(error, isProven: isProven),
-      ),
-    };
+    return _corrected(result, (it) => toLinkError(it, isProven: isProven));
   }
+
+  Future<AuthResult<void>> _reauthenticate(
+    Future<UserCredential> Function(User user) action, {
+    required bool isProven,
+    bool waitsForUser = false,
+  }) async {
+    final result = await _withUser<void>((user) async {
+      await action(user);
+    }, waitsForUser: waitsForUser);
+    return _corrected(result, (it) => toReauthError(it, isProven: isProven));
+  }
+
+  static AuthResult<T> _corrected<T>(
+    AuthResult<T> result,
+    AuthError Function(AuthError error) correct,
+  ) => switch (result) {
+    FireSuccess() => result,
+    FireFailure(:final error) => FireFailure(correct(error)),
+  };
 
   /// Runs [action] with the signed-in user. Fails when there is none.
   Future<AuthResult<T>> _withUser<T>(

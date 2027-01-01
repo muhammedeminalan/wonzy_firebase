@@ -272,6 +272,27 @@ void main() {
     });
   }
 
+  test('a corrected error keeps the original', () {
+    AuthError sdk(String code) =>
+        toAuthError(FirebaseAuthException(code: code, message: 'raw'), stack);
+    final link = sdk('email-already-in-use');
+    final proof = sdk('user-not-found');
+
+    for (final (corrected, original, code) in [
+      (
+        toLinkError(link, isProven: true),
+        link,
+        AuthErrorCode.accountExistsWithDifferentCredential,
+      ),
+      (toReauthError(proof, isProven: true), proof, AuthErrorCode.userMismatch),
+    ]) {
+      expect(corrected.code, code);
+      expect(corrected.message, 'raw');
+      expect(corrected.cause, same(original.cause));
+      expect(corrected.stackTrace, same(stack));
+    }
+  });
+
   test('an AuthError stays as it is', () {
     const original = AuthError(AuthErrorCode.network);
 
