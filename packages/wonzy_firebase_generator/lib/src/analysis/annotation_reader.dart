@@ -45,10 +45,35 @@ enum FireAnnotation {
       type.name == className && isInPackage(type, const {'wonzy_firebase'});
 }
 
+/// The code of the value that `@Default(...)` of freezed gives [parameter], or
+/// `null` without one.
+///
+/// It is the code inside of the annotation, which is a constant only there.
+String? freezedDefaultOf(FormalParameterElement parameter) {
+  for (final annotation in parameter.metadata.annotations) {
+    final type = annotation.computeConstantValue()?.type?.element;
+    if (type == null || type.name != 'Default') continue;
+    if (!isInPackage(type, const {'freezed_annotation'})) continue;
+    final source = annotation.toSource();
+    final start = source.indexOf('(');
+    // Without a bracket it is a constant such as `@zero`, which has no code.
+    return start < 0 ? null : source.substring(start + 1, source.length - 1);
+  }
+  return null;
+}
+
 /// Whether one of [packages] declares [element].
-bool isInPackage(Element element, Set<String> packages) {
+bool isInPackage(Element element, Set<String> packages) =>
+    packages.contains(packageOf(element));
+
+/// The package that declares [element], or `null` for one of the SDK.
+///
+/// `build` gives a file outside of `lib/` an address such as
+/// `asset:app/test/club.dart`.
+String? packageOf(Element element) {
   final uri = element.library?.uri;
-  return uri != null &&
-      uri.isScheme('package') &&
-      packages.contains(uri.pathSegments.first);
+  if (uri == null || !uri.isScheme('package') && !uri.isScheme('asset')) {
+    return null;
+  }
+  return uri.pathSegments.first;
 }

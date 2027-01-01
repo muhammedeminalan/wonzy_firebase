@@ -14,12 +14,15 @@ void main() {
   File file(String name) => File('../wonzy_firebase/$directory/$name');
 
   test('the output in wonzy_firebase is up to date', () async {
+    const names = ['club', 'everything', 'place'];
     final outputs = await generate({
-      for (final name in ['everything.dart', 'place.dart'])
-        'wonzy_firebase|$directory/$name': file(name).readAsStringSync(),
+      for (final name in names)
+        'wonzy_firebase|$directory/$name.dart': file(
+          '$name.dart',
+        ).readAsStringSync(),
     });
 
-    for (final name in ['everything.g.dart', 'place.g.dart']) {
+    for (final name in names.map((name) => '$name.g.dart')) {
       final output = outputs['wonzy_firebase|$directory/$name'];
       if (Platform.environment['UPDATE_GOLDENS'] == '1') {
         file(name).writeAsStringSync(output!);

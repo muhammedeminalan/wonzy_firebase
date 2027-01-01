@@ -6,13 +6,15 @@ part of 'wonzy_fire.dart';
 /// `List<String>` or `Set<int>?`.
 base class ListFieldRef<E, V extends Iterable<E>?> extends FieldRef<V> {
   /// Creates a reference. [encodeItem] converts one item, as `encode` of
-  /// [FieldRef.new] does for a whole value.
+  /// [FieldRef.new] does for a whole value. It is not called for `null`.
   ListFieldRef(super.segments, {Object? Function(E item)? encodeItem})
     : _encodeItem = encodeItem,
       super(
         encode: encodeItem == null
             ? null
-            : (items) => [...?items?.map(encodeItem)],
+            : (items) => items
+                  ?.map((item) => item == null ? null : encodeItem(item))
+                  .toList(),
       );
 
   final Object? Function(E item)? _encodeItem;

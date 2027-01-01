@@ -3,6 +3,8 @@ import 'package:test/test.dart';
 import '../support/generated.dart';
 import '../support/sources.dart';
 
+const _name = 'final String name;';
+
 void main() {
   test('the converters of a collection', () async {
     final output = await generateClub('''
@@ -17,7 +19,9 @@ class Club {
 }
 ''');
 
-    expect(output, r'''
+    expect(
+      output,
+      startsWith(r'''
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
 part of 'club.dart';
@@ -27,20 +31,21 @@ part of 'club.dart';
 // **************************************************************************
 
 @wonzyCodegenV1
-Club _$ClubFromDoc(FireDoc doc) {
-  final fields = FireMapReader('Club', doc.data);
+Club _$ClubFromDoc(FireDoc $doc) {
+  final $fields = FireMapReader('Club', $doc.data);
   return Club(
-    id: doc.id,
-    name: fields['name'].asString(),
-    memberCount: fields['memberCount'].asInt(),
+    id: $doc.id,
+    name: $fields['name'].asString(),
+    memberCount: $fields['memberCount'].asInt(),
   );
 }
 
-Map<String, Object?> _$ClubToMap(Club model) => {
-  'name': model.name,
-  'memberCount': model.memberCount,
+Map<String, Object?> _$ClubToMap(Club $model) => {
+  'name': $model.name,
+  'memberCount': $model.memberCount,
 };
-''');
+'''),
+    );
   });
 
   test('a document that is only an id', () async {
@@ -51,13 +56,13 @@ class Follower { const Follower(this.id); final String id; }
 
     expect(
       output,
-      endsWith(r'''
+      contains(r'''
 @wonzyCodegenV1
-Follower _$FollowerFromDoc(FireDoc doc) {
-  return Follower(doc.id);
+Follower _$FollowerFromDoc(FireDoc $doc) {
+  return Follower($doc.id);
 }
 
-Map<String, Object?> _$FollowerToMap(Follower model) => {};
+Map<String, Object?> _$FollowerToMap(Follower $model) => {};
 '''),
     );
   });
@@ -74,27 +79,28 @@ class Address {
 
     expect(
       output,
-      endsWith(r'''
+      contains(r'''
 @wonzyCodegenV1
-Address _$AddressFromMap(Map<String, Object?> map, [FireValueReader? place]) {
-  final fields = FireMapReader('Address', map, place);
+Address _$AddressFromMap(Map<String, Object?> $map, [FireValueReader? $place]) {
+  final $fields = FireMapReader('Address', $map, $place);
   return Address(
-    fields['city'].asString(),
-    zip: fields['zip'].orDefault(
+    $fields['city'].asString(),
+    zip: $fields['zip'].orDefault(
       0,
-      (value) => value.orNull((value) => value.asInt()),
+      ($value) => $value.orNull(($value) => $value.asInt()),
     ),
   );
 }
 
-Map<String, Object?> _$AddressToMap(Address model) => {
-  'city': model.city,
-  'zip': model.zip,
+Map<String, Object?> _$AddressToMap(Address $model) => {
+  'city': $model.city,
+  'zip': $model.zip,
 };
 
-/// Stores [Address] inside of a document.
+/// Stores the model inside of a document.
 extension AddressFireModel on Address {
-  /// Reads the [map] that [toFireMap] wrote.
+  /// Reads the [map] that [toFireMap] wrote. Every time in it is a [DateTime],
+  /// not a `Timestamp` of the SDK.
   ///
   /// Throws a [FormatException] with the name of a field that does not fit.
   static Address fromFireMap(
@@ -107,6 +113,42 @@ extension AddressFireModel on Address {
 }
 '''),
     );
+  });
+
+  group('a library', () {
+    const ignore =
+        '// ignore_for_file: deprecated_member_use_from_same_package\n';
+
+    const deprecated = {
+      'model': '@deprecated class Club { const Club(this.name); $_name }',
+      'constructor': 'class Club { @deprecated const Club(this.name); $_name }',
+      'parameter': 'class Club { const Club(@deprecated this.name); $_name }',
+      'field': 'class Club { const Club(this.name); @deprecated $_name }',
+    };
+    for (final MapEntry(key: what, value: code) in deprecated.entries) {
+      test('with a deprecated $what may use it', () async {
+        final output = await generateClub('@FireModel()\n$code');
+
+        expect(ignore.allMatches(output!), hasLength(1));
+      });
+    }
+
+    test('without anything deprecated has no comment for it', () async {
+      final output = await generateClub('''
+@FireCollection('clubs')
+class Club {
+  const Club(this.id, this.name, {this.old});
+  @deprecated
+  final String id;
+  $_name
+  @FireField(ignore: true)
+  @deprecated
+  final int? old;
+}
+''');
+
+      expect(output, isNot(contains('ignore_for_file')));
+    });
   });
 
   test('the same input gives the same output in the same order', () async {
@@ -128,8 +170,9 @@ class A { const A(this.b); final B b; }
   });
 
   group('the output compiles for', () {
-    test('a collection with nested models of other libraries', () async {
-      const place = '''
+    for (final shown in ['Place', 'Place, PlaceFireModel, PlaceFieldRef']) {
+      test('nested models of a library that shows $shown', () async {
+        const place = '''
 import 'package:wonzy_firebase/wonzy_firebase.dart';
 part 'place.g.dart';
 enum Zone { north }
@@ -141,10 +184,10 @@ class Place {
 }
 ''';
 
-      expect(
-        await problemsOf({
-          clubPath: clubLibrary(
-            r'''
+        expect(
+          await problemsOf({
+            clubPath: clubLibrary(
+              r'''
 @FireCollection('clubs/{clubId}/posts')
 class Post {
   const Post({this.id, this.place, this.other = const [], this.zone = low});
@@ -157,15 +200,16 @@ class Post {
   Map<String, Object?> toMap() => _$PostToMap(this);
 }
 ''',
-            imports:
-                "import 'place.dart' show Place, PlaceFireModel;\n"
-                "import 'place.dart' as o;",
-          ),
-          'app|lib/place.dart': place,
-        }),
-        isEmpty,
-      );
-    });
+              imports:
+                  "import 'place.dart' show $shown;\n"
+                  "import 'place.dart' as o;",
+            ),
+            'app|lib/place.dart': place,
+          }),
+          isEmpty,
+        );
+      });
+    }
 
     test('a class that freezed completes', () async {
       expect(
@@ -211,6 +255,81 @@ class Club {
         }),
         isEmpty,
       );
+    });
+
+    for (final name in [
+      'doc',
+      'map',
+      'place',
+      'fields',
+      'value',
+      'model',
+      'key',
+    ]) {
+      test('a library that uses the name $name itself', () async {
+        const other = '''
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+part 'other.g.dart';
+enum Zone { north }
+@FireModel()
+class Place {
+  const Place(this.zone);
+  final Zone zone;
+}
+''';
+        String models(String declaration, String defaultCode, String prefix) =>
+            clubLibrary('''
+@FireCollection('clubs')
+class Club {
+  const Club(this.zones, [this.places = const {}, this.size = $defaultCode]);
+  final List<${prefix}Zone?> zones;
+  final Map<String, ${prefix}Place> places;
+  final int size;
+  static Club read(FireDoc snapshot) => _\$ClubFromDoc(snapshot);
+  Map<String, Object?> write() => _\$ClubToMap(this);
+}
+@FireModel()
+class Inner {
+  const Inner(this.near, {this.size = $defaultCode});
+  final ${prefix}Place? near;
+  final int? size;
+}
+$declaration
+''', imports: "import 'other.dart' ${prefix.isEmpty ? '' : 'as $name'};");
+
+        for (final library in [
+          models('const $name = 1;', name, ''),
+          models('', '0', '$name.'),
+        ]) {
+          expect(
+            await problemsOf({clubPath: library, 'app|lib/other.dart': other}),
+            isEmpty,
+          );
+        }
+      });
+    }
+
+    test('a model with a dollar sign in its name', () async {
+      const declarations = r'''
+@FireCollection('clubs')
+class Club$Data {
+  const Club$Data(this.name);
+  factory Club$Data.fromDoc(FireDoc doc) => _$Club$DataFromDoc(doc);
+  final String name;
+  Map<String, Object?> toMap() => _$Club$DataToMap(this);
+}
+@FireModel()
+class $Box {
+  const $Box(this.name);
+  final String name;
+}
+''';
+
+      expect(
+        await generateClub(declarations),
+        contains(r"FireMapReader(r'Club$Data', $doc.data)"),
+      );
+      expect(await problemsOf({clubPath: clubLibrary(declarations)}), isEmpty);
     });
   });
 }

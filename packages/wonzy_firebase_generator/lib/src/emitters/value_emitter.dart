@@ -1,5 +1,9 @@
 import 'package:wonzy_firebase_generator/src/specs.dart';
 
+// Every variable of the output starts with a dollar sign. The library of a
+// model may have a constant or an import prefix called `value` or `model`, and
+// the output uses both inside of its functions.
+
 /// The code that reads a value of [type] with the `FireValueReader` [reader].
 ///
 /// [isNullable] is not always that of [type]: a constructor may accept `null`
@@ -30,7 +34,7 @@ String emitReadOrDefault(
 String _itemReader(TypeSpec type) => _reader(type, isNullable: type.isNullable);
 
 String _reader(TypeSpec type, {required bool isNullable}) =>
-    '(value) => ${emitRead(type, 'value', isNullable: isNullable)}';
+    '(\$value) => ${emitRead(type, r'$value', isNullable: isNullable)}';
 
 const Map<ScalarKind, String> _scalarReaders = {
   ScalarKind.string: 'asString',
@@ -49,26 +53,32 @@ const Map<ScalarKind, String> _scalarReaders = {
 ///
 /// A `DateTime` stays one: the runtime makes a `Timestamp` of it, also inside
 /// of lists and maps.
-String emitWrite(TypeSpec type, String value) {
-  final access = type.isNullable ? '$value?' : value;
-  return switch (type) {
-    _ when _isStoredAsIs(type) => value,
-    EnumTypeSpec(hidesName: false) => '$access.name',
-    EnumTypeSpec(isNullable: false) => 'EnumName($value).name',
-    EnumTypeSpec() =>
-      'switch ($value) { final value? => EnumName(value).name, null => null }',
-    ListTypeSpec(:final item) => '$access${_mapItems(item)}.toList()',
-    SetTypeSpec(:final item) when _isStoredAsIs(item) => '$access.toList()',
-    SetTypeSpec(:final item) => '$access${_mapItems(item)}.toList()',
-    MapTypeSpec(value: final item) =>
-      '$access.map((key, value) => MapEntry(key, ${emitWrite(item, 'value')}))',
-    ModelTypeSpec() => '$access.toFireMap()',
-    ScalarTypeSpec() => value,
-  };
-}
+String emitWrite(TypeSpec type, String value) => switch (type) {
+  _ when !type.isNullable || _isStoredAsIs(type) => emitWriteNonNull(
+    type,
+    value,
+  ),
+  EnumTypeSpec() || ModelTypeSpec() =>
+    'switch ($value) { final \$value? => '
+        '${emitWriteNonNull(type, r'$value')}, null => null }',
+  _ => emitWriteNonNull(type, '$value?'),
+};
 
-String _mapItems(TypeSpec item) =>
-    '.map((value) => ${emitWrite(item, 'value')})';
+/// Like [emitWrite], for a [value] that is not `null` whatever [type] says.
+String emitWriteNonNull(TypeSpec type, String value) => switch (type) {
+  _ when _isStoredAsIs(type) => value,
+  // `x.name` and `x.toFireMap()` can be members of the class or of an extension
+  // of the user, so these name the extension.
+  EnumTypeSpec() => 'EnumName($value).name',
+  ModelTypeSpec(:final code) => '${converterOf(code)}($value).toFireMap()',
+  SetTypeSpec(:final item) when _isStoredAsIs(item) => '$value.toList()',
+  ListTypeSpec(:final item) || SetTypeSpec(:final item) =>
+    '$value.map((\$value) => ${emitWrite(item, r'$value')}).toList()',
+  MapTypeSpec(value: final item) =>
+    '$value.map((\$key, \$value) => '
+        'MapEntry(\$key, ${emitWrite(item, r'$value')}))',
+  ScalarTypeSpec() => value,
+};
 
 bool _isStoredAsIs(TypeSpec type) => switch (type) {
   ScalarTypeSpec() => true,

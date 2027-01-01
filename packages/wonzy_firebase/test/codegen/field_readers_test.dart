@@ -80,6 +80,7 @@ void main() {
       'an int': 1,
       'a double': 1.5,
       'a DateTime': time,
+      'a Timestamp': Timestamp(1, 0),
       'a GeoPoint': point,
       'a Blob': blob,
       'a DocumentReference': reference,
@@ -192,10 +193,13 @@ void main() {
       );
     });
 
-    test('of a value in a map', () {
+    test('of a value in a map, without its key', () {
       expect(
-        () => _field({'a': 1, 'b': ''}).asMap((value) => value.asInt()),
-        _fails('Club.x.b: expected an int, found a String.'),
+        () => _field({
+          'a': 1,
+          'ada@example.org': '',
+        }).asMap((value) => value.asInt()),
+        _fails('Club.x[*]: expected an int, found a String.'),
       );
     });
 

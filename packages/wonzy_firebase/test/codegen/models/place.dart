@@ -1,6 +1,4 @@
-import 'package:wonzy_firebase/src/annotations/annotations.dart';
-import 'package:wonzy_firebase/src/codegen/codegen_version.dart';
-import 'package:wonzy_firebase/src/codegen/field_readers.dart';
+import 'package:wonzy_firebase/wonzy_firebase.dart';
 
 part 'place.g.dart';
 
@@ -13,4 +11,7 @@ class Place {
 
   final String city;
   final Zone zone;
+
+  /// Hides the method that is generated.
+  Map<String, Object?> toFireMap() => {'city': city.toUpperCase()};
 }

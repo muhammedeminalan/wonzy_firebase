@@ -1,13 +1,16 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:wonzy_firebase/src/annotations/annotations.dart';
-import 'package:wonzy_firebase/src/codegen/codegen_version.dart';
-import 'package:wonzy_firebase/src/codegen/field_readers.dart';
+import 'package:wonzy_firebase/wonzy_firebase.dart';
 
 import 'place.dart' as p;
 
 part 'everything.g.dart';
 
 enum Color { red, green }
+
+/// Hides the name of the value too.
+extension ColorLabel on Color {
+  String get name => '$index';
+}
 
 enum City {
   ankara('Ankara'),
@@ -139,4 +142,21 @@ class Oddities {
   final int? limit;
   @FireField(ignore: true)
   final int total;
+}
+
+/// A field that only old documents have.
+@FireModel()
+class Renamed {
+  const Renamed({
+    this.name,
+    // Nothing else reads it from old documents.
+    // ignore: remove_deprecations_in_breaking_versions
+    @Deprecated('Use name.') this.title,
+  });
+
+  final String? name;
+  // See the constructor.
+  // ignore: remove_deprecations_in_breaking_versions
+  @Deprecated('Use name.')
+  final String? title;
 }
