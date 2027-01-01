@@ -141,13 +141,18 @@ void main() {
     }
 
     test('other errors do not ask for the size', () async {
+      var questions = 0;
       sdk.at(_path)
         ..onGetData = ((_) async => throw storageException('unauthorized'))
-        ..onGetMetadata = () => fail('the size does not matter');
+        ..onGetMetadata = () async {
+          questions++;
+          return StubFullMetadata({'size': 1});
+        };
 
       final result = await storage.downloadBytes(_path);
 
       expect(result.errorOrNull?.code, StorageErrorCode.permissionDenied);
+      expect(questions, 0);
     });
 
     test('a limit that lets nothing through is an invalid argument', () async {
