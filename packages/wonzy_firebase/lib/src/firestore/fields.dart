@@ -104,7 +104,7 @@ base class FieldRef<V> {
   FieldChange delete() => FieldChange._(this, FieldValue.delete());
 
   FireFilter _condition(_Operator operator, Object? value) =>
-      FireFilter._(this, operator, value);
+      _Condition(this, operator, value);
 
   /// What the SDK needs to find the field.
   Object get _path {
@@ -202,17 +202,92 @@ enum _Operator {
 }
 
 /// A condition on documents. Create it from a [FieldRef].
+///
+/// ```dart
+/// clubs.where(
+///   (c) =>
+///       c.city.isEqualTo('Izmir') &
+///       (c.memberCount.isGreaterThan(100) | c.isOfficial.isEqualTo(true)),
+/// )
+/// ```
+///
+/// `&` binds tighter than `|`, as `&&` and `||` do. Put the conditions on both
+/// sides in brackets when that is not what you mean.
 @immutable
-final class FireFilter {
-  const FireFilter._(this._field, this._operator, this._value);
+sealed class FireFilter {
+  const FireFilter._();
+
+  /// Both conditions are fulfilled.
+  FireFilter operator &(FireFilter other) =>
+      _Composite(isOr: false, [this, other]);
+
+  /// At least one of the conditions is fulfilled.
+  ///
+  /// Firestore takes 30 alternatives in a query. It counts them after it has
+  /// multiplied out every `&`, and each value of `isIn` and `containsAny` is an
+  /// alternative too: `a.isIn([1, 2]) & (b | c)` has four. With more, the query
+  /// fails with [FirestoreErrorCode.invalidArgument].
+  FireFilter operator |(FireFilter other) =>
+      _Composite(isOr: true, [this, other]);
+
+  /// Every single condition.
+  Iterable<_Condition> get _conditions;
+
+  /// Throws a [FirestoreError] when a condition cannot be right.
+  Filter _toNative();
+}
+
+final class _Composite extends FireFilter {
+  /// Conditions that are joined in the same way become one list, because the
+  /// SDK and the server would have to do it otherwise.
+  _Composite(List<FireFilter> filters, {required this.isOr})
+    : _filters = [
+        for (final filter in filters)
+          if (filter is _Composite && filter.isOr == isOr)
+            ...filter._filters
+          else
+            filter,
+      ],
+      super._();
+
+  final bool isOr;
+  final List<FireFilter> _filters;
+
+  @override
+  Iterable<_Condition> get _conditions =>
+      _filters.expand((filter) => filter._conditions);
+
+  @override
+  Filter _toNative() {
+    final filters = [for (final filter in _filters) filter._toNative()];
+    if (filters.length > _maxFilters) {
+      throw _invalid(
+        'The filter joins ${filters.length} conditions. '
+        'It takes up to $_maxFilters.',
+      );
+    }
+    // Both take a parameter for each condition.
+    return Function.apply(isOr ? Filter.or : Filter.and, filters) as Filter;
+  }
+
+  static const _maxFilters = 30;
+
+  @override
+  String toString() => '(${_filters.join(isOr ? ' | ' : ' & ')})';
+}
+
+final class _Condition extends FireFilter {
+  const _Condition(this._field, this._operator, this._value) : super._();
 
   final FieldRef<Object?> _field;
   final _Operator _operator;
   final Object? _value;
 
-  /// Throws a [FirestoreError] when the condition cannot be right.
-  Query<Json> _applyTo(Query<Json> query) {
-    final field = _field._path;
+  @override
+  Iterable<_Condition> get _conditions => [this];
+
+  /// The value for the SDK. Throws a [FirestoreError] when it cannot be right.
+  Object get _checkedValue {
     final value = _value;
     if (value == null) {
       // The SDK would leave the condition out and return every document.
@@ -227,6 +302,14 @@ final class FireFilter {
         );
       }
     }
+    return value;
+  }
+
+  /// The same as a [Filter] would do, but the SDK checks some combinations of
+  /// conditions only here.
+  Query<Json> _applyTo(Query<Json> query) {
+    final field = _field._path;
+    final value = _checkedValue;
     return switch (_operator) {
       _Operator.isEqualTo => query.where(field, isEqualTo: value),
       _Operator.isNotEqualTo => query.where(field, isNotEqualTo: value),
@@ -252,6 +335,35 @@ final class FireFilter {
       ),
       _Operator.isNull => query.where(field, isNull: true),
       _Operator.isNotNull => query.where(field, isNull: false),
+    };
+  }
+
+  @override
+  Filter _toNative() {
+    final field = _field._path;
+    final value = _checkedValue;
+    return switch (_operator) {
+      _Operator.isEqualTo => Filter(field, isEqualTo: value),
+      _Operator.isNotEqualTo => Filter(field, isNotEqualTo: value),
+      _Operator.isLessThan => Filter(field, isLessThan: value),
+      _Operator.isLessThanOrEqualTo => Filter(
+        field,
+        isLessThanOrEqualTo: value,
+      ),
+      _Operator.isGreaterThan => Filter(field, isGreaterThan: value),
+      _Operator.isGreaterThanOrEqualTo => Filter(
+        field,
+        isGreaterThanOrEqualTo: value,
+      ),
+      _Operator.contains => Filter(field, arrayContains: value),
+      _Operator.containsAny => Filter(
+        field,
+        arrayContainsAny: value as List<Object?>,
+      ),
+      _Operator.isIn => Filter(field, whereIn: value as List<Object?>),
+      _Operator.isNotIn => Filter(field, whereNotIn: value as List<Object?>),
+      _Operator.isNull => Filter(field, isNull: true),
+      _Operator.isNotNull => Filter(field, isNull: false),
     };
   }
 

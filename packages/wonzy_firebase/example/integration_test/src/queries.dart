@@ -95,6 +95,45 @@ void testQueries(FirebaseFirestore Function() db) {
     expect((await things.getList()).ids, ['a', 'b']);
   });
 
+  test('composite filters', () async {
+    final things = newCollection(newFire(db()));
+    for (var i = 0; i < 6; i++) {
+      (await things.set('$i', {'n': i, 'even': i.isEven})).okay;
+    }
+    Future<List<Object?>> idsOf(FireFilter Function(DocFields f) filter) async {
+      final page = await things.where(filter).getPage(limit: 2);
+      expect(page.okay.items.length, lessThanOrEqualTo(2));
+      return (await things.where(filter).getList()).ids;
+    }
+
+    expect(
+      await idsOf((f) => f['n'].isEqualTo(1) | f['n'].isEqualTo(4)),
+      unorderedEquals(['1', '4']),
+    );
+    expect(
+      await idsOf(
+        (f) =>
+            f['n'].isEqualTo(5) |
+            f['even'].isEqualTo(true) & f['n'].isGreaterThan(0),
+      ),
+      unorderedEquals(['2', '4', '5']),
+    );
+    expect(
+      await idsOf(
+        (f) => [
+          for (var i = 0; i < 30; i++) f['n'].isEqualTo(i),
+        ].reduce((a, b) => a | b),
+      ),
+      hasLength(6),
+    );
+    // 2 * 16 alternatives are more than Firestore takes.
+    final tooMany = await things
+        .where((f) => f['even'].isEqualTo(true) | f['even'].isEqualTo(false))
+        .where((f) => f['n'].isIn(List.generate(16, (i) => i)))
+        .getList();
+    expect(tooMany.errorOrNull?.code, FirestoreErrorCode.invalidArgument);
+  });
+
   test('pages of a range without orderBy lose nothing', () async {
     // The ids are in the opposite order of the values.
     final things = newCollection(newFire(db()));

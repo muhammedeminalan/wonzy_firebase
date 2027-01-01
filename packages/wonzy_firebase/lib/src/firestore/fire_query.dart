@@ -120,8 +120,10 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     final orders = [..._orders];
     final sorting = [
       for (final filter in _filters)
-        if (filter._operator.isSorting && filter._field._segments != null)
-          filter._field,
+        for (final condition in filter._conditions)
+          if (condition._operator.isSorting &&
+              condition._field._segments != null)
+            condition._field,
     ]..sort(FieldRef._byName);
     for (final field in sorting) {
       if (orders.any((order) => order._field._isSameAs(field))) continue;
@@ -158,8 +160,18 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   Query<Map<String, Object?>> get nativeQuery {
     try {
       var query = _base();
+      final composites = <Filter>[];
       for (final filter in _filters) {
-        query = filter._applyTo(query);
+        switch (filter) {
+          case _Condition():
+            query = filter._applyTo(query);
+          case _Composite():
+            composites.add(filter._toNative());
+        }
+      }
+      if (composites.isNotEmpty) {
+        // In one call: cloud_firestore before 7.1.0 only keeps the last one.
+        query = query.where(composites.reduce(Filter.and));
       }
       for (final order in _orders) {
         query = order._applyTo(query);

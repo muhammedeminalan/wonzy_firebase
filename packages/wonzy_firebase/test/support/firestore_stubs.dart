@@ -58,7 +58,10 @@ final class RecordingCollection implements CollectionReference<Json> {
     Iterable<Object?>? whereIn,
     Iterable<Object?>? whereNotIn,
     bool? isNull,
-  }) => this;
+  }) {
+    if (fieldOrFilter is Filter) calls.add('filter');
+    return this;
+  }
 
   @override
   Query<Json> orderBy(Object field, {bool descending = false}) {

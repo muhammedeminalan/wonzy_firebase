@@ -73,6 +73,92 @@ void main() {
     });
   }
 
+  group('composite filters', () {
+    final size = const DocFields()['size'];
+    final note = const DocFields()['note'];
+    final tags = const DocFields()['tags'];
+    final cases = <String, (FireFilter, List<String>)>{
+      '|': (size.isEqualTo(1) | size.isEqualTo(3), ['a', 'c']),
+      '&': (size.isGreaterThan(1) & note.isEqualTo('m'), ['c']),
+      '& before |': (
+        size.isEqualTo(3) | size.isEqualTo(1) & note.isEqualTo('n'),
+        ['c'],
+      ),
+      'brackets': (
+        (size.isEqualTo(3) | size.isEqualTo(2)) & note.isEqualTo('n'),
+        ['b'],
+      ),
+      'every operator inside': (
+        size.isLessThan(1) |
+            size.isGreaterThanOrEqualTo(4) |
+            tags.contains('x') & note.isEqualTo(null) |
+            tags.containsAny(['y']) &
+                note.isNotEqualTo(null) &
+                size.isNotEqualTo(9) &
+                size.isLessThanOrEqualTo(2) &
+                size.isIn([2]) &
+                size.isNotIn([3]) &
+                size.isGreaterThan(0),
+        ['a', 'b'],
+      ),
+    };
+    for (final MapEntry(key: label, value: (filter, ids)) in cases.entries) {
+      test(label, () async {
+        expect((await things.where((_) => filter).getList()).dataOrNull, ids);
+      });
+    }
+
+    test('are all used, together with single ones', () async {
+      final query = things
+          .where((_) => size.isEqualTo(1) | size.isEqualTo(2))
+          .where((_) => tags.contains('y'))
+          .where((_) => note.isEqualTo('n') | note.isEqualTo('m'));
+
+      expect((await query.getList()).dataOrNull, ['b']);
+    });
+
+    test('reach the SDK in one call', () {
+      // Older versions of it keep only the last filter.
+      final calls = <String>[];
+      CollectionRef<String>(
+            WonzyFire(
+              StubFirestore(onCollection: () => RecordingCollection(calls, [])),
+            ),
+            path: 'things',
+            fromDoc: (doc) => doc.id,
+            toMap: (_) => {},
+          )
+          .where((_) => size.isEqualTo(1) | size.isEqualTo(2))
+          .where((_) => size.isEqualTo(1) | size.isEqualTo(3))
+          .nativeQuery;
+
+      expect(calls, ['filter']);
+    });
+
+    test('have a text that shows how they are joined', () {
+      expect(
+        '${size.isEqualTo(1) & size.isEqualTo(2) & size.isEqualTo(3)}',
+        '(size isEqualTo 1 & size isEqualTo 2 & size isEqualTo 3)',
+      );
+      expect(
+        '${size.isEqualTo(1) | size.isEqualTo(2) & size.isEqualTo(3)}',
+        '(size isEqualTo 1 | (size isEqualTo 2 & size isEqualTo 3))',
+      );
+    });
+
+    test('take up to 30 conditions', () async {
+      FireFilter any(int count) => [
+        for (var i = 0; i < count; i++) size.isEqualTo(i),
+      ].reduce((a, b) => a | b);
+
+      final thirty = await things.where((_) => any(30)).getList();
+      final more = await things.where((_) => any(31)).getList();
+
+      expect(thirty.dataOrNull, ['a', 'b', 'c']);
+      expect(more.errorOrNull?.code, FirestoreErrorCode.invalidArgument);
+    });
+  });
+
   test('every filter and every order counts', () async {
     final query = things
         .where((f) => f['size'].isGreaterThan(1))
@@ -171,11 +257,11 @@ void main() {
         ),
       );
       final first = (await query.getPage(limit: 1)).dataOrNull!;
-      final orders = [...calls];
+      final orders = [...calls.where((call) => call != 'filter')];
       calls.clear();
       await query.getPage(limit: 1, after: first.next);
 
-      expect(calls, [...orders, 'after a']);
+      expect(calls.where((call) => call != 'filter'), [...orders, 'after a']);
       return orders;
     }
 
@@ -204,6 +290,19 @@ void main() {
               .where((f) => f.documentId.isGreaterThan('a')),
         ),
         isEmpty,
+      );
+    });
+
+    test('the fields inside a composite filter', () async {
+      expect(
+        await ordersOf(
+          (things) => things.where(
+            (f) =>
+                f['size'].isGreaterThan(0) |
+                f['note'].isLessThan('x') & f['tags'].contains('y'),
+          ),
+        ),
+        ['note up', 'size up'],
       );
     });
 
@@ -241,6 +340,9 @@ void main() {
   });
 
   final badQueries = <String, FireQuery<String, DocFields> Function()>{
+    'a bad condition in a composite': () => things.where(
+      (f) => f['size'].isEqualTo(1) | f['size'].isLessThan(null),
+    ),
     '< null': () => things.where((f) => f['size'].isLessThan(null)),
     '<= null': () => things.where((f) => f['size'].isLessThanOrEqualTo(null)),
     '> null': () => things.where((f) => f['size'].isGreaterThan(null)),
