@@ -153,6 +153,14 @@ jobs:
           npx --yes firebase-tools@14.5.1 emulators:exec \
             --project demo-wonzy-firebase --only firestore \
             "flutter test integration_test/all_test.dart -d macos"
+      - name: Show why the app crashed, if it did
+        if: failure()
+        run: |
+          sleep 10 # macOS writes the report a little later.
+          for report in ~/Library/Logs/DiagnosticReports/wonzy*.ips; do
+            [ -f "$report" ] && head -c 30000 "$report"
+          done
+          exit 0
 
   database-emulator:
     name: Realtime Database emulator
@@ -171,6 +179,14 @@ jobs:
           npx --yes firebase-tools@14.5.1 emulators:exec \
             --project demo-wonzy-database --only database \
             "flutter test integration_test/all_test.dart -d macos"
+      - name: Show why the app crashed, if it did
+        if: failure()
+        run: |
+          sleep 10 # macOS writes the report a little later.
+          for report in ~/Library/Logs/DiagnosticReports/wonzy*.ips; do
+            [ -f "$report" ] && head -c 30000 "$report"
+          done
+          exit 0
 
   security-rules:
     name: Security Rules
