@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_auth_platform_interface/firebase_auth_platform_interface.dart'
+    show MultiFactorAssertionPlatform, PhoneMultiFactorGeneratorPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/auth.dart';
@@ -20,6 +22,19 @@ const _totp = TotpMultiFactorInfo(
   factorId: 'totp',
   uid: 'f2',
 );
+
+/// Keeps the credentials that became a proof.
+class _SpyGenerator extends PhoneMultiFactorGeneratorPlatform {
+  final PhoneMultiFactorGeneratorPlatform _sdk =
+      PhoneMultiFactorGeneratorPlatform.instance;
+  final credentials = <PhoneAuthCredential>[];
+
+  @override
+  MultiFactorAssertionPlatform getAssertion(PhoneAuthCredential credential) {
+    credentials.add(credential);
+    return _sdk.getAssertion(credential);
+  }
+}
 
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
@@ -100,6 +115,24 @@ void main() {
     ]);
   });
 
+  test('a proof of who is there goes on in the same way', () async {
+    sdk.currentUser = StubUser(script: sdk.script);
+    sdk.script.error = StubMultiFactorException(resolver);
+
+    final first = await auth.reauthenticateWithCredential(
+      FireCredential.email(email: 'a@example.com', password: 'secret1'),
+    );
+    sdk.script.error = null;
+    final second = await auth.confirmSecondFactorSms(
+      first.errorOrNull!.secondFactor!,
+      verification: verification,
+      smsCode: '123456',
+    );
+
+    expect(first.errorOrNull?.code, AuthErrorCode.secondFactorRequired);
+    expect(second.isSuccess, isTrue);
+  });
+
   group('sendSecondFactorCode', () {
     test('asks for the factor in the session of the sign-in', () async {
       unawaited(
@@ -137,12 +170,59 @@ void main() {
     });
   });
 
+  test('sendSecondFactorCode waits without a limit', () {
+    fakeAsync((async) {
+      AuthResult<PhoneVerification>? captcha;
+      AuthResult<PhoneVerification>? sms;
+      sdk.script.hangs = true;
+      unawaited(
+        auth
+            .sendSecondFactorCode(challenge, factor: phone)
+            .then((it) => captcha = it),
+      );
+      sdk.script.hangs = false;
+      unawaited(
+        auth
+            .sendSecondFactorCode(challenge, factor: phone)
+            .then((it) => sms = it),
+      );
+
+      async.elapse(const Duration(hours: 1));
+      expect(captcha, isNull);
+      expect(sms, isNull);
+
+      sdk.codeSent('v1', 42);
+      async.flushMicrotasks();
+      expect(sms?.isSuccess, isTrue);
+    });
+  });
+
   test('verifyPhoneNumber is not for a second factor', () async {
     unawaited(auth.verifyPhoneNumber('+905551112233'));
     await pumpEventQueue();
 
     expect(sdk.multiFactorInfo, isNull);
     expect(sdk.multiFactorSession, isNull);
+  });
+
+  test('the code of the SMS becomes the proof', () async {
+    final sdkGenerator = PhoneMultiFactorGeneratorPlatform.instance;
+    final spy = _SpyGenerator();
+    PhoneMultiFactorGeneratorPlatform.instance = spy;
+    addTearDown(
+      () => PhoneMultiFactorGeneratorPlatform.instance = sdkGenerator,
+    );
+
+    final result = await confirmSms('123456');
+
+    expect(result.dataOrNull, const FireUser(uid: 'u1'));
+    expect(
+      spy.credentials.single,
+      isA<PhoneAuthCredential>()
+          .having((it) => it.verificationId, 'verificationId', 'v1')
+          .having((it) => it.smsCode, 'smsCode', '123456'),
+    );
+    expect(resolver.assertion, isNotNull);
   });
 
   test('the code of an authenticator app becomes the proof', () async {
