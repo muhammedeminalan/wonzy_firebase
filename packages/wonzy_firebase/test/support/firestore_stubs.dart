@@ -205,3 +205,101 @@ final class _Reference implements DocumentReference<Json> {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+/// A database whose batches and transactions do what the test says.
+final class StubFirestore implements FirebaseFirestore {
+  StubFirestore({this.onCommit, this.onTransaction});
+
+  final Future<void> Function()? onCommit;
+
+  /// Gets the body that the code under test gave to the SDK.
+  final Future<Object?> Function(
+    Future<Object?> Function(Transaction transaction) body,
+    Duration timeout,
+  )?
+  onTransaction;
+
+  final batches = <StubBatch>[];
+
+  @override
+  WriteBatch batch() {
+    final batch = StubBatch(onCommit);
+    batches.add(batch);
+    return batch;
+  }
+
+  @override
+  Future<T> runTransaction<T>(
+    TransactionHandler<T> transactionHandler, {
+    Duration timeout = const Duration(seconds: 30),
+    int maxAttempts = 5,
+  }) async => await onTransaction!(transactionHandler, timeout) as T;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Counts what would be sent.
+final class StubBatch implements WriteBatch {
+  StubBatch(this._onCommit);
+
+  final Future<void> Function()? _onCommit;
+  int writes = 0;
+  int commits = 0;
+
+  @override
+  void set<T>(DocumentReference<T> document, T data, [SetOptions? options]) =>
+      writes++;
+
+  @override
+  void update<T>(DocumentReference<T> document, T data) => writes++;
+
+  @override
+  void delete(DocumentReference<Object?> document) => writes++;
+
+  @override
+  Future<void> commit() {
+    commits++;
+    return _onCommit?.call() ?? Future.value();
+  }
+}
+
+/// A transaction that reads [documents] by path and records its writes.
+final class StubTransaction implements Transaction {
+  StubTransaction([this.documents = const {}]);
+
+  final Map<String, StubDocumentSnapshot> documents;
+  final writes = <(String, Object?)>[];
+
+  @override
+  Future<DocumentSnapshot<T>> get<T extends Object?>(
+    DocumentReference<T> documentReference,
+  ) async =>
+      (documents[documentReference.path] ?? StubDocumentSnapshot(null))
+          as DocumentSnapshot<T>;
+
+  @override
+  Transaction set<T>(
+    DocumentReference<T> documentReference,
+    T data, [
+    SetOptions? options,
+  ]) {
+    writes.add((documentReference.path, data));
+    return this;
+  }
+
+  @override
+  Transaction update(
+    DocumentReference<Object?> documentReference,
+    Map<Object, Object?> data,
+  ) {
+    writes.add((documentReference.path, data));
+    return this;
+  }
+
+  @override
+  Transaction delete(DocumentReference<Object?> documentReference) {
+    writes.add((documentReference.path, null));
+    return this;
+  }
+}
