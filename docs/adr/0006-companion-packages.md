@@ -1,6 +1,8 @@
 # 0006 — Products with native side effects are companion packages
 
-**Status:** Proposed: provisional, waiting for the owner (2027-01-01, `WF-90`, #73)
+**Status:** Accepted for now (2027-01-01, `WF-90`, #73). The owner had asked for the work to go on
+without questions, so it was decided on their behalf. Nothing of it is published yet: until a
+companion is on pub.dev it can be changed without breaking anybody.
 
 ## Context
 
@@ -121,7 +123,7 @@ Each plugin adds three Dart packages (Crashlytics: two and `stack_trace`): itsel
 interface and its web part. `cloud_firestore` 7.3.0, `firebase_auth` 7.2.0, `firebase_storage`
 14.2.0 and `firebase_core` 5.3.0 were the base.
 
-## Decision (recommendation)
+## Decision
 
 Option B. A product stays in `wonzy_firebase` only if **all** of this is true:
 
@@ -134,15 +136,20 @@ Option B. A product stays in `wonzy_firebase` only if **all** of this is true:
 | Functions | yes | yes | yes | `wonzy_firebase`, entry point `functions.dart` |
 | Remote Config | yes | yes | yes | `wonzy_firebase`, entry point `remote_config.dart` |
 | Realtime Database | **no**, iOS | yes | yes | `wonzy_firebase_database` |
-| App Check | **no**, iOS | **no** | **no** | `wonzy_firebase_app_check` |
+| App Check | **no**, iOS | **no** | **no** | A guide, no package |
 | Messaging | yes | **no** | **no** | `wonzy_firebase_messaging` |
 | Analytics | **no**, iOS | yes | **no** | `wonzy_firebase_analytics` |
-| Crashlytics | **no**, iOS | **no** | **no** | `wonzy_firebase_crashlytics` |
+| Crashlytics | **no**, iOS | **no** | **no** | A guide, no package |
+
+App Check and Crashlytics fit neither side. `activate()` is one call, and
+`FireConfig.onUnexpectedError` needs three lines in the app. A package around that would add a
+dependency and a version to keep in step, and no behaviour. Both get a guide whose code is compiled
+by a test. If one of them needs real logic later, it becomes a companion then.
 
 Two results differ from the roadmap's starting point:
 
-- **App Check** leaves the package, less for its size than because it changes the requests of apps
-  that never call it.
+- **App Check** stays outside, less for its size than because it changes the requests of apps that
+  never call it.
 - **Realtime Database** is the only product that the size limit alone decides, and the limit is a
   judgement. Two things tip it. An app that uses only Realtime Database would otherwise install
   Firestore too: 28.97 instead of 14.06 MB on iOS. And adding a plugin to `wonzy_firebase` later
@@ -161,10 +168,9 @@ A companion needs `FireResult` and `FireError`. Three ways:
 | Copy the types into each companion | Two different `FireResult` types in one app, and an import conflict. Not acceptable. |
 | A package `wonzy_firebase_core` | One more package, no native code |
 
-Recommendation: **`wonzy_firebase_core`**, pure Dart, with `FireResult`, `FireSuccess`,
-`FireFailure` and `FireError`. These are about 130 lines that import only `meta`. Anything else
-moves there when a second package needs it, for example `PageResult` and `PageCursor` for
-Realtime Database.
+Decision: **`wonzy_firebase_core`**, pure Dart, with `FireResult`, `FireSuccess`, `FireFailure`,
+`FireError`, and `PageResult` with `PageCursor`, which Realtime Database needs too. These are about
+170 lines that import only `meta`. Anything else moves there when a second package needs it.
 
 ```
 wonzy_firebase_core          meta
@@ -172,14 +178,12 @@ wonzy_firebase_core          meta
   │                          cloud_functions, firebase_remote_config
   ├─ wonzy_firebase_messaging    firebase_messaging
   ├─ wonzy_firebase_analytics    firebase_analytics
-  ├─ wonzy_firebase_crashlytics  firebase_crashlytics
-  ├─ wonzy_firebase_app_check    firebase_app_check
   └─ wonzy_firebase_database     firebase_database
 ```
 
 No companion depends on `wonzy_firebase` or on another companion. `wonzy_firebase` does not depend
-on or re-export a companion: that would bring the native code back. All six names were free on
-pub.dev on 2027-01-01.
+on or re-export a companion: that would bring the native code back. All names were free on pub.dev on
+2027-01-01.
 
 ## Consequences
 
@@ -195,15 +199,13 @@ pub.dev on 2027-01-01.
   `FireConfig.onUnexpectedError`, which exists already.
 
 **For maintainers**
-- Packages grow from two to eight, one at a time. `wonzy_firebase_core` comes with the first
-  companion, not before.
+- Packages grow from two to six. `wonzy_firebase_core` comes first, before anything is published, so
+  that `FireResult` never moves from one published package to another.
 - pub.dev needs the first version of every package published by hand by the owner, then automated
   publishing switched on for it. `publish.yml` needs its tag pattern.
 - `tool/check.sh` and the package score job already loop over `packages/*`. The job for the lowest
   allowed dependencies tests only `wonzy_firebase` and must learn the others.
 - Release order: core, then the packages that depend on it.
-- When this is accepted: update section 3 of `CLAUDE.md`, section 2 of `docs/design.md` and Phase 7
-  of the roadmap.
 
 **Version constraints**
 - Companions have their own version numbers and depend on `wonzy_firebase_core: ^x.y.z`. Before
@@ -213,12 +215,10 @@ pub.dev on 2027-01-01.
 - FlutterFire plugins share one `firebase_core`. When its major version changes, all packages widen
   their ranges in one pull request and are released together.
 
-## Open points for the owner
+## What the owner can still change
 
-1. Is the 0.5 MB limit right? With 1 MB, Realtime Database stays in `wonzy_firebase`.
-2. Do App Check and Crashlytics need a package at all? `activate()` is one call, and
-   `onUnexpectedError` needs three lines in the app. A recipe in the README may be enough. Decide
-   at the start of `WF-93` and `WF-95`; it would save two packages.
+1. The limit of 0.5 MB. With 1 MB, Realtime Database would be in `wonzy_firebase`.
+2. Guides instead of packages for App Check and Crashlytics.
 
 ## When to revisit
 
@@ -228,7 +228,7 @@ pub.dev on 2027-01-01.
   possible too. It would change ADR-0001 and needs its own ADR, best before 1.0.0.
 - App Check stops acting before `activate()`, or a product in `wonzy_firebase` starts to break one
   of the three rules. Measure again at each major version of FlutterFire.
-- Releasing eight packages takes more time than it saves the users.
+- Releasing six packages takes more time than it saves the users.
 
 [analytics]: https://firebase.google.com/docs/analytics/flutter/get-started
 [androiddata]: https://firebase.google.com/docs/android/play-data-disclosure
