@@ -11,7 +11,7 @@ Publishing cannot be undone. Every ★ needs an explicit yes from the owner in t
 
 ## 1. Prepare (branch `chore/release-<version>`)
 Separate commits:
-1. `docs(release): update changelog for <version>` — move `Unreleased` under the version and date.
+1. `docs(release): update changelog for <version>` — replace `(Unreleased)` after the version with the date.
 2. `chore(release): bump wonzy_firebase to <version>`
 3. `chore(release): bump wonzy_firebase_generator to <version>` — from 0.2.0 on.
 4. `docs(release): update compatibility table` — when needed.

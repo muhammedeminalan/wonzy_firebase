@@ -10,3 +10,8 @@ workspace:
 
 dev_dependencies:
   very_good_analysis: ^10.1.0
+
+# Read by the package score job. By default two kinds of lost points only warn: support
+# for the latest dependencies and for the latest SDKs. Here they fail the job too.
+pana_workspace:
+  warn_only: []

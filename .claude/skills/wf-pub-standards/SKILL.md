@@ -45,7 +45,8 @@ No claim that a test, benchmark or source does not support.
 
 ## CHANGELOG
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). User-visible changes only, newest
-first, `Unreleased` on top. Breaking changes with before and after code.
+first. The next version is on top, marked `(Unreleased)`: pana and `dart pub publish` look
+for the version of the pubspec. Breaking changes with before and after code.
 
 ## Versions
 Semantic versioning. Before 1.0: breaking raises the minor version, everything else the
