@@ -51,8 +51,8 @@ final class CollectionSpec {
   /// Whether documents are marked as deleted instead of removed.
   final bool softDelete;
 
-  /// The name that the annotation asks for, or `null`.
-  final String? accessor;
+  /// The name of the getter or method that returns the collection.
+  final String accessor;
 }
 
 /// The path of a collection, such as `clubs/{clubId}/posts`.

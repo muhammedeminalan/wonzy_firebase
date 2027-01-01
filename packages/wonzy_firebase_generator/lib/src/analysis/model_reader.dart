@@ -11,9 +11,17 @@ import 'package:wonzy_firebase_generator/src/specs.dart';
 /// The models of [library], in the order of their declaration.
 ///
 /// Throws at the first one that cannot be generated.
-List<ModelSpec> readModels(LibraryElement library) => [
-  for (final element in library.children) ?_readModel(element, library),
-];
+List<ModelSpec> readModels(LibraryElement library) {
+  final models = {
+    for (final element in library.children)
+      element: ?_readModel(element, library),
+  };
+  checkAccessors({
+    for (final MapEntry(key: element, value: model) in models.entries)
+      if (element is ClassElement) element: ?model.collection,
+  });
+  return models.values.toList();
+}
 
 ModelSpec? _readModel(Element element, LibraryElement library) {
   final collection = FireAnnotation.collection.valueOn(element);
@@ -51,7 +59,7 @@ ModelSpec? _readModel(Element element, LibraryElement library) {
   return _ModelReader(
     element,
     scope,
-    collection == null ? null : readCollection(element, collection),
+    collection == null ? null : readCollection(element, collection, scope),
   ).read();
 }
 
