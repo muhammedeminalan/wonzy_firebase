@@ -1,18 +1,20 @@
 # wonzy_firebase
 
-An open source Flutter package, in development, that will wrap the Firebase SDKs.
+An open source Flutter package that wraps the Firebase SDKs: typed results instead of
+exceptions, soft delete, pages, and writes that know about being offline.
 
-> **In development.** There is no usable code yet and nothing is published on pub.dev.
+**[Read how to use it](packages/wonzy_firebase/README.md)**
 
-## Planned
+> **In development.** Nothing is published on pub.dev yet.
 
 | Version | Goal |
 |---|---|
-| 0.1 | Firestore runtime: typed results instead of exceptions, soft delete, confirmed and queued writes, pagination |
+| 0.1 | Firestore runtime. Complete, not released yet |
 | 0.2 | Code generation for typed collections |
 | 0.3 and later | See the [roadmap](docs/roadmap.md) |
 
-The [design](docs/design.md) explains the intended API. It can change before a release.
+The [design](docs/design.md) explains the decisions. To try the package with the Firestore
+emulator, run the [example](packages/wonzy_firebase/example).
 
 ## Contributing
 
