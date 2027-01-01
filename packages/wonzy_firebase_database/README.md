@@ -274,7 +274,8 @@ final db = WonzyDatabase(
   `value as double`.
 - **A read downloads everything below its path.** Keep what you do not need together in different
   places.
-- **No page starts after a child that is sorted by a map.** Sort by a field that has one.
+- **No page starts after a child that is sorted by a map.** Sort by a field that
+  holds no map and no list.
 - **On Windows** the SDK treats `startAfter` and `endBefore` as `startAt` and `endAt`. The children
   that are too many are left out here, but they count for a limit. So a list or a page can have
   fewer children than its limit. `next` is right all the same.
@@ -291,7 +292,9 @@ Flutter 3.38.1 and later, `firebase_database` 12.5.0 up to 13.x, `firebase_core`
 ## Türkçe
 
 Flutter için Firebase Realtime Database: tipli sonuçlar, iki yönde sayfalama ve kuyruktaki yazmayı onaylanmış
-yazmadan ayıran bir API. Yakalamanız gereken exception yok.
+yazmadan ayıran bir API. Yakalamanız gereken exception yok. Bu erken bir sürüm: API 1.0'dan önce değişebilir.
+
+**Kuyruktaki bir yazma bellekte tutulur: uygulama yazma gönderilmeden kapanırsa kaybolur.**
 
 Bu bölüm kısa bir özet.
 **[Türkçe sayfanın tamamı](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_database/README.tr.md)**

@@ -297,7 +297,11 @@ text of the system.
 ## Türkçe
 
 Firebase Cloud Messaging ile push mesajları: tipli sonuçlar, tek bir izin durumu ve uygulamayı açan her
-bildirim için, geç dinlemeye başlasanız bile çalışan tek bir stream.
+bildirim için, geç dinlemeye başlasanız bile çalışan tek bir stream. Bu erken bir sürüm: API 1.0'dan önce
+değişebilir.
+
+**SDK, siz hiçbir çağrı yapmadan, Firebase başlar başlamaz bir token oluşturur ve cihaz bilgisi gönderir.**
+Bunu nasıl kapatacağınız da Türkçe sayfada.
 
 Bu bölüm kısa bir özet.
 **[Türkçe sayfanın tamamı](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_messaging/README.tr.md)**

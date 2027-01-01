@@ -15,9 +15,9 @@ Thank you for helping. Issues and pull requests are in English.
    [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) format:
    `fix(firestore): keep the cursor on equal sort values`. They stay in the history.
 5. The READMEs and the guides in `doc/` also exist in Turkish, as `*.tr.md` next to the English
-   file, with a short part in the README of each package. Change both languages in the same pull
-   request: a test compares their code and their sections. Ask there if you need help with the
-   Turkish text.
+   file, with a short part in the README of each package. Those of the examples do not. Change
+   both languages in the same pull request: a test compares their code and their sections. Ask
+   there if you need help with the Turkish text.
 6. Run `bash tool/check.sh`. It is the same gate as in CI.
 7. Open a pull request with the template. CI must be green before merging.
 

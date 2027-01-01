@@ -222,8 +222,8 @@ they can throw.
 
 ## Türkçe
 
-Flutter için Firebase Analytics: event'ler bir kez tanımlanır. Analytics'in sessizce atacağı bir event'i,
-parametreyi ya da user property'yi bu paket size söyler.
+Flutter için Firebase Analytics: event'ler bir kez tanımlanır. Kurala uymadığı için Analytics'in sessizce
+atacağı bir event'i, parametreyi ya da user property'yi bu paket size söyler.
 
 **Analytics, siz tek satır kod yazmadan, uygulama açılır açılmaz veri toplamaya başlar.** Bunu nasıl
 kapatacağınızı, hataları ve sınırları
