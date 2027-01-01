@@ -1,5 +1,7 @@
 # Offline writes
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/offline-writes.tr.md)
+
 Firestore keeps writes on the device and sends them when it can. A write that waits is not an
 error, and it is not saved on the server either. This package tells you which one it is.
 

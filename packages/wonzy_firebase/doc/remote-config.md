@@ -1,5 +1,7 @@
 # Change values without an update
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/remote-config.tr.md)
+
 ```dart
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:wonzy_firebase/remote_config.dart';

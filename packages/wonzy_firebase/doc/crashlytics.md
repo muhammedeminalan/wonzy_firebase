@@ -1,5 +1,7 @@
 # Crashlytics
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/crashlytics.tr.md)
+
 [Crashlytics](https://firebase.google.com/docs/crashlytics) collects crashes and errors from the
 devices of your users. This package does not depend on it, because it starts to collect as soon as
 it is installed. This guide connects the two, without sending data of your users along.

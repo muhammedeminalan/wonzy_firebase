@@ -1,5 +1,7 @@
 # wonzy_firebase_generator
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_generator/README.tr.md)
+
 The code generator for
 [`wonzy_firebase`](https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase).
 It writes typed Firestore collections, filters and updates from annotated Dart classes.
@@ -378,6 +380,65 @@ Measured with 20 libraries, each with one collection of eight or nine fields and
 
 After a change the generator runs for the changed library and for those that import it. Only
 files whose content is different are written.
+
+## Türkçe
+
+[`wonzy_firebase`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.tr.md)
+için kod üreteci. Annotation eklediğiniz Dart sınıflarından tipli Firestore koleksiyonları, filtreler ve
+güncellemeler yazar.
+
+Bu bölüm kısa bir özet.
+**[Türkçe sayfanın tamamı](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_generator/README.tr.md)**
+tipleri, alan sınırlarını ve Security Rules komutunu anlatıyor.
+
+Paketleri ekleyin. `wonzy_firebase` ile generator'ın minor sürümü aynı olmalıdır:
+
+```sh
+flutter pub add wonzy_firebase dev:wonzy_firebase_generator dev:build_runner
+```
+
+Bir sınıfa annotation ekleyin:
+
+```dart
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+
+part 'club.g.dart';
+
+@FireCollection('clubs', softDelete: true)
+class Club {
+  const Club({required this.id, required this.name, required this.memberCount});
+
+  @FireId()
+  final String id;
+  final String name;
+  final int memberCount;
+}
+```
+
+Generator'ı bir kez çalıştırın ya da dosyaları izlemesini sağlayın:
+
+```sh
+dart run build_runner build
+dart run build_runner watch
+```
+
+Koleksiyonu kullanın:
+
+```dart
+final page = await fire.clubs
+    .where((c) => c.name.isEqualTo('Chess'))
+    .orderBy((c) => c.memberCount.descending())
+    .getPage(limit: 20);
+
+final updated = await fire.clubs.update(
+  id,
+  (c) => [c.memberCount.increment(1)],
+);
+if (updated.isSuccess) print('One more member.');
+
+final deleted = await fire.clubs.softDelete(id, actorId: uid);
+if (deleted.isSuccess) print('Deleted. restore() brings it back.');
+```
 
 ## License
 

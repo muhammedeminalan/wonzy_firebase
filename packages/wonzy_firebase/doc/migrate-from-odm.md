@@ -1,5 +1,7 @@
 # From cloud_firestore_odm
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-odm.tr.md)
+
 The repository of [`cloud_firestore_odm`](https://pub.dev/packages/cloud_firestore_odm) is archived
 since April 2026. Its last generator does not run with Flutter 3.50, which we tried in January
 2027, because it needs an older analyzer. Code that it has generated before still works, with

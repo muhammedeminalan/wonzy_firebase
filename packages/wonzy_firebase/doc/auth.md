@@ -1,5 +1,7 @@
 # Sign in
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/auth.tr.md)
+
 ```dart
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:wonzy_firebase/auth.dart';

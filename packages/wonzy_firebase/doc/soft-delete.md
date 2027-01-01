@@ -1,5 +1,7 @@
 # Soft delete
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.tr.md)
+
 A soft deleted document stays in Firestore and disappears from your app. So a user can undo
 it, and you can see who did it and when.
 
