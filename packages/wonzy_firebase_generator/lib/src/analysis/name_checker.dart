@@ -13,8 +13,9 @@ void checkNames(
   ClassElement model,
   LibraryScope scope, {
   required bool isCollection,
+  required bool hasRules,
 }) {
-  for (final name in runtimeNames) {
+  for (final name in {...runtimeNames, if (hasRules) ...ruleNames}) {
     final element = scope.lookup(name);
     if (element == null) {
       throw invalid(
