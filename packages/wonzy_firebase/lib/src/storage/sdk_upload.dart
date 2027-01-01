@@ -67,7 +67,22 @@ final class SdkUpload implements StorageUpload {
   Future<bool> pause() => _ask((task) => task.pause());
 
   @override
-  Future<bool> resume() => _ask((task) => task.resume());
+  Future<bool> resume() async {
+    final isResumed = await _ask((task) => task.resume());
+    // iOS and macOS send nothing for it until the next part has arrived.
+    if (_state case StorageUploadPaused(
+      :final bytesTransferred,
+      :final totalBytes,
+    ) when isResumed) {
+      _change(
+        StorageUploadRunning(
+          bytesTransferred: bytesTransferred,
+          totalBytes: totalBytes,
+        ),
+      );
+    }
+    return isResumed;
+  }
 
   @override
   Future<bool> cancel() async {
@@ -153,7 +168,7 @@ final class SdkUpload implements StorageUpload {
 
   /// Everything goes through here, and nothing after a final state.
   void _change(StorageUploadState next) {
-    if (_state.isFinal) return;
+    if (_state.isFinal || next == _state) return;
     _state = next;
     _changes.add(next);
     switch (next) {
