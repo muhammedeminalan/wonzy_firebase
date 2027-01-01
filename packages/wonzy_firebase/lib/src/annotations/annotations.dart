@@ -1,0 +1,116 @@
+import 'package:meta/meta.dart';
+import 'package:meta/meta_meta.dart';
+
+/// Generates the code that reads and writes the documents of a collection.
+///
+/// Every field needs a constructor parameter with the same name. A `String`
+/// named `id` holds the document id; use [FireId] for another name.
+///
+/// ```dart
+/// import 'package:wonzy_firebase/wonzy_firebase.dart';
+///
+/// part 'club.g.dart';
+///
+/// @FireCollection('clubs', softDelete: true)
+/// class Club {
+///   const Club({required this.id, required this.name, this.memberCount = 0});
+///
+///   final String id;
+///   final String name;
+///   final int memberCount;
+/// }
+/// ```
+///
+/// Then run `dart run build_runner build`. A model that cannot be generated is
+/// a build error that names the field. An annotation does nothing at run time.
+@immutable
+@Target({TargetKind.classType})
+final class FireCollection {
+  /// Describes a collection.
+  const FireCollection(this.path, {this.softDelete = false, this.accessor});
+
+  /// Where the documents are, such as `clubs`.
+  ///
+  /// The path of a subcollection names the ids of its parents:
+  /// `clubs/{clubId}/posts`.
+  final String path;
+
+  /// Whether documents are marked as deleted instead of removed.
+  ///
+  /// Queries then leave out deleted documents, unless they ask for them.
+  final bool softDelete;
+
+  /// The name of the getter or method that returns the collection.
+  ///
+  /// When it is `null`, it comes from the last part of [path]. Set it when two
+  /// collections would get the same name:
+  ///
+  /// ```dart
+  /// @FireCollection('clubs/{clubId}/posts', accessor: 'clubPosts')
+  /// ```
+  final String? accessor;
+}
+
+/// Generates the code that reads and writes a map inside a document.
+///
+/// Use the class as the type of a field, alone or in a `List`, `Set` or `Map`:
+///
+/// ```dart
+/// @FireModel()
+/// class Address {
+///   const Address({required this.city, this.street});
+///
+///   final String city;
+///   final String? street;
+/// }
+/// ```
+///
+/// A map has no document id, so a field named `id` is stored like any other.
+@immutable
+@Target({TargetKind.classType})
+final class FireModel {
+  /// Describes a map.
+  const FireModel();
+}
+
+/// Marks the `String` that holds the document id.
+///
+/// Needed only when the field is not named `id`:
+///
+/// ```dart
+/// @FireId()
+/// final String slug;
+/// ```
+///
+/// The id is read from the document and never stored as a field of it.
+@immutable
+@Target({TargetKind.field, TargetKind.parameter})
+final class FireId {
+  /// Marks the document id.
+  const FireId();
+}
+
+/// Changes how one field is stored.
+///
+/// ```dart
+/// @FireField(name: 'member_count')
+/// final int memberCount;
+///
+/// @FireField(ignore: true)
+/// final RegExp? pattern;
+/// ```
+@immutable
+@Target({TargetKind.field, TargetKind.parameter})
+final class FireField {
+  /// Describes a field.
+  const FireField({this.name, this.ignore = false});
+
+  /// The name of the field in the document. `null` keeps the name in Dart.
+  final String? name;
+
+  /// Whether the field is neither read nor written.
+  ///
+  /// The constructor must be able to leave it out: it needs a default value or
+  /// a type that can be `null`. Anything else is a build error.
+  final bool ignore;
+}
