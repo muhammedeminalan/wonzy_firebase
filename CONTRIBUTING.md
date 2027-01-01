@@ -11,7 +11,7 @@ Thank you for helping. Issues and pull requests are in English.
    ```
    You need Flutter, Node.js for the git hooks, and Java for the Firestore emulator.
 3. Branch from `main`: `feat/<issue>-<slug>` or `fix/<issue>-<slug>`.
-4. Make small commits with one change each, in
+4. Make a few commits, each a whole change with its tests and docs, in
    [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) format:
    `fix(firestore): keep the cursor on equal sort values`. They stay in the history.
 5. Run `bash tool/check.sh`. It is the same gate as in CI.

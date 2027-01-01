@@ -19,20 +19,20 @@ Why this change is needed, when the title does not say it.
 Refs #12
 ```
 - **English only.** Scopes: `core`, `firestore`, `auth`, `storage`, `functions`, `config`, `messaging`, `analytics`, `database`, `generator`, `testing`, `example`, `deps`, `release`, or none.
-- **One logical change per commit, however small.** If the message needs "and", split it.
+- **Few commits, each a whole change with its tests and docs.** One to five for a task. Before the
+  first push, combine small ones: `git reset --soft <base>`, then commit again by topic.
 - Every commit compiles and passes its tests: merge commits keep them all in history.
 - Stage by path (`git add <file>`), then read `git diff --staged` before committing.
-- Formatting, renames and dependency bumps never share a commit with behaviour.
+- Generated or moved files, and formatting of code you did not change, get a commit of their own.
 - Breaking: `feat(firestore)!: ...` with a `BREAKING CHANGE:` footer.
 
 Good sequence:
 ```
-feat(core): add soft delete payload
-feat(firestore): write soft delete payload through the service
-feat(firestore): exclude deleted documents from default queries
-docs(firestore): document restore behaviour
+feat(firestore): add soft delete and restore
+feat(generator): generate the filter for deleted documents
 ```
-Bad: `update files`, `WIP`, `feat: soft delete, pagination and fixes`.
+Bad: `update files`, `WIP`, `fix typo`, `test: add one more case`,
+`feat: soft delete, pagination and fixes`.
 
 Hooks in `.githooks/` enforce the format, English and size. If the size limit stops you,
 split the commit. `WONZY_LARGE_COMMIT=1` is only for generated or moved files; say why in the body.

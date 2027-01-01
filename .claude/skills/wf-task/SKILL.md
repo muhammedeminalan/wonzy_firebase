@@ -14,7 +14,7 @@ Copy this checklist and keep it updated.
 - [ ] 2. Read
 - [ ] 3. Plan and approval
 - [ ] 4. Branch
-- [ ] 5. Build in small commits
+- [ ] 5. Build
 - [ ] 6. Verify
 - [ ] 7. Review
 - [ ] 8. PR
@@ -45,7 +45,7 @@ Name from the roadmap. See `wf-git-flow`.
 
 ## 5. Build
 For each planned commit: write the failing test, see it fail for the right reason,
-implement, see it pass, commit. Load the skill that fits: `wf-firestore-runtime`,
+implement, see it pass, commit it with its docs. Load the skill that fits: `wf-firestore-runtime`,
 `wf-codegen`, `wf-native`, `wf-api-design`, `wf-testing`.
 
 If reality contradicts the plan, **stop**, explain and ask. Do not improvise.
@@ -65,8 +65,8 @@ Run in parallel, with the diff as input:
 | `wf-security-reviewer` | Rules, Auth, Storage, workflows or logging changed |
 | `wf-pub-auditor` | pubspec, README, CHANGELOG, example or exports changed |
 
-Check each finding against the code before acting on it. Fix critical and important ones,
-each in its own commit, then run step 6 again.
+Check each finding against the code before acting on it. Fix critical and important ones
+in one commit, then run step 6 again.
 
 ## 8. PR
 Push and open the PR with the template. Paste real output under "Evidence". Wait with
