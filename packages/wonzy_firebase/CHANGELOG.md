@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   answer, and a typed `FunctionsError`.
 - `WonzyRemoteConfig` in `remote_config.dart`: typed parameters with their defaults, `refresh` and
   live updates.
+- A guide to App Check.
 
 ### Changed
 
