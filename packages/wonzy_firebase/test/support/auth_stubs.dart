@@ -79,6 +79,10 @@ class StubAuth extends Fake implements FirebaseAuth {
       _signIn('signInWithProvider ${provider.providerId}');
 
   @override
+  Future<UserCredential> signInWithPopup(AuthProvider provider) =>
+      _signIn('signInWithPopup ${provider.providerId}');
+
+  @override
   Future<UserCredential> signInWithCredential(AuthCredential credential) =>
       _signIn('signInWithCredential ${credential.providerId}');
 
