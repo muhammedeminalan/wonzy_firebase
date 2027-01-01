@@ -159,6 +159,47 @@ void main() {
     }
   });
 
+  test('proving who is there with another address counts too', () async {
+    sdk.currentUser = StubUser(script: sdk.script);
+    final other = FireCredential.email(email: _email, password: 'x');
+
+    for (final code in [
+      'user-not-found',
+      'user-mismatch',
+      'wrong-password',
+      'user-not-found',
+      'user-mismatch',
+    ]) {
+      answer(code);
+      final result = await auth.reauthenticateWithCredential(other);
+      expect(result.errorOrNull?.code, AuthErrorCode.invalidCredentials);
+    }
+
+    final locked = await auth.reauthenticateWithCredential(other);
+    expect(locked.errorOrNull?.code, AuthErrorCode.lockedOut);
+  });
+
+  test('a link from an email has nothing to do with the lock', () async {
+    sdk.currentUser = StubUser(script: sdk.script);
+    final link = FireCredential.native(
+      EmailAuthProvider.credentialWithLink(email: _email, emailLink: 'link'),
+    );
+
+    answer('invalid-credential');
+    for (var i = 0; i < 5; i++) {
+      await auth.signInWithCredential(link);
+      await auth.reauthenticateWithCredential(link);
+    }
+    expect(await isLocked(), isFalse, reason: 'a bad link does not count');
+
+    await fail(4);
+    expect(await isLocked(), isTrue);
+    answer(null);
+    expect((await auth.signInWithCredential(link)).isSuccess, isTrue);
+    expect((await auth.reauthenticateWithCredential(link)).isSuccess, isTrue);
+    expect(await isLocked(), isTrue, reason: 'a good link does not open it');
+  });
+
   test('a lock does not stop other ways to sign in', () async {
     await fail(5);
     answer(null);

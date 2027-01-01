@@ -538,7 +538,10 @@ final class WonzyAuth {
     FireCredential credential,
     Future<AuthResult<T>> Function() check,
   ) => switch (credential.nativeCredential) {
-    EmailAuthCredential(:final email) => _lock.guard(email, check),
+    EmailAuthCredential(:final email, password: _?) => _lock.guard(
+      email,
+      check,
+    ),
     _ => check(),
   };
 
