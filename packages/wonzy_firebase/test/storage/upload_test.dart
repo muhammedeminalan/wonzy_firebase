@@ -176,6 +176,16 @@ void main() {
       }
     });
 
+    test('end with the size that the SDK has sent', () async {
+      final upload = start();
+      sdk.upload.succeed(totalBytes: 5);
+
+      expect(
+        upload.state,
+        const StorageUploadSucceeded(path: _path, totalBytes: 5),
+      );
+    });
+
     test('start with the current state for a later listener', () async {
       final upload = start();
       sdk.upload.progress(2, 4);
@@ -215,6 +225,24 @@ void main() {
       sdk.upload.succeed(totalBytes: 4);
 
       expect(await second, [_running(0), _succeeded]);
+    });
+
+    test('reach the others when one listener throws', () async {
+      final unhandled = <Object>[];
+      await runZonedGuarded(() async {
+        final upload = start();
+        upload.states.listen((_) => throw const FormatException('of the app'));
+        final others = upload.states.toList();
+        sdk.upload
+          ..progress(1, 4)
+          ..succeed(totalBytes: 4);
+
+        expect(await others, [_running(0), _running(1), _succeeded]);
+        expect((await upload.result).isSuccess, isTrue);
+      }, (error, _) => unhandled.add(error));
+
+      expect(unhandled, everyElement(isFormatException));
+      expect(unhandled, hasLength(3));
     });
 
     test('nothing follows the end, whatever the SDK sends', () async {
