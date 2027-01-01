@@ -74,7 +74,7 @@ void main() {
 
   test('the last delay repeats when there are more attempts', () {
     final (attempts, _) = _run(
-      RetryPolicy(maxAttempts: 4, delays: [_ms(10)]),
+      RetryPolicy(maxAttempts: 4, delays: [_ms(10), _ms(20)]),
       const [
         FireFailure(_busy),
         FireFailure(_busy),
@@ -83,7 +83,7 @@ void main() {
       ],
     );
 
-    expect(attempts, [Duration.zero, _ms(10), _ms(20), _ms(30)]);
+    expect(attempts, [Duration.zero, _ms(10), _ms(30), _ms(50)]);
   });
 
   test('without delays the next attempt follows at once', () {

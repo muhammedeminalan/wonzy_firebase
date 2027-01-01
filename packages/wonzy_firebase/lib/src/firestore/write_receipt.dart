@@ -9,7 +9,7 @@ enum WriteStatus {
   /// The server has not answered yet, usually because the device is offline.
   ///
   /// The write is visible on this device already, and the SDK sends it as soon
-  /// as it can. Do not repeat it: it would be applied twice.
+  /// as it can. Do not repeat it: it could be applied twice.
   queued,
 }
 
@@ -28,8 +28,10 @@ final class WriteReceipt {
   /// SDK then undoes it on this device, and this future returns the failure.
   ///
   /// It stays pending for as long as the device is offline. When the app is
-  /// closed before that, the write is still sent later, but nobody hears the
-  /// answer.
+  /// closed before that, nobody hears the answer. The write itself is then sent
+  /// on the next start if the local persistence of Firestore is on, which is
+  /// the default on Android and Apple platforms, but not on the web. Without
+  /// persistence it is lost.
   final Future<FirestoreResult<void>> settled;
 
   /// Whether [status] is [WriteStatus.confirmed].
