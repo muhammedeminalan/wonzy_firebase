@@ -11,11 +11,20 @@ FirebaseException storageException(String code, {String? message}) =>
 
 /// Hands out one [StubReference] per path.
 final class StubStorage extends Fake implements FirebaseStorage {
+  StubStorage({this.bucket = 'bucket'});
+
+  @override
+  String bucket;
+
   /// The references that were asked for, by path.
   final references = <String, StubReference>{};
 
   /// Thrown by [ref], as the web does for a URL that it cannot parse.
   Object? refError;
+
+  /// The reference to [path], to prepare its answers.
+  StubReference at(String path) =>
+      references.putIfAbsent(path, () => StubReference(path));
 
   /// The only upload.
   StubUpload get upload =>
@@ -33,7 +42,7 @@ final class StubStorage extends Fake implements FirebaseStorage {
 
 final _stack = StackTrace.fromString('the stack of the SDK');
 
-/// A reference that records its uploads.
+/// A reference that records its uploads and gives prepared answers.
 final class StubReference extends Fake implements Reference {
   StubReference(this.fullPath);
 
@@ -51,10 +60,67 @@ final class StubReference extends Fake implements Reference {
   UploadTask putFile(File file, [SettableMetadata? metadata]) =>
       _start(StubUpload(file: file, metadata: metadata));
 
+  /// The answer to `getDownloadURL`.
+  Future<String> Function() onGetDownloadUrl = _noAnswer;
+
+  @override
+  Future<String> getDownloadURL() => onGetDownloadUrl();
+
+  /// The answer to `getData`.
+  Future<Uint8List?> Function(int maxSize) onGetData = (_) => _noAnswer();
+
+  @override
+  Future<Uint8List?> getData([int maxSize = 10485760]) => onGetData(maxSize);
+
+  /// The answer to `getMetadata`.
+  Future<FullMetadata> Function() onGetMetadata = _noAnswer;
+
+  @override
+  Future<FullMetadata> getMetadata() => onGetMetadata();
+
+  /// The answer to `delete`.
+  Future<void> Function() onDelete = _noAnswer;
+
+  @override
+  Future<void> delete() => onDelete();
+
+  /// The answer to `list`.
+  Future<ListResult> Function(ListOptions? options) onList = (_) => _noAnswer();
+
+  @override
+  Future<ListResult> list([ListOptions? options]) => onList(options);
+
+  static Future<Never> _noAnswer() => throw UnimplementedError('no answer');
+
   UploadTask _start(StubUpload upload) {
     uploads.add(upload);
     return _StubUploadTask(upload);
   }
+}
+
+/// A page of paths.
+final class StubListResult extends Fake implements ListResult {
+  StubListResult({
+    List<String> files = const [],
+    List<String> folders = const [],
+    this.nextPageToken,
+  }) : items = [for (final path in files) StubReference(path)],
+       prefixes = [for (final path in folders) StubReference(path)];
+
+  @override
+  final List<Reference> items;
+
+  @override
+  final List<Reference> prefixes;
+
+  @override
+  final String? nextPageToken;
+}
+
+/// Metadata with the keys of the platform channel, for example `size` and
+/// `creationTimeMillis`.
+final class StubFullMetadata extends FullMetadata {
+  StubFullMetadata(super._metadata);
 }
 
 /// A snapshot of an upload.

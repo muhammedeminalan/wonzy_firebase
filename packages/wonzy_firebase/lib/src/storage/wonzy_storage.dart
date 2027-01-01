@@ -1,10 +1,14 @@
-import 'dart:typed_data';
-
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase/src/core/page_result.dart';
 import 'package:wonzy_firebase/src/storage/local_file.dart';
 import 'package:wonzy_firebase/src/storage/sdk_upload.dart';
+import 'package:wonzy_firebase/src/storage/storage_entry.dart';
 import 'package:wonzy_firebase/src/storage/storage_error.dart';
+import 'package:wonzy_firebase/src/storage/storage_error_mapper.dart';
+import 'package:wonzy_firebase/src/storage/storage_file_info.dart';
+import 'package:wonzy_firebase/src/storage/storage_page_cursor.dart';
 import 'package:wonzy_firebase/src/storage/storage_upload.dart';
 
 /// Cloud Storage with typed results.
@@ -34,6 +38,7 @@ import 'package:wonzy_firebase/src/storage/storage_upload.dart';
 /// ```dart
 /// FirebaseStorage.instance
 ///   ..setMaxUploadRetryTime(const Duration(minutes: 1))
+///   ..setMaxDownloadRetryTime(const Duration(minutes: 1))
 ///   ..setMaxOperationRetryTime(const Duration(seconds: 10));
 /// ```
 ///
@@ -109,6 +114,186 @@ final class WonzyStorage {
         start: () => upload(_storage.ref(fullPath), metadata),
       ),
     };
+  }
+
+  /// The URL from which anyone can download the file at [path].
+  ///
+  /// It holds a secret token and no longer depends on Security Rules: whoever
+  /// gets the URL can read the file, until the file is deleted or the token is
+  /// revoked in the Firebase console. Fails with [StorageErrorCode.notFound]
+  /// when there is no file.
+  Future<StorageResult<String>> downloadUrl(String path) =>
+      _call(path, (file) => file.getDownloadURL());
+
+  /// Downloads the file at [path] into memory.
+  ///
+  /// Fails with [StorageErrorCode.tooLarge] when it has more than [maxBytes]
+  /// bytes, 10 MiB by default. Do not raise it without need: the whole file
+  /// has to fit into the memory of the device. Windows takes memory for
+  /// [maxBytes] bytes before it starts, however small the file is.
+  ///
+  /// On the web the bucket needs a CORS configuration that allows the site. The
+  /// SDK gets the content with one request that it does not try again. Without
+  /// CORS, or when the connection breaks there, this fails with
+  /// [StorageErrorCode.unknown].
+  Future<StorageResult<Uint8List>> downloadBytes(
+    String path, {
+    int maxBytes = 10 * 1024 * 1024,
+  }) async {
+    if (maxBytes <= 0) return _invalid('maxBytes must be positive.');
+    final result = await _call(path, (file) => file.getData(maxBytes));
+    switch (result) {
+      case FireSuccess(data: final bytes?):
+        // Windows cuts a larger file off at the limit and calls it a success.
+        if (!_isOn(TargetPlatform.windows) || bytes.length < maxBytes) {
+          return FireSuccess(bytes);
+        }
+        return switch (await metadata(path)) {
+          FireFailure(:final error) => FireFailure(error),
+          FireSuccess(:final data) when data.sizeBytes > maxBytes =>
+            FireFailure(_tooLarge(maxBytes)),
+          FireSuccess() => FireSuccess(bytes),
+        };
+      case FireSuccess():
+        // What the SDK returns on the web.
+        return FireFailure(_tooLarge(maxBytes));
+      case FireFailure(:final error):
+        // Only Android does not say that the file is too large. Elsewhere this
+        // is often a lost connection, and a question would wait for it again.
+        final isTooLarge =
+            _isOn(TargetPlatform.android) &&
+            error.code == StorageErrorCode.unknown &&
+            await _isLargerThan(maxBytes, path);
+        return FireFailure(isTooLarge ? _tooLarge(maxBytes) : error);
+    }
+  }
+
+  static bool _isOn(TargetPlatform platform) =>
+      !kIsWeb && defaultTargetPlatform == platform;
+
+  Future<bool> _isLargerThan(int maxBytes, String path) async {
+    final size = (await metadata(path)).dataOrNull?.sizeBytes;
+    return size != null && size > maxBytes;
+  }
+
+  static StorageError _tooLarge(int maxBytes) => StorageError(
+    StorageErrorCode.tooLarge,
+    message: 'The file has more than $maxBytes bytes.',
+  );
+
+  /// Asks the server about the file at [path].
+  ///
+  /// Fails with [StorageErrorCode.notFound] when there is none.
+  Future<StorageResult<StorageFileInfo>> metadata(String path) => _call(
+    path,
+    (file) async => _infoOf(file.fullPath, await file.getMetadata()),
+  );
+
+  /// Deletes the file at [path] for good. There is no way back.
+  ///
+  /// Fails with [StorageErrorCode.notFound] when there is none.
+  Future<StorageResult<void>> hardDelete(String path) =>
+      _call(path, (file) => file.delete());
+
+  /// Lists the files and folders directly in the folder at [path]: first the
+  /// folders of the page, then its files.
+  ///
+  /// The root of the bucket is the empty path. A folder that does not exist is
+  /// an empty one. A page has at most [limit] entries, from 1 to 1000, and may
+  /// have fewer or even none although there is another page. Each page is one
+  /// request, so a smaller [limit] does not cost less.
+  ///
+  /// ```dart
+  /// final first = await storage.list('users/$uid');
+  /// final next = first.dataOrNull?.next;
+  /// if (next != null) await storage.list('users/$uid', after: next);
+  /// ```
+  ///
+  /// Give [PageResult.next] as [after] for the following page of the same
+  /// folder. Any other cursor fails with [StorageErrorCode.invalidArgument].
+  /// Needs Security Rules with `rules_version = '2'` that allow `list`. Always
+  /// fails with [StorageErrorCode.unsupported] on Windows.
+  Future<StorageResult<PageResult<StorageEntry>>> list(
+    String path, {
+    int limit = 1000,
+    PageCursor? after,
+  }) async {
+    if (path.contains('//')) return const FireFailure(_invalidPath);
+    if (limit < 1 || limit > 1000) {
+      return _invalid('limit must be from 1 to 1000.');
+    }
+    final folder = path.replaceAll(_outerSlashes, '');
+    final String? token;
+    switch (after) {
+      case null:
+        token = null;
+      case StoragePageCursor()
+          when after.bucket == _storage.bucket && after.folder == folder:
+        token = after.token;
+      default:
+        return _invalid('after is not a cursor of this folder.');
+    }
+    return _run(() async {
+      final page = await _storage
+          .ref(folder)
+          .list(ListOptions(maxResults: limit, pageToken: token));
+      final next = page.nextPageToken;
+      return PageResult(
+        items: [
+          for (final folder in page.prefixes)
+            StorageEntry(folder.fullPath, isFolder: true),
+          for (final file in page.items)
+            StorageEntry(file.fullPath, isFolder: false),
+        ],
+        next: next == null
+            ? null
+            : StoragePageCursor(
+                bucket: _storage.bucket,
+                folder: folder,
+                token: next,
+              ),
+      );
+    });
+  }
+
+  static final _outerSlashes = RegExp(r'^/|/$');
+
+  static StorageFileInfo _infoOf(String path, FullMetadata metadata) =>
+      StorageFileInfo(
+        // Not metadata.fullPath, which Windows does not send.
+        path: path,
+        // Every platform sends it. Without it something is wrong: fail, do not
+        // pretend that the file is empty.
+        sizeBytes: metadata.size!,
+        contentType: metadata.contentType,
+        cacheControl: metadata.cacheControl,
+        customMetadata: metadata.customMetadata ?? const {},
+        createdAt: metadata.timeCreated?.toUtc(),
+        updatedAt: metadata.updated?.toUtc(),
+      );
+
+  static FireFailure<T, StorageError> _invalid<T>(String message) =>
+      FireFailure(
+        StorageError(StorageErrorCode.invalidArgument, message: message),
+      );
+
+  /// Runs [call] with the file at [path].
+  Future<StorageResult<T>> _call<T>(
+    String path,
+    Future<T> Function(Reference file) call,
+  ) async {
+    final fullPath = _filePath(path);
+    if (fullPath == null) return const FireFailure(_invalidPath);
+    return _run(() => call(_storage.ref(fullPath)));
+  }
+
+  /// Runs [call] and turns what it throws into a failure.
+  Future<StorageResult<T>> _run<T>(Future<T> Function() call) async {
+    try {
+      return FireSuccess(await call());
+    } on Object catch (error, stackTrace) {
+      return FireFailure(toStorageError(error, stackTrace));
+    }
   }
 
   static const _invalidPath = StorageError(
