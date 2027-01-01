@@ -18,8 +18,31 @@ abstract interface class StorageUpload {
 
   /// The outcome: the path of the new file, or why there is none.
   ///
-  /// Never completes with an error.
+  /// Never completes with an error. A cancelled upload is a failure with
+  /// [StorageErrorCode.cancelled].
   Future<StorageResult<String>> get result;
+
+  /// Stops sending until [resume] is called.
+  ///
+  /// Completes with `false` when the upload has ended or the SDK refuses. Do
+  /// not conclude more from it: when the upload is paused already, Android says
+  /// `false`, but iOS, macOS and the web say `true`. Look at the [state], which
+  /// changes a little later.
+  Future<bool> pause();
+
+  /// Goes on after [pause], from where it stopped.
+  ///
+  /// Completes with `false` when the upload has ended or the SDK refuses. For
+  /// an upload that is not paused, iOS and macOS still say `true`. After
+  /// `true` the [state] of a paused upload is [StorageUploadRunning].
+  Future<bool> resume();
+
+  /// Stops the upload for good.
+  ///
+  /// Completes with whether the upload ended as [StorageUploadCancelled], and
+  /// with `false` when it was faster or goes on. A cancelled upload can still
+  /// leave the file on the server when its last byte had arrived already.
+  Future<bool> cancel();
 }
 
 /// What a [StorageUpload] is doing. `switch` over it.
@@ -61,8 +84,10 @@ sealed class StorageUploadState {
   String toString() {
     final name = switch (this) {
       StorageUploadRunning() => 'StorageUploadRunning',
+      StorageUploadPaused() => 'StorageUploadPaused',
       StorageUploadSucceeded() => 'StorageUploadSucceeded',
       StorageUploadFailed() => 'StorageUploadFailed',
+      StorageUploadCancelled() => 'StorageUploadCancelled',
     };
     final detail = _detail == null ? '' : ', $_detail';
     return '$name($bytesTransferred/$totalBytes$detail)';
@@ -73,6 +98,18 @@ sealed class StorageUploadState {
 final class StorageUploadRunning extends StorageUploadState {
   /// Creates the state, for example for a fake in a test.
   const StorageUploadRunning({
+    required super.bytesTransferred,
+    required super.totalBytes,
+  });
+
+  @override
+  bool get isFinal => false;
+}
+
+/// The upload waits for [StorageUpload.resume].
+final class StorageUploadPaused extends StorageUploadState {
+  /// Creates the state, for example for a fake in a test.
+  const StorageUploadPaused({
     required super.bytesTransferred,
     required super.totalBytes,
   });
@@ -114,6 +151,18 @@ final class StorageUploadFailed extends StorageUploadState {
 
   @override
   Object get _detail => error;
+
+  @override
+  bool get isFinal => true;
+}
+
+/// The upload was stopped, by [StorageUpload.cancel] or by the system.
+final class StorageUploadCancelled extends StorageUploadState {
+  /// Creates the state, for example for a fake in a test.
+  const StorageUploadCancelled({
+    required super.bytesTransferred,
+    required super.totalBytes,
+  });
 
   @override
   bool get isFinal => true;

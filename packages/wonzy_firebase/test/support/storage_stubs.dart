@@ -94,27 +94,37 @@ final class StubUpload {
 
   final _events = StreamController<TaskSnapshot>.broadcast(sync: true);
 
+  /// What `snapshot` says about the state.
+  TaskState snapshotState = TaskState.running;
+
+  /// The answers of the SDK to `pause`, `resume` and `cancel`.
+  Future<bool> Function() onPause = () async => true;
+  Future<bool> Function() onResume = () async => true;
+  Future<bool> Function() onCancel = () async => true;
+
+  /// What the SDK was asked to do, in this order.
+  final requests = <String>[];
+
   /// Whether anybody still listens to the SDK.
   bool get hasListener => _events.hasListener;
 
+  /// Sends a snapshot and leaves the stream open.
+  void send(TaskState state, [int bytesTransferred = 0, int totalBytes = 0]) =>
+      _events.add(
+        StubTaskSnapshot(
+          state,
+          bytesTransferred: bytesTransferred,
+          totalBytes: totalBytes,
+        ),
+      );
+
   /// Sends progress.
-  void progress(int bytesTransferred, int totalBytes) => _events.add(
-    StubTaskSnapshot(
-      TaskState.running,
-      bytesTransferred: bytesTransferred,
-      totalBytes: totalBytes,
-    ),
-  );
+  void progress(int bytesTransferred, int totalBytes) =>
+      send(TaskState.running, bytesTransferred, totalBytes);
 
   /// Ends the upload well.
   void succeed({int totalBytes = 0}) {
-    _events.add(
-      StubTaskSnapshot(
-        TaskState.success,
-        bytesTransferred: totalBytes,
-        totalBytes: totalBytes,
-      ),
-    );
+    send(TaskState.success, totalBytes, totalBytes);
     end();
   }
 
@@ -140,4 +150,21 @@ final class _StubUploadTask extends Fake implements UploadTask {
 
   @override
   Stream<TaskSnapshot> get snapshotEvents => _upload._events.stream;
+
+  @override
+  TaskSnapshot get snapshot => StubTaskSnapshot(_upload.snapshotState);
+
+  @override
+  Future<bool> pause() => _ask('pause', _upload.onPause);
+
+  @override
+  Future<bool> resume() => _ask('resume', _upload.onResume);
+
+  @override
+  Future<bool> cancel() => _ask('cancel', _upload.onCancel);
+
+  Future<bool> _ask(String request, Future<bool> Function() answer) {
+    _upload.requests.add(request);
+    return answer();
+  }
 }
