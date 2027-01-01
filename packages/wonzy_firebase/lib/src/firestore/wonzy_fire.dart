@@ -80,6 +80,17 @@ final class FireCache {
 /// ```dart
 /// final fire = WonzyFire(FirebaseFirestore.instance);
 /// ```
+///
+/// For several databases or Firebase apps, create one for each:
+///
+/// ```dart
+/// final archive = WonzyFire(
+///   FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'archive'),
+/// );
+/// ```
+///
+/// They share nothing. So their settings can differ, and a batch or a
+/// transaction of one takes no collection of the other.
 final class WonzyFire {
   /// Wraps [nativeFirestore].
   ///
