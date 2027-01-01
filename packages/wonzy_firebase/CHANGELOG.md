@@ -2,12 +2,14 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+0.8.0 is the first version on pub.dev. The ones below it were steps in the repository.
+
 ## 1.0.0 (Unreleased)
 
 The API of 0.8.0 is stable: a breaking change needs version 2.0.0. What is marked
 `@experimental` is not part of that promise.
 
-## 0.8.0 (Unreleased)
+## 0.8.0 (2027-01-01)
 
 ### Added
 
@@ -38,7 +40,7 @@ The API of 0.8.0 is stable: a breaking change needs version 2.0.0. What is marke
 - Signing in with a provider, a phone number or a second factor is `@experimental` until it was
   tried on devices.
 
-## 0.7.0 (Unreleased)
+## 0.7.0 (not published)
 
 ### Added
 
@@ -53,7 +55,7 @@ The API of 0.8.0 is stable: a breaking change needs version 2.0.0. What is marke
 - The package depends on `cloud_functions`, `firebase_remote_config` and `firebase_core`.
 - The result types are in the package `wonzy_firebase_core`. The imports stay the same.
 
-## 0.6.0 (Unreleased)
+## 0.6.0 (not published)
 
 ### Added
 
@@ -65,7 +67,7 @@ The API of 0.8.0 is stable: a breaking change needs version 2.0.0. What is marke
 
 - The package depends on `firebase_storage`.
 
-## 0.5.0 (Unreleased)
+## 0.5.0 (not published)
 
 ### Added
 
@@ -79,7 +81,7 @@ The API of 0.8.0 is stable: a breaking change needs version 2.0.0. What is marke
 
 - The package depends on `firebase_auth`.
 
-## 0.4.0 (Unreleased)
+## 0.4.0 (not published)
 
 ### Added
 
@@ -87,7 +89,7 @@ The API of 0.8.0 is stable: a breaking change needs version 2.0.0. What is marke
   wait, and a device that goes offline.
 - Guides to move an app from `cloud_firestore` and from `cloud_firestore_odm`.
 
-## 0.3.0 (Unreleased)
+## 0.3.0 (not published)
 
 ### Added
 
@@ -118,7 +120,7 @@ The API of 0.8.0 is stable: a breaking change needs version 2.0.0. What is marke
 - `get(id, refresh: true)` is now `get(id, policy: ReadPolicy.serverOnly)`, and
   fails offline instead of returning what the cache has.
 
-## 0.2.0 (Unreleased)
+## 0.2.0 (not published)
 
 ### Added
 
@@ -127,7 +129,7 @@ The API of 0.8.0 is stable: a breaking change needs version 2.0.0. What is marke
 - `ListFieldRef`, `MapFieldRef`, and changes that fit the type of the field: `increment`,
   `arrayUnion`, `arrayRemove` and `serverTimestamp`.
 
-## 0.1.0 (Unreleased)
+## 0.1.0 (not published)
 
 ### Added
 
