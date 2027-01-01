@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart'
     show AggregateQuerySnapshot;
+import 'package:fake_async/fake_async.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/firestore.dart';
@@ -83,10 +84,7 @@ void main() {
       things = CollectionRef<String>(
         WonzyFire(
           StubFirestore(onCollection: () => native),
-          config: const FireConfig(
-            readTimeout: Duration(milliseconds: 1),
-            retry: RetryPolicy.none,
-          ),
+          config: const FireConfig(retry: RetryPolicy.none),
         ),
         path: 'things',
         fromDoc: (doc) => doc.id,
@@ -119,19 +117,25 @@ void main() {
       });
     }
 
-    test('without an answer fails: the cache does not count', () async {
+    test('without an answer fails: the cache does not count', () {
       onAggregate = () => Completer<Never>().future;
 
-      final results = <FirestoreResult<Object?>>[
-        await things.count(),
-        await things.sum((f) => f['size'].asNumber),
-        await things.average((f) => f['size'].asNumber),
-      ];
+      fakeAsync((async) {
+        List<FirestoreResult<Object?>>? results;
+        unawaited(
+          Future.wait<FirestoreResult<Object?>>([
+            things.count(),
+            things.sum((f) => f['size'].asNumber),
+            things.average((f) => f['size'].asNumber),
+          ]).then((value) => results = value),
+        );
+        async.elapse(const FireConfig().readTimeout);
 
-      expect(
-        results.map((result) => result.errorOrNull?.code),
-        everyElement(FirestoreErrorCode.timeout),
-      );
+        expect(
+          results?.map((result) => result.errorOrNull?.code),
+          List.filled(3, FirestoreErrorCode.timeout),
+        );
+      });
     });
 
     test('offline fails', () async {

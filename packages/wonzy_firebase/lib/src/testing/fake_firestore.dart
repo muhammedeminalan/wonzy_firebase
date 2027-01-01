@@ -31,8 +31,7 @@ part 'fake_writes.dart';
 ///
 /// - Security Rules are right. Test them with the emulator.
 /// - an index is missing. Only a real project does.
-/// - two filters cannot be in one query, such as two of `contains`. The SDK
-///   does, when the app runs in debug mode.
+/// - a document is too large, or a field has a name that Firestore reserves.
 ///
 /// [disableNetwork] takes the device offline, and [onRequest] makes calls fail
 /// or wait.
@@ -50,7 +49,7 @@ final class FakeFirestore implements FirebaseFirestore {
   /// Return `null` to let it pass, or the code with which it fails:
   ///
   /// ```dart
-  /// db.onRequest = (request) => request.path.startsWith('admins/')
+  /// db.onRequest = (request) => request.path.split('/').first == 'admins'
   ///     ? FirestoreErrorCode.permissionDenied
   ///     : null;
   /// ```
@@ -63,6 +62,15 @@ final class FakeFirestore implements FirebaseFirestore {
   /// of a document that does not exist is not asked for, because it fails
   /// anyway.
   ///
+  /// As in the SDK, a write only fails with a code that is final, such as
+  /// [FirestoreErrorCode.permissionDenied]. With one that can pass, such as
+  /// [FirestoreErrorCode.unavailable], it stays in the queue. It is sent again
+  /// with the next write, by [enableNetwork] and by [waitForPendingWrites]. A
+  /// transaction tries five times.
+  ///
+  /// Also as in the SDK, a read that is [FirestoreErrorCode.unavailable] uses
+  /// the cache, and a stream goes on with it until [enableNetwork] is called.
+  ///
   /// [FirestoreErrorCode.timeout], [FirestoreErrorCode.parse] and
   /// [FirestoreErrorCode.abortedByCaller] never come from a server. They throw
   /// an [ArgumentError].
@@ -70,8 +78,9 @@ final class FakeFirestore implements FirebaseFirestore {
 
   final _server = <String, Json>{};
 
-  /// The paths about which the device knows what the server has.
-  final _known = <String>{};
+  /// What the device has last seen of each path. `null` means that there was
+  /// no document.
+  final _cache = <String, Json?>{};
 
   /// The writes that the server has not answered, oldest first.
   final _queue = <_Write>[];
@@ -80,9 +89,23 @@ final class FakeFirestore implements FirebaseFirestore {
 
   bool _isOnline = true;
   bool _isSending = false;
+
+  /// Counts how often the network was lost, because an answer to a request
+  /// from before must not count.
+  int _connection = 0;
   int _idCount = 0;
 
   Timestamp get _now => Timestamp.fromDate(_clock());
+
+  /// Looks like an id of the SDK, with 20 letters and digits.
+  ///
+  /// The same in every run, so that a failing test fails again. But not in the
+  /// order of creation, so that a test sees when a query has no `orderBy`.
+  String _newId() {
+    // An odd number below 2^32 makes every result different.
+    final mixed = ++_idCount * 2654435761 % 4294967296;
+    return 'fake${mixed.toRadixString(36).padLeft(16, '0')}';
+  }
 
   /// Takes the device offline.
   ///
@@ -91,6 +114,8 @@ final class FakeFirestore implements FirebaseFirestore {
   @override
   Future<void> disableNetwork() async {
     _isOnline = false;
+    _connection++;
+    _isSending = false;
     for (final listener in [..._listeners]) {
       listener.disconnect();
     }
@@ -101,21 +126,26 @@ final class FakeFirestore implements FirebaseFirestore {
   /// Use [waitForPendingWrites] to wait for them.
   @override
   Future<void> enableNetwork() async {
-    if (_isOnline) return;
+    final wasOnline = _isOnline;
     _isOnline = true;
     unawaited(_sendQueue());
     for (final listener in [..._listeners]) {
-      unawaited(listener.connect());
+      if (!wasOnline || listener.isUnreachable) unawaited(listener.connect());
     }
   }
 
   /// Waits until the server has answered every write that waits now.
+  ///
+  /// Sends them again when the server could not take them before.
   @override
-  Future<void> waitForPendingWrites() => Future.wait([
-    for (final write in _queue)
-      // Its caller hears of the error.
-      write.settled.future.catchError((Object _) {}),
-  ]);
+  Future<void> waitForPendingWrites() {
+    unawaited(_sendQueue());
+    return Future.wait([
+      for (final write in _queue)
+        // Its caller hears of the error.
+        write.settled.future.catchError((Object _) {}),
+    ]);
+  }
 
   @override
   CollectionReference<Json> collection(String collectionPath) {
@@ -165,8 +195,20 @@ final class FakeFirestore implements FirebaseFirestore {
       final transaction = _FakeTransaction(this);
       final result = await transactionHandler(transaction);
       if (!_isOnline) throw _exception(FirestoreErrorCode.unavailable);
-      if (await _apply(transaction._changes, reads: transaction._reads)) {
-        return result;
+      transaction._check();
+      try {
+        if (await _apply(transaction._changes, reads: transaction._reads)) {
+          return result;
+        }
+      } on FirebaseException catch (error) {
+        final isFinal =
+            _isFinal(error) &&
+            !const {
+              'already-exists',
+              'failed-precondition',
+            }.contains(error.code);
+        if (isFinal || attempt == maxAttempts) rethrow;
+        continue;
       }
       if (attempt == maxAttempts) throw _exception(FirestoreErrorCode.aborted);
     }
@@ -182,8 +224,9 @@ final class FakeFirestore implements FirebaseFirestore {
   /// with the writes that wait.
   Iterable<FoundDoc> _view({required bool isFromCache}) {
     final docs = <String, FoundDoc>{
-      for (final MapEntry(key: path, value: fields) in _server.entries)
-        if (!isFromCache || _known.contains(path))
+      for (final MapEntry(key: path, value: fields)
+          in (isFromCache ? _cache : _server).entries)
+        if (fields != null)
           path: (path: path, fields: fields, isPending: false),
     };
     for (final write in _queue) {
@@ -207,12 +250,27 @@ final class FakeFirestore implements FirebaseFirestore {
   /// Whether the device knows that the document at [path] exists, or that it
   /// does not.
   bool _isKnown(String path) =>
-      _known.contains(path) ||
+      _cache.containsKey(path) ||
       _queue.any(
         (write) => write.changes.any(
           (change) => change.path == path && !change.isUpdate,
         ),
       );
+
+  /// Updates the cache after the server has answered a query: with the
+  /// documents that it has found, and with those that it does not find any
+  /// more.
+  void _remember(QueryParts query) {
+    for (final docs in [_server, _cache]) {
+      final found = query.run([
+        for (final MapEntry(key: path, value: fields) in docs.entries)
+          if (fields != null) (path: path, fields: fields, isPending: false),
+      ]);
+      for (final (:path, fields: _, isPending: _) in found) {
+        _cache[path] = _server[path];
+      }
+    }
+  }
 
   Future<void> _ask(FakeRequest request) async {
     final code = await onRequest?.call(request);
@@ -227,8 +285,12 @@ final class FakeFirestore implements FirebaseFirestore {
     final GetOptions(:source, serverTimestampBehavior: times) =
         options ?? const GetOptions();
     if (source != Source.cache && _isOnline) {
-      await ask();
-      if (_isOnline) return read(isFromCache: false, times: times);
+      try {
+        await ask();
+        if (_isOnline) return read(isFromCache: false, times: times);
+      } on FirebaseException catch (error) {
+        if (!_isUnavailable(error)) rethrow;
+      }
     }
     if (source == Source.server) {
       throw _exception(FirestoreErrorCode.unavailable);
@@ -275,15 +337,18 @@ final class FakeFirestore implements FirebaseFirestore {
   }
 
   Future<void> _sendQueue() async {
-    if (_isSending) return;
+    if (_isSending || !_isOnline) return;
     _isSending = true;
-    while (_isOnline && _queue.isNotEmpty) {
+    final connection = _connection;
+    while (_queue.isNotEmpty) {
       final write = _queue.first;
       try {
         // Without an answer the write stays in the queue.
-        if (!await _apply(write.changes, isInQueue: true)) continue;
+        if (!await _apply(write.changes, isInQueue: true)) return;
         write.settled.complete();
       } on Object catch (error, stackTrace) {
+        if (connection != _connection) return;
+        if (error is FirebaseException && !_isFinal(error)) break;
         write.settled.completeError(error, stackTrace);
         _queue.remove(write);
         _tellListeners();
@@ -291,6 +356,17 @@ final class FakeFirestore implements FirebaseFirestore {
     }
     _isSending = false;
   }
+
+  /// Whether the SDK gives up after [error]. It tries again after the others,
+  /// see `Datastore::IsPermanentWriteError` in the SDK of Apple platforms.
+  static bool _isFinal(FirebaseException error) => !const {
+    'aborted',
+    'cancelled',
+    'resource-exhausted',
+    'unauthenticated',
+    'unavailable',
+    'unknown',
+  }.contains(error.code);
 
   /// Lets the server do all of [changes], or none.
   ///
@@ -301,6 +377,7 @@ final class FakeFirestore implements FirebaseFirestore {
     Map<String, Json?> reads = const {},
     bool isInQueue = false,
   }) async {
+    final connection = _connection;
     while (true) {
       final before = {
         for (final change in changes) change.path: _server[change.path],
@@ -330,7 +407,7 @@ final class FakeFirestore implements FirebaseFirestore {
           ),
         );
       }
-      if (!_isOnline || isStale(reads)) return false;
+      if (connection != _connection || isStale(reads)) return false;
       // Another write was faster, so the result would be wrong.
       if (isStale(before)) continue;
       for (final MapEntry(key: path, value: fields) in after.entries) {
@@ -341,7 +418,7 @@ final class FakeFirestore implements FirebaseFirestore {
         }
       }
       if (isInQueue) {
-        _known.addAll(after.keys);
+        _cache.addAll(after);
         _queue.removeAt(0);
       }
       _tellListeners();
@@ -349,6 +426,10 @@ final class FakeFirestore implements FirebaseFirestore {
     }
   }
 }
+
+/// Whether the SDK uses its cache after [error], as it does offline.
+bool _isUnavailable(Object error) =>
+    error is FirebaseException && error.code == 'unavailable';
 
 FirebaseException _exception(FirestoreErrorCode code, [Object? about]) =>
     FirebaseException(
