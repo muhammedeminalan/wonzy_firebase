@@ -53,6 +53,9 @@ dev_dependencies:
   firebase_app_check: ">=0.4.8 <0.6.0"
   # Lets a test see the proof of a second factor, which firebase_auth keeps private.
   firebase_auth_platform_interface: ^9.0.7
+  # Only for the code of doc/crashlytics.md, like firebase_app_check. 5.4.0 needs the
+  # same firebase_core as the lower bounds above.
+  firebase_crashlytics: ">=5.4.0 <7.0.0"
   # For Remote Config, like the one for functions above.
   firebase_remote_config_platform_interface: ^3.0.7
   flutter_test:
