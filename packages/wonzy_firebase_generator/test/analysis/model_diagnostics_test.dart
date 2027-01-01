@@ -579,6 +579,74 @@ class Named implements Shape {
 }
 ''',
   };
+
+  for (final (names, constructors) in [
+    (
+      'a `Shape` or a `Named`',
+      '''
+  const Shape({required this.id});
+  const factory Shape.named({required String id, String label}) = Named;
+''',
+    ),
+    (
+      'a `Shape` or a `Named`',
+      '''
+  const factory Shape.named({required String id, String label}) = Named;
+  factory Shape({required String id}) => Shape._(id: id);
+  const Shape._({required this.id});
+''',
+    ),
+    (
+      'a `Shape` or a `p.Shape`',
+      '''
+  const Shape({required this.id});
+  const factory Shape.other({required String id}) = p.Shape;
+''',
+    ),
+    (
+      'a `p.Shape` or a `Named`',
+      '''
+  const factory Shape({required String id}) = p.Shape.round;
+  const factory Shape.named({required String id, String label}) = Named.big;
+''',
+    ),
+  ]) {
+    test('a class that can be $names:\n$constructors', () async {
+      await expectInvalid(
+        '''
+@FireCollection('shapes')
+class Shape {
+$constructors
+  final String id;
+}
+class Named extends Shape {
+  const Named({required super.id, this.label = ''});
+  const Named.big({required super.id, this.label = 'big'});
+  final String label;
+}
+''',
+        imports: "import 'shapes.dart' as p;",
+        others: {
+          'app|lib/shapes.dart': '''
+import 'club.dart' as club;
+class Shape implements club.Shape {
+  const Shape({required this.id});
+  const Shape.round({required this.id});
+  final String id;
+}
+''',
+        },
+        problem:
+            'Shape can be $names, but only the fields of its unnamed '
+            'constructor would be stored.',
+        fix:
+            'Use one class with the fields of all variants, and an enum that '
+            'tells which one it is.',
+        element: 'Shape',
+      );
+    });
+  }
+
   for (final MapEntry(key: label, value: declarations) in unions.entries) {
     test('a class of $label with several variants', () async {
       await expectInvalid(

@@ -20,6 +20,8 @@ void main() {
       'models/club_post',
       'models/everything',
       'models/message',
+      'models/movie',
+      'models/movie_collection',
       'models/order',
       'models/place',
       'models/profile',

@@ -1,15 +1,32 @@
 import 'package:analyzer/dart/element/element.dart';
 import 'package:wonzy_firebase_generator/src/analysis/annotation_reader.dart';
+import 'package:wonzy_firebase_generator/src/specs.dart';
 
 /// What the generated part of [library] can name.
 ///
 /// A part has no imports of its own, so it sees what its library imports.
 final class LibraryScope {
   /// Looks up names in [library].
-  const LibraryScope(this.library);
+  LibraryScope(this.library);
 
   /// The library that the generated code becomes a part of.
   final LibraryElement library;
+
+  /// The names that are generated in [library], each with its model. They hide
+  /// what is imported without a prefix.
+  late final Map<String, String> generatedNames = {
+    for (final element in library.classes)
+      for (final (annotation, isCollection) in const [
+        (FireAnnotation.collection, true),
+        (FireAnnotation.model, false),
+      ])
+        if (annotation.valueOn(element) != null)
+          for (final name in generatedNamesOf(
+            element.displayName,
+            isCollection: isCollection,
+          ))
+            name: element.displayName,
+  };
 
   LibraryFragment get _fragment => library.firstFragment;
 
@@ -18,10 +35,12 @@ final class LibraryScope {
 
   /// How the library writes [element], such as `Color` or `ui.Color`.
   ///
-  /// Empty when the library does not import it.
+  /// Empty when the library does not import it, or generated code hides it.
   Iterable<ScopedName> namesOf(Element element) sync* {
     final name = element.displayName;
-    if (lookup(name) == element) yield ScopedName._(this, element, null);
+    if (lookup(name) == element && !generatedNames.containsKey(name)) {
+      yield ScopedName._(this, element, null);
+    }
     for (final prefix in _fragment.prefixes) {
       if (prefix.scope.lookup(name).getter != element) continue;
       yield ScopedName._(this, element, prefix);

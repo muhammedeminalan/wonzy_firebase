@@ -63,6 +63,22 @@ $_types
   return describe(specs.first.fields.single.type);
 }
 
+const _movieCollection = {
+  'app|lib/collection.dart': '''
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+part 'collection.g.dart';
+@FireModel()
+class MovieCollection { const MovieCollection(this.name); final String name; }
+typedef Next = MovieCollection;
+enum ShowFields { first, last }
+''',
+  'app|lib/collection.g.dart': '''
+part of 'collection.dart';
+class MovieCollectionFieldRef {}
+extension MovieCollectionFireModel on MovieCollection {}
+''',
+};
+
 void main() {
   test('the code of a type has import prefixes and no dynamic', () async {
     const codes = {
@@ -93,6 +109,58 @@ $_types
 ''');
 
       expect(codeOf(specs.first.fields.single.type), code);
+    }
+  });
+
+  group('an imported class with the name of a generated one', () {
+    for (final type in [
+      'MovieCollection?',
+      'Map<String, List<MovieCollection>>',
+      'Next',
+      'ShowFields',
+    ]) {
+      test('is a build error for the type $type', () async {
+        final isShow = type == 'ShowFields';
+        final name = isShow ? type : 'MovieCollection';
+        final model = isShow ? 'Show' : 'Movie';
+
+        await expectInvalid(
+          '''
+@FireCollection('movies')
+class Movie { const Movie(this.next); final $type next; }
+@FireCollection('shows')
+class Show { const Show(this.name); final String name; }
+''',
+          imports: "import 'collection.dart';",
+          others: _movieCollection,
+          problem:
+              'Movie.next needs the `$name` of package:app/collection.dart, '
+              'but this is also the name of a class that is generated for '
+              '$model.',
+          fix: 'Import `$name` with a prefix, or rename $model.',
+          element: 'next',
+        );
+      });
+    }
+
+    for (final import in [
+      '',
+      "import 'collection.dart';",
+      "import 'collection.dart' hide MovieCollection;",
+    ]) {
+      test('has a name with a prefix next to "$import"', () async {
+        final models = await specsOf(
+          '''
+@FireCollection('movies')
+class Movie { const Movie(this.next); final c.MovieCollection? next; }
+''',
+          imports: "$import import 'collection.dart' as c;",
+          others: _movieCollection,
+        );
+
+        final type = models.single.fields.single.type;
+        expect(describe(type), 'model c.MovieCollection?');
+      });
     }
   });
 
