@@ -444,6 +444,18 @@ void main() {
       expect((await a.get()).data(), {'n': 2});
     });
 
+    test('a transaction does not read after a write', () async {
+      final a = db.doc('things/a');
+      await expectLater(
+        db.runTransaction((transaction) async {
+          transaction.set(a, {'n': 1});
+          await transaction.get(a);
+        }),
+        throwsA(isA<AssertionError>()),
+      );
+      expect((await a.get()).exists, isFalse);
+    });
+
     test('a transaction needs the server', () async {
       await db.disableNetwork();
 
@@ -503,6 +515,14 @@ void main() {
     }
   });
 
+  test('a write that does not merge replaces the document', () async {
+    final a = db.doc('things/a');
+    await a.set({'n': 1, 'old': true});
+    await a.set({'n': 2}, SetOptions(merge: false));
+
+    expect((await a.get()).data(), {'n': 2});
+  });
+
   test('what is missing says so', () async {
     final a = db.doc('things/a');
     await a.set({'n': 1});
@@ -515,7 +535,7 @@ void main() {
         toFirestore: (_, _) => {},
       ),
       () => list.docs.single.get('n'),
-      () => db.batch().set(a, {'n': 1}, SetOptions(merge: true)),
+      () => db.batch().set(a, {'n': 1}, SetOptions(mergeFields: ['n'])),
     ]) {
       expect(call, throwsUnimplementedError);
     }

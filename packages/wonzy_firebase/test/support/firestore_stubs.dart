@@ -369,6 +369,9 @@ final class StubFirestore implements FirebaseFirestore {
   )?
   onTransaction;
 
+  /// What the code under test asked for last.
+  int? maxAttempts;
+
   final batches = <StubBatch>[];
   final _collections = FakeFirebaseFirestore();
 
@@ -388,7 +391,10 @@ final class StubFirestore implements FirebaseFirestore {
     TransactionHandler<T> transactionHandler, {
     Duration timeout = const Duration(seconds: 30),
     int maxAttempts = 5,
-  }) async => await onTransaction!(transactionHandler, timeout) as T;
+  }) async {
+    this.maxAttempts = maxAttempts;
+    return await onTransaction!(transactionHandler, timeout) as T;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

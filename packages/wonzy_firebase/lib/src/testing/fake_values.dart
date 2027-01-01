@@ -68,10 +68,11 @@ Json encodeFields(
   bool isInList = false,
 }) => {
   for (final MapEntry(:key, :value) in fields.entries)
-    _checkKey(key): encodeValue(value, time: time, isInList: isInList),
+    checkKey(key): encodeValue(value, time: time, isInList: isInList),
 };
 
-String _checkKey(Object? key) => key is String
+/// The name of a field. Throws an [ArgumentError] when it is not a text.
+String checkKey(Object? key) => key is String
     ? key
     : throw ArgumentError.value(key, 'key', 'a map needs texts as keys');
 
@@ -97,8 +98,19 @@ Object? applyFieldValue(
   // it returns is not exported.
   // ignore_for_file: avoid_dynamic_calls
   final dynamic delegate = FieldValuePlatform.getDelegate(value);
-  final type = (delegate.type as Enum).name;
-  final Object? operand = delegate.value;
+  final String type;
+  final Object? operand;
+  try {
+    type = (delegate.type as Enum).name;
+    operand = delegate.value;
+  } on Object {
+    throw StateError(
+      'This FieldValue comes from a ${delegate.runtimeType}, not from '
+      'cloud_firestore. The package fake_cloud_firestore replaces every '
+      'FieldValue as soon as a FakeFirebaseFirestore exists, so a test file '
+      'can use it or FakeFirestore, but not both.',
+    );
+  }
   // Not only when they are needed: a wrong one has to fail right away, and not
   // when the queue is sent.
   final items = operand is Iterable
