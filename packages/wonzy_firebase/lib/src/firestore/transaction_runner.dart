@@ -19,7 +19,7 @@ final class TransactionScope extends WriteScope {
 
   /// Only parses. It has no listener for errors, because what this scope throws
   /// ends the transaction, which reports it once.
-  static const _reader = FirestoreReader(FirestoreGuard(FireConfig()));
+  static final _reader = FirestoreReader(const FirestoreGuard(FireConfig()));
 
   final Transaction _transaction;
 
@@ -86,7 +86,7 @@ final class TransactionRunner {
   ) async {
     TransactionScope? last;
     var hasEnded = false;
-    final result = await _guard.transaction(() async {
+    final result = await _guard.once(() async {
       try {
         return await _db.runTransaction((transaction) async {
           if (hasEnded) throw TimeoutException('The caller does not wait.');

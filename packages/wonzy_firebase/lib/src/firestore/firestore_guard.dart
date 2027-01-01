@@ -34,10 +34,11 @@ final class FirestoreGuard {
     ),
   );
 
-  /// Runs a transaction, which needs the server: no cache and no queue.
+  /// Runs something a single time and without the cache as a second choice.
   ///
-  /// The SDK repeats the body itself, so this does not.
-  Future<FirestoreResult<T>> transaction<T>(Future<T> Function() run) async =>
+  /// For a transaction, whose body the SDK repeats itself, and for a read of
+  /// the cache.
+  Future<FirestoreResult<T>> once<T>(Future<T> Function() run) async =>
       _reported(await _readOnce(run, null));
 
   /// Runs a write that the SDK can queue.
