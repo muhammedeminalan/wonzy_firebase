@@ -24,8 +24,19 @@ LimitsSpec readLimits(ModelProperty property, TypeSpec type) {
     );
   }
   num? number(FireAnnotation rule) {
-    final value = rules[rule]?.getField('value');
-    return value?.toIntValue() ?? value?.toDoubleValue();
+    final annotation = rules[rule];
+    if (annotation == null) return null;
+    final value = annotation.getField('value');
+    final number = value?.toIntValue() ?? value?.toDoubleValue();
+    if (number != null) return number;
+    throw invalid(
+      element,
+      '$fullName has @${rule.className} with a value that is not known when '
+      'the code is generated.',
+      fix:
+          'Pass a number. A value such as `kIsWeb` is known only when the app '
+          'is compiled, and generated code does not exist yet.',
+    );
   }
 
   final limits = LimitsSpec(
@@ -43,10 +54,17 @@ LimitsSpec readLimits(ModelProperty property, TypeSpec type) {
       fix: 'Use a finite number, or remove the annotation.',
     );
   }
-  if (min != null && max != null && min > max) {
+  final isInteger = switch (type) {
+    ScalarTypeSpec(:final kind) => kind == ScalarKind.integer,
+    _ => false,
+  };
+  if (min != null &&
+      max != null &&
+      (isInteger ? min.ceil() > max.floor() : min > max)) {
     throw invalid(
       element,
-      '$fullName must be at least $min and at most $max, which no number is.',
+      '$fullName must be at least $min and at most $max, which no '
+      '${isInteger ? 'int' : 'number'} is.',
       fix: 'Correct @Min or @Max.',
     );
   }
@@ -71,6 +89,60 @@ void checkHasNoLimits(ModelProperty property) {
     fix: 'Remove the annotation. Only fields that the model stores have one.',
   );
 }
+
+/// Throws when a limit in [model] is at a place that nobody reads, so that it
+/// would be ignored without a word.
+///
+/// [properties] are what the generator reads: the fields, and the parameters of
+/// the unnamed constructor.
+void checkLimitPlaces(ClassElement model, List<ModelProperty> properties) {
+  final read = {for (final property in properties) property.name: property};
+  for (final variable in [
+    ...model.fields,
+    for (final constructor in model.constructors)
+      ...constructor.formalParameters,
+  ]) {
+    final property = read[variable.displayName];
+    if (variable == property?.parameter) continue;
+    final rule = variable is FieldElement
+        ? _unreadLimit(variable, property)
+        : _unreadLimit(variable, null);
+    if (rule == null) continue;
+    throw invalid(
+      variable,
+      '${model.name}.${variable.displayName} has @${rule.className} at a place '
+      'where it has no effect.',
+      fix: property == null
+          ? 'Remove it: the generator stores no field of this name.'
+          : 'Move it to the field, or to the unnamed constructor.',
+    );
+  }
+  for (final other in [
+    for (final type in model.allSupertypes) type.element,
+    for (final constructor in model.constructors)
+      ?constructor.redirectedConstructor?.enclosingElement,
+  ]) {
+    for (final field in other.fields) {
+      final property = read[field.displayName];
+      if (property == null) continue;
+      final rule = _unreadLimit(field, property);
+      if (rule == null) continue;
+      throw invalid(
+        property.element,
+        '${property.fullName} has no @${rule.className}, but the field of '
+        '${other.name} has one.',
+        fix: 'Repeat it here: only annotations of ${model.name} are read.',
+      );
+    }
+  }
+}
+
+/// The first limit of [element] that [property] does not have.
+FireAnnotation? _unreadLimit(Element element, ModelProperty? property) =>
+    FireAnnotation.rules
+        .where((rule) => !(property?.rules.containsKey(rule) ?? false))
+        .where((rule) => rule.valueOn(element) != null)
+        .firstOrNull;
 
 /// Whether a field of the `@FireModel()` class [model] has a limit, or a field
 /// of a model inside of it.

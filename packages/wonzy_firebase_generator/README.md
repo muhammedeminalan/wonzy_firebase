@@ -143,7 +143,11 @@ and the message names the field but not the value:
 - Checked are whole documents with every model in them, also in lists and maps, `set` in an
   update, and the models that `arrayUnion` adds.
 - Not checked are changes whose result only the server knows: a number after `increment`, and
-  the length of a list after `arrayUnion` or `arrayRemove`.
+  the length of a list after `arrayUnion` or `arrayRemove`. Neither is `delete()`, which removes
+  a `@NotEmpty()` field from the document.
+- A limit is a number that is known when the code is generated. A constant that depends on
+  `kDebugMode` or on `--dart-define` keeps the value that it has there, whatever the app is
+  compiled with.
 - `null` breaks no limit.
 - Documents that are older than a limit can be read, found and updated. Writing one as a whole
   fails until its values are right.
