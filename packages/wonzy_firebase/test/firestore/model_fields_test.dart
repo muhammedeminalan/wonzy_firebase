@@ -146,6 +146,13 @@ void main() {
     );
   });
 
+  test('a set of plain values is sent as a list', () {
+    final numbers = ListFieldRef<int, Set<int>>(const ['numbers']);
+
+    expect('${numbers.set({1, 2})}', 'numbers: [1, 2]');
+    expect('${numbers.isEqualTo({1, 2})}', 'numbers isEqualTo [1, 2]');
+  });
+
   test('a nullable list has no item null', () async {
     final field = ListFieldRef<int?, List<int?>?>(const [
       'tags',
