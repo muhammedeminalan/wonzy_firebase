@@ -1,12 +1,225 @@
 # wonzy_firebase
 
-A Flutter package, in development, that will add typed results, soft delete, pagination and
-offline-aware writes on top of `cloud_firestore`.
+Cloud Firestore for Flutter with typed results, soft delete, pages and writes that know
+about being offline. No exceptions to catch, no generator needed.
 
-> **In development.** There is no usable API yet and nothing is published on pub.dev.
+```dart
+final result = await clubs.softDelete(clubId, actorId: userId);
+```
 
-The [roadmap](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/docs/roadmap.md)
-lists what each version will contain.
+- **Typed results.** Every call returns a success or a failure with a code to switch on.
+- **Honest offline behaviour.** A queued write is not called saved. A document that is not in
+  the cache is not called missing.
+- **Soft delete.** Who and when are written, queries hide the document, `restore` brings it
+  back.
+- **Pages** that do not lose or repeat documents with equal sort values.
+- **Batches, transactions, streams and a memory cache** with the same typed collections.
+
+This is an early version: the API can change before 1.0. The
+[roadmap](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/docs/roadmap.md) says
+what comes next.
+
+## Quick start
+
+Add the package. Your app also needs `firebase_core` and a Firebase project, as described in
+the [Firebase documentation](https://firebase.google.com/docs/flutter/setup).
+
+```sh
+flutter pub add wonzy_firebase cloud_firestore firebase_core
+```
+
+Describe a collection once. Any model works, also one with `json_serializable` or `freezed`:
+
+```dart
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+```
+
+```dart
+class Club {
+  const Club({required this.name, this.id = '', this.members = 0});
+
+  final String id;
+  final String name;
+  final int members;
+}
+
+SoftDeleteCollectionRef<Club> clubsOf(WonzyFire fire) => SoftDeleteCollectionRef(
+  fire,
+  path: 'clubs',
+  fromDoc: (doc) => Club(
+    id: doc.id,
+    name: doc.data['name']! as String,
+    members: doc.data['members']! as int,
+  ),
+  toMap: (club) => {'name': club.name, 'members': club.members},
+);
+```
+
+Then use it:
+
+```dart
+final fire = WonzyFire(FirebaseFirestore.instance);
+final clubs = clubsOf(fire);
+```
+
+```dart
+final added = await clubs.add(const Club(name: 'Chess'));
+
+switch (await clubs.get(clubId)) {
+  case FireSuccess(data: final club?):
+    print(club.name);
+  case FireSuccess():
+    print('There is no such club.');
+  case FireFailure(:final error):
+    print('That did not work: ${error.code.name}');
+}
+```
+
+`CollectionRef` is the same without soft delete. `createdAt` and `updatedAt` are written for
+you; `MetaFields` renames them. A collection below a document names the ids in its path:
+`path: 'clubs/{clubId}/posts', ids: {'clubId': clubId}`.
+
+## Queries and pages
+
+```dart
+final query = clubs
+    .where((f) => f['members'].isGreaterThan(10))
+    .orderBy((f) => f['members'].descending());
+
+final list = await query.getList();
+
+final first = await query.getPage(limit: 20);
+final next = first.dataOrNull?.next;
+if (next != null) {
+  final second = await query.getPage(limit: 20, after: next);
+}
+```
+
+```dart
+final subscription = query.watchList().listen((event) {
+  switch (event) {
+    case FireSuccess(:final data):
+      showClubs(data);
+    case FireFailure(:final error):
+      showError(error);
+  }
+});
+```
+
+## Writes
+
+```dart
+final result = await clubs.update(
+  clubId,
+  (f) => [f['name'].set('Chess club'), f['members'].increment(1)],
+);
+
+switch (result) {
+  case FireSuccess(data: WriteReceipt(status: WriteStatus.confirmed)):
+    print('Saved.');
+  case FireSuccess(data: final receipt):
+    print('Saved on this device. It is sent when the device is online.');
+    final answer = await receipt.settled;
+    if (!answer.isSuccess) print('The server did not accept it.');
+  case FireFailure(:final error):
+    print('That did not work: ${error.code.name}');
+}
+```
+
+```dart
+await clubs.softDelete(clubId, actorId: userId);
+await clubs.restore(clubId);
+final trash = await clubs.onlyDeleted().getList();
+await clubs.hardDelete(clubId); // For good.
+```
+
+## Batches and transactions
+
+```dart
+await fire.runBatch((batch) {
+  clubs.inBatch(batch)
+    ..softDelete(oldId, actorId: userId)
+    ..update(newId, (f) => [f['members'].set(1)]);
+});
+
+final result = await fire.runTransaction((transaction) async {
+  final part = clubs.inTransaction(transaction);
+  final club = await part.get(clubId);
+  if (club == null) throw const TransactionAbort('There is no such club.');
+  if (club.members >= 30) throw const TransactionAbort('The club is full.');
+  part.update(clubId, (f) => [f['members'].set(club.members + 1)]);
+  return club.members + 1;
+});
+
+final reason = result.errorOrNull?.reason; // What was given to TransactionAbort.
+```
+
+## Errors
+
+`FirestoreError.code` is an enum, so a `switch` tells you when one is missing:
+`permissionDenied`, `notFound`, `unavailable`, `timeout`, `parse` and others. The original
+error and its stack are in `cause` and `stackTrace`. To report the unexpected ones:
+
+```dart
+final fire = WonzyFire(
+  FirebaseFirestore.instance,
+  config: FireConfig(
+    onUnexpectedError: (error) => report(error, error.stackTrace),
+  ),
+);
+```
+
+| When | You get |
+|---|---|
+| A document does not exist | Success with `null` |
+| The device is offline and the document is not in its cache | `unavailable` |
+| The server does not answer in time, and the cache has the document | The document of the cache |
+| A write is not confirmed in time | Success with `WriteStatus.queued` |
+| The server rejects a queued write later | A failure in `WriteReceipt.settled` |
+| One document of a list does not fit the model | `parse` with the path of the document |
+
+Reads are repeated when the server is unavailable. Writes never are, because they could be
+applied twice.
+
+## What it costs
+
+Firestore bills reads, so this matters:
+
+- `getPage` reads one document more than it shows, to know whether there is another page.
+  `PageProbe.optimistic` does not, but then the last page can be empty.
+- A collection with a `FireCache` keeps single documents in memory: reading one again is
+  free until a time limit, or until you write it.
+- Every listener of a stream pays for its own documents.
+
+## Limits
+
+- Soft delete is a convention of your app. Firestore does not know it: your Security Rules
+  have to enforce it, and other clients have to respect it.
+- A query that sorts a collection with soft delete needs an index, because it has a filter and
+  an order. The error message has a link that creates it.
+- A query does not find documents without the field `isDeleted`, such as those that were
+  written before you used this package. Reading them by id works.
+- A queued write is lost when the app ends before it is sent and the SDK has no persistence.
+  That is the default on the web.
+- After a timeout, a transaction may still be applied.
+- Firestore features that are not wrapped yet are available through `nativeQuery`,
+  `nativeReference` and `nativeFirestore`.
+
+## Compared with other packages
+
+Checked in January 2027. The
+[full table](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/docs/feature-matrix.md)
+has more packages, and what they do better.
+
+| | wonzy_firebase | `cloud_firestore` | `firestore_odm` |
+|---|---|---|---|
+| Failures | Typed results | Exceptions | Exceptions |
+| Soft delete | Yes | No | No |
+| Tells queued from confirmed writes | Yes | No | No |
+| Works without code generation | Yes | Yes | No |
+| Typed field names | Planned | No | Yes |
+| Aggregates, OR filters | Planned | Yes | Yes |
 
 ## Compatibility
 
@@ -18,6 +231,9 @@ lists what each version will contain.
 
 Recent versions of `cloud_firestore` need a newer Flutter than this. Pub picks the newest one
 that fits your SDK.
+
+The tests run against the Firestore emulator on macOS. Other platforms use the same Dart code,
+but are not tested automatically yet.
 
 ## License
 
