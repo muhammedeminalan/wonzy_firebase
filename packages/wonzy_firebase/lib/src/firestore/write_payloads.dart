@@ -74,12 +74,13 @@ final class WritePayloads {
   }
 }
 
-/// Converts what the SDK cannot store exactly: every [DateTime] becomes a
-/// [Timestamp], also inside lists and maps.
+/// Converts what the SDK cannot store or not exactly, also inside lists and
+/// maps: a [DateTime] becomes a [Timestamp] and an [Enum] becomes its name.
 ///
 /// The SDK accepts a [DateTime], but keeps only its milliseconds.
 Object? encodeValue(Object? value) => switch (value) {
   DateTime() => Timestamp.fromDate(value),
+  Enum() => value.name,
   Map<Object?, Object?>() => {
     for (final MapEntry(:key, :value) in value.entries) key: encodeValue(value),
   },

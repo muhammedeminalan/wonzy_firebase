@@ -121,6 +121,20 @@ void main() {
     });
   });
 
+  test('an enum is stored by its name', () {
+    expect(
+      plain.update({
+        'kind': WriteStatus.queued,
+        'kinds': [WriteStatus.confirmed],
+      }),
+      {
+        'kind': 'queued',
+        'kinds': ['confirmed'],
+        'updatedAt': serverTime,
+      },
+    );
+  });
+
   test('times keep their microseconds, also inside lists and maps', () {
     final time = DateTime.utc(2027, 1, 1, 0, 0, 0, 1, 2);
     final stored = Timestamp.fromDate(time);
