@@ -18,28 +18,36 @@ _Change _set(
   if (options != null) {
     throw UnimplementedError('FakeFirestore does not support SetOptions.');
   }
+  // The caller may change its map before the write is sent.
+  final fields = copyOf(data)! as Map<Object?, Object?>;
   return (
     path: ref.path,
     isUpdate: false,
-    apply: (_, time) => encodeFields(data! as Json, time: time),
+    apply: (_, time) => encodeFields(fields, time: time),
   );
 }
 
-_Change _update(DocumentReference<Object?> ref, Map<Object, Object?> data) => (
-  path: ref.path,
-  isUpdate: true,
-  apply: (before, time) => data.entries.fold<Json>(
-    before!,
-    (fields, entry) => writePath(
-      fields,
-      QueryParts.pathOf(entry.key)!,
-      (old) => switch (entry.value) {
-        final FieldValue value => applyFieldValue(value, old, time: time),
-        final value => encodeValue(value, time: time),
-      },
+_Change _update(DocumentReference<Object?> ref, Map<Object, Object?> data) {
+  final changes = [
+    for (final MapEntry(:key, :value) in data.entries)
+      (path: QueryParts.pathOf(key)!, value: copyOf(value)),
+  ];
+  return (
+    path: ref.path,
+    isUpdate: true,
+    apply: (before, time) => changes.fold<Json>(
+      before!,
+      (fields, change) => writePath(
+        fields,
+        change.path,
+        (old) => switch (change.value) {
+          final FieldValue value => applyFieldValue(value, old, time: time),
+          final value => encodeValue(value, time: time),
+        },
+      ),
     ),
-  ),
-);
+  );
+}
 
 _Change _delete(DocumentReference<Object?> ref) =>
     (path: ref.path, isUpdate: false, apply: (_, _) => null);
@@ -89,6 +97,18 @@ final class _FakeTransaction implements Transaction {
 
   /// What the server had when the transaction read it.
   final _reads = <String, Json?>{};
+
+  /// The SDK refuses this itself, because it cannot tell the server that there
+  /// was no document.
+  void _check() {
+    final written = <String>{};
+    for (final (:path, :isUpdate, apply: _) in _changes) {
+      if (!written.add(path) || !isUpdate) continue;
+      if (_reads.containsKey(path) && _reads[path] == null) {
+        throw _exception(FirestoreErrorCode.invalidArgument, path);
+      }
+    }
+  }
 
   @override
   Future<DocumentSnapshot<T>> get<T extends Object?>(
