@@ -25,12 +25,12 @@ typedef SentCall = ({
 
 /// Answers in the place of the native SDKs, below the Dart part of the plugin.
 class StubFunctionsPlatform extends FirebaseFunctionsPlatform {
-  StubFunctionsPlatform() : super(null, 'us-central1');
+  StubFunctionsPlatform() : _root = null, super(null, 'us-central1');
 
   StubFunctionsPlatform._(this._root, FirebaseApp? app, String region)
     : super(app, region);
 
-  StubFunctionsPlatform? _root;
+  final StubFunctionsPlatform? _root;
   static int _count = 0;
 
   /// What was sent, in order.
