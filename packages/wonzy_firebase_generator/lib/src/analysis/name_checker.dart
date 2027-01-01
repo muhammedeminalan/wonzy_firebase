@@ -51,7 +51,8 @@ void checkNames(
             'the name of the model.',
       );
     }
-    // Anything else that is imported is only hidden in this library.
+    // Anything else that is imported is only hidden in this library. The type
+    // of a field may still need it, which is checked there.
     if (!_isInRuntime(element)) continue;
     throw invalid(
       model,

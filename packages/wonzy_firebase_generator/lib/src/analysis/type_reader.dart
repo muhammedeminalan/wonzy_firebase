@@ -112,6 +112,14 @@ final class TypeReader {
   List<ScopedName> _namesOf(InterfaceElement element) {
     final names = _scope.namesOf(element).toList();
     if (names.isNotEmpty) return names;
+    if (_scope.generatedNames[element.displayName] case final model?) {
+      throw invalid(
+        this.element,
+        '$fieldName needs the `${element.name}` of ${element.library.uri}, but '
+        'this is also the name of a class that is generated for $model.',
+        fix: 'Import `${element.name}` with a prefix, or rename $model.',
+      );
+    }
     throw invalid(
       this.element,
       '$fieldName needs `${element.name}`, which its library does not import.',
