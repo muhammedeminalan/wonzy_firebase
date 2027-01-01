@@ -61,14 +61,11 @@ void main() {
 
     expect(emitWrite(strings, 'x'), 'x');
     expect(emitWrite(const MapTypeSpec(strings, isNullable: false), 'x'), 'x');
-    expect(
-      emitWrite(colors, 'x'),
-      r'x.map(($value) => EnumName($value).name).toList()',
-    );
+    expect(emitWrite(colors, 'x'), 'x.map(FireValueReader.nameOf).toList()');
     expect(
       emitWrite(const MapTypeSpec(colors, isNullable: true), 'x'),
       r'x?.map(($key, $value) => MapEntry($key, '
-      r'$value.map(($value) => EnumName($value).name).toList()))',
+      r'$value.map(FireValueReader.nameOf).toList()))',
     );
   });
 
@@ -79,7 +76,7 @@ void main() {
     );
     expect(
       emitWrite(const SetTypeSpec(_color, isNullable: true), 'x'),
-      r'x?.map(($value) => EnumName($value).name).toList()',
+      'x?.map(FireValueReader.nameOf).toList()',
     );
   });
 

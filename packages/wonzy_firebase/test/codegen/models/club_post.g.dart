@@ -23,10 +23,7 @@ ClubPost _$ClubPostFromDoc(FireDoc $doc) {
 
 Map<String, Object?> _$ClubPostToMap(ClubPost $model) => {
   'text': $model.text,
-  'sport': switch ($model.sport) {
-    final $value? => EnumName($value).name,
-    null => null,
-  },
+  'sport': FireValueReader.nameOf($model.sport),
   'createdAt': $model.createdAt,
   'isDeleted': $model.isDeleted,
 };
@@ -41,7 +38,7 @@ final class ClubPostFields extends TypedFields {
 
   /// [ClubPost.sport]
   FieldRef<Sport?> get sport =>
-      FieldRef(const ['sport'], encode: ($value) => EnumName($value!).name);
+      const FieldRef(['sport'], encode: FireValueReader.nameOf);
 
   /// [ClubPost.createdAt]
   FieldRef<DateTime?> get createdAt => const FieldRef(['createdAt']);

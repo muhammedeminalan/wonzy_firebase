@@ -1,5 +1,5 @@
 // The code of README.md, compiled and run. The last test fails when the README
-// has a block that is not in this file.
+// has a block that is not in this file or in the test of the generated code.
 //
 // The code prints and names things that it does not use, as examples do.
 // ignore_for_file: avoid_print, unused_local_variable
@@ -191,7 +191,11 @@ void main() {
   test('every block of the README is in this file', () {
     String withoutSpaces(String text) => text.replaceAll(RegExp(r'\s'), '');
     final here = withoutSpaces(
-      File('test/readme_test.dart').readAsStringSync(),
+      [
+        'test/readme_test.dart',
+        'test/codegen/design/club.dart',
+        'test/codegen/design/design_test.dart',
+      ].map((path) => File(path).readAsStringSync()).join(),
     );
     final blocks = RegExp(r'```dart\n(.*?)```', dotAll: true)
         .allMatches(File('README.md').readAsStringSync())
