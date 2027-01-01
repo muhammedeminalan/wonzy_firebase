@@ -50,6 +50,7 @@ ALL_LIBRARIES=.dart_tool/all_libraries_test.dart
 import_all_libraries() {
   local file package
   package="$(basename "$PWD")"
+  rm -rf coverage # Results of earlier runs would be merged into the new ones.
   mkdir -p .dart_tool
   {
     find lib -name '*.dart' | sort | while read -r file; do
