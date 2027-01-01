@@ -90,10 +90,59 @@ base class FieldRef<V> {
       _condition(_Operator.isNotIn, values.map(_stored).toList());
 
   /// Smallest value first. Documents without the field are left out.
-  FireOrder ascending() => FireOrder._(this, isDescending: false);
+  ///
+  /// The result can begin at a value, or right after it, and end at a value,
+  /// or right before it:
+  ///
+  /// ```dart
+  /// // Every name that begins with "Iz".
+  /// clubs.orderBy(
+  ///   (c) => c.name.ascending(startAt: 'Iz', endAt: 'Iz\uf8ff'),
+  /// )
+  /// ```
+  ///
+  /// With several orders, the values of all of them make up one position in the
+  /// list. So an order can only have a bound when every order before it has the
+  /// same one. Otherwise the query fails with
+  /// [FirestoreErrorCode.invalidArgument]. A `null` is no bound.
+  FireOrder ascending({V? startAt, V? startAfter, V? endAt, V? endBefore}) =>
+      _order(
+        isDescending: false,
+        startAt: startAt,
+        startAfter: startAfter,
+        endAt: endAt,
+        endBefore: endBefore,
+      );
 
   /// Largest value first. Documents without the field are left out.
-  FireOrder descending() => FireOrder._(this, isDescending: true);
+  ///
+  /// The bounds are those of [ascending], in this direction: the result starts
+  /// at the larger value.
+  FireOrder descending({V? startAt, V? startAfter, V? endAt, V? endBefore}) =>
+      _order(
+        isDescending: true,
+        startAt: startAt,
+        startAfter: startAfter,
+        endAt: endAt,
+        endBefore: endBefore,
+      );
+
+  FireOrder _order({
+    required bool isDescending,
+    required V? startAt,
+    required V? startAfter,
+    required V? endAt,
+    required V? endBefore,
+  }) => FireOrder._(
+    this,
+    isDescending: isDescending,
+    bounds: {
+      _Bound.startAt: ?_stored(startAt),
+      _Bound.startAfter: ?_stored(startAfter),
+      _Bound.endAt: ?_stored(endAt),
+      _Bound.endBefore: ?_stored(endBefore),
+    },
+  );
 
   /// Replaces the value.
   FieldChange set(V value) => FieldChange._(this, _stored(value));
@@ -389,14 +438,55 @@ final class _Condition extends FireFilter {
   String toString() => '$_field ${_operator.name} $_value';
 }
 
+/// Where the sorted documents begin or end.
+enum _Bound {
+  startAt,
+  startAfter,
+  endAt,
+  endBefore;
+
+  /// Narrows [query], which is sorted by [orders], to their bounds.
+  static Query<Json> applyAll(List<FireOrder> orders, Query<Json> query) {
+    bool has(_Bound bound) => orders.any((o) => o._bounds.containsKey(bound));
+    if (has(startAt) && has(startAfter) || has(endAt) && has(endBefore)) {
+      // The SDK would drop one of them.
+      throw _invalid(
+        'The orders mix a bound "at" with one "after" or "before".',
+      );
+    }
+    return values.where(has).fold(query, (query, bound) {
+      final position = [for (final order in orders) order._bounds[bound]];
+      final missing = position.indexOf(null);
+      if (missing != -1 && position.skip(missing).any((v) => v != null)) {
+        throw _invalid(
+          'The order by "${orders[missing]._field}" has no ${bound.name}, '
+          'but a later one has.',
+        );
+      }
+      final cursor = position.nonNulls;
+      return switch (bound) {
+        startAt => query.startAt(cursor),
+        startAfter => query.startAfter(cursor),
+        endAt => query.endAt(cursor),
+        endBefore => query.endBefore(cursor),
+      };
+    });
+  }
+}
+
 /// A sort order. Create it from a [FieldRef].
 @immutable
 final class FireOrder {
-  const FireOrder._(this._field, {required bool isDescending})
-    : _isDescending = isDescending;
+  const FireOrder._(
+    this._field, {
+    required bool isDescending,
+    Map<_Bound, Object> bounds = const {},
+  }) : _isDescending = isDescending,
+       _bounds = bounds;
 
   final FieldRef<Object?> _field;
   final bool _isDescending;
+  final Map<_Bound, Object> _bounds;
 
   Query<Json> _applyTo(Query<Json> query) =>
       query.orderBy(_field._path, descending: _isDescending);

@@ -76,6 +76,31 @@ final class RecordingCollection implements CollectionReference<Json> {
   Query<Json> limit(int limit) => this;
 
   @override
+  Query<Json> limitToLast(int limit) {
+    calls.add('last $limit');
+    return this;
+  }
+
+  @override
+  Query<Json> startAt(Iterable<Object?> values) => _bound('startAt', values);
+
+  @override
+  Query<Json> startAfter(Iterable<Object?> values) =>
+      _bound('startAfter', values);
+
+  @override
+  Query<Json> endAt(Iterable<Object?> values) => _bound('endAt', values);
+
+  @override
+  Query<Json> endBefore(Iterable<Object?> values) =>
+      _bound('endBefore', values);
+
+  Query<Json> _bound(String name, Iterable<Object?> values) {
+    calls.add('$name ${values.join(', ')}');
+    return this;
+  }
+
+  @override
   AggregateQuery count() => StubAggregateQuery(onAggregate!);
 
   @override
