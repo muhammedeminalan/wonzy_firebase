@@ -73,6 +73,106 @@ class Club { const Club(this.name); final String name; }
     });
   }
 
+  const taken = {
+    'abstract final class ClubFields { static const name = "name"; }':
+        'ClubFields',
+    'typedef ClubCollection = List<Club>;': 'ClubCollection',
+    'extension ClubWonzyFire on Club {}': 'ClubWonzyFire',
+    r'void _$ClubFromDoc() {}': r'_$ClubFromDoc',
+    r'const _$ClubToMap = 1;': r'_$ClubToMap',
+    'class PlaceFieldRef {}': 'PlaceFieldRef',
+    'extension PlaceFireModel on Place {}': 'PlaceFireModel',
+    r'void _$PlaceFromMap() {}': r'_$PlaceFromMap',
+  };
+  for (final MapEntry(key: declaration, value: name) in taken.entries) {
+    test('the name of generated code in "$declaration"', () async {
+      final model = name.contains('Club') ? 'Club' : 'Place';
+
+      await expectInvalid(
+        '''
+$declaration
+@FireCollection('clubs')
+class Club { const Club(this.name); final String name; }
+@FireModel()
+class Place { const Place(this.city); final String city; }
+''',
+        problem:
+            'The library of $model has `$name` already, which is the name of '
+            'generated code.',
+        fix:
+            'Rename it, or rename $model: generated names start with the name '
+            'of the model.',
+        element: model,
+      );
+    });
+  }
+
+  const reserved = {
+    'Typed': ('FireCollection("a")', 'TypedFields'),
+    'Meta': ('FireCollection("a")', 'MetaFields'),
+    'Fire': ('FireCollection("a")', 'FireCollection'),
+    'List': ('FireModel()', 'ListFieldRef'),
+  };
+  for (final MapEntry(key: model, value: (annotation, name))
+      in reserved.entries) {
+    test('a model called $model', () async {
+      await expectInvalid(
+        '@$annotation class $model { const $model(this.x); final int x; }',
+        problem:
+            '`$name` would be generated for $model, but wonzy_firebase has '
+            'this name already.',
+        fix: 'Rename $model.',
+        element: model,
+      );
+    });
+  }
+
+  for (final (name, owner) in [
+    ('Map', 'dart:core'),
+    ('MapEntry', 'dart:core'),
+    ('FieldRef', 'wonzy_firebase'),
+    ('FireDoc', 'wonzy_firebase'),
+  ]) {
+    for (final isModel in [true, false]) {
+      test('${isModel ? 'a model' : 'another class'} called $name', () async {
+        final model = isModel ? name : 'Club';
+
+        await expectInvalid(
+          '''
+@FireModel()
+class $model { const $model(this.x); final int x; }
+${isModel ? '' : 'class $name {}'}
+''',
+          problem:
+              'Generated code needs the `$name` of $owner, but in the library '
+              'of $model this name means something else.',
+          fix: 'Rename the other `$name`, or import it with a prefix.',
+          element: model,
+        );
+      });
+    }
+  }
+
+  test('an import that hides a name of generated code', () async {
+    await expectLater(
+      specsOfLibrary('''
+import 'package:wonzy_firebase/wonzy_firebase.dart' hide FieldRef;
+@FireModel()
+class Club { const Club(this.name); final String name; }
+'''),
+      throwsInvalid(
+        problem:
+            'The library of Club does not see `FieldRef`, which generated '
+            'code needs.',
+        fix:
+            'Import package:wonzy_firebase/wonzy_firebase.dart without a '
+            'prefix and without `show`. Use the same minor version of '
+            'wonzy_firebase and wonzy_firebase_generator.',
+        element: 'Club',
+      ),
+    );
+  });
+
   test('a path that is no collection', () async {
     await expectInvalid(
       '''
@@ -146,6 +246,47 @@ class CityPost { const CityPost(this.text); final String text; }
       element: 'CityPost',
     );
   });
+
+  for (final annotation in ["FireCollection('clubs')", 'FireModel()']) {
+    test('a private class with @$annotation', () async {
+      await expectInvalid(
+        '@$annotation class _Club { const _Club(this.x); final int x; }',
+        problem:
+            '_Club is private, and so would be the classes that are generated '
+            'for it.',
+        fix: 'Make it public.',
+        element: '_Club',
+      );
+    });
+  }
+
+  for (final (name, type, written) in [
+    ('createdAt', 'int', 'DateTime'),
+    ('updatedAt', 'String?', 'DateTime'),
+    ('isDeleted', 'DateTime?', 'bool'),
+    ('deletedAt', 'List<DateTime>', 'DateTime'),
+    ('deletedBy', 'int?', 'String'),
+  ]) {
+    test('a field $name of the type $type', () async {
+      await expectInvalid(
+        '''
+@FireCollection('clubs', softDelete: true)
+class Club {
+  const Club(this.value);
+  @FireField(name: '$name')
+  final $type value;
+}
+''',
+        problem:
+            'Club.value has the type `$type`, but the package writes a '
+            '`$written` to `$name` of every document.',
+        fix:
+            'Use `$written?`, or store the field under another name with '
+            '@FireField(name: ...).',
+        element: 'value',
+      );
+    });
+  }
 
   test('type parameters', () async {
     await expectInvalid(
@@ -302,13 +443,14 @@ class Club {
   test('an optional parameter without a default value', () async {
     await expectInvalid(
       r'''
+@freezed
 @FireModel()
 abstract class Club with _$Club {
   const factory Club({@zero int level}) = _Club;
 }
 const zero = Default(0);
 ''',
-      imports: "import 'package:freezed_annotation/freezed_annotation.dart';",
+      imports: freezedImport,
       others: freezedSources,
       problem:
           'Club.level is optional, but it has no default value in the '
@@ -341,6 +483,17 @@ class Club {
   String? get nick => _nick;
 }
 ''',
+    'a getter that a factory takes apart': r'''
+@FireModel()
+class Club {
+  const Club._(this.first, this.last);
+  factory Club({String first = '', String last = '', String? nick}) =>
+      Club._(nick ?? first, last);
+  final String first;
+  final String last;
+  String get nick => '$first $last';
+}
+''',
     'a getter of a parent, for a required parameter': '''
 abstract class Base { String? get nick => null; }
 @FireModel()
@@ -359,6 +512,154 @@ class Club extends Base {
             'for it would not be stored.',
         fix: 'Declare `nick` as a field, or give the parameter another name.',
         element: 'nick',
+      );
+    });
+  }
+
+  const factories = {
+    'a class with fields': '''
+@FireModel()
+class Club {
+  const Club._(this.name);
+  factory Club({required String name, required bool trim}) =>
+      Club._(trim ? name.trim() : name);
+  final String name;
+}
+''',
+    'freezed that calls another one': r'''
+@freezed
+@FireModel()
+abstract class Club with _$Club {
+  factory Club({required bool trim}) => Club.of(trim ? 'a' : ' a ');
+  const factory Club.of(String name) = _Club;
+}
+''',
+  };
+  for (final MapEntry(key: label, value: declarations) in factories.entries) {
+    test('a parameter without a field, in a factory of $label', () async {
+      await expectInvalid(
+        declarations,
+        imports: freezedImport,
+        others: freezedSources,
+        problem:
+            'The constructor of Club needs `trim`, but there is no field with '
+            'this name.',
+        fix: 'Name the parameter like its field, or make it optional.',
+        element: 'trim',
+      );
+    });
+  }
+
+  const unions = {
+    'freezed': r'''
+@freezed
+@FireCollection('shapes')
+sealed class Shape with _$Shape {
+  const factory Shape({required String id, required double size}) = Circle;
+  const factory Shape.named({required String id, String? label}) = Named;
+}
+''',
+    'Dart': '''
+@FireCollection('shapes')
+sealed class Shape {
+  const factory Shape(String id) = Circle;
+  const factory Shape.named(String id, String label) = Named;
+  String get id;
+}
+class Circle implements Shape {
+  const Circle(this.id);
+  @override
+  final String id;
+}
+class Named implements Shape {
+  const Named(this.id, this.label);
+  @override
+  final String id;
+  final String label;
+}
+''',
+  };
+
+  for (final (names, constructors) in [
+    (
+      'a `Shape` or a `Named`',
+      '''
+  const Shape({required this.id});
+  const factory Shape.named({required String id, String label}) = Named;
+''',
+    ),
+    (
+      'a `Shape` or a `Named`',
+      '''
+  const factory Shape.named({required String id, String label}) = Named;
+  factory Shape({required String id}) => Shape._(id: id);
+  const Shape._({required this.id});
+''',
+    ),
+    (
+      'a `Shape` or a `p.Shape`',
+      '''
+  const Shape({required this.id});
+  const factory Shape.other({required String id}) = p.Shape;
+''',
+    ),
+    (
+      'a `p.Shape` or a `Named`',
+      '''
+  const factory Shape({required String id}) = p.Shape.round;
+  const factory Shape.named({required String id, String label}) = Named.big;
+''',
+    ),
+  ]) {
+    test('a class that can be $names:\n$constructors', () async {
+      await expectInvalid(
+        '''
+@FireCollection('shapes')
+class Shape {
+$constructors
+  final String id;
+}
+class Named extends Shape {
+  const Named({required super.id, this.label = ''});
+  const Named.big({required super.id, this.label = 'big'});
+  final String label;
+}
+''',
+        imports: "import 'shapes.dart' as p;",
+        others: {
+          'app|lib/shapes.dart': '''
+import 'club.dart' as club;
+class Shape implements club.Shape {
+  const Shape({required this.id});
+  const Shape.round({required this.id});
+  final String id;
+}
+''',
+        },
+        problem:
+            'Shape can be $names, but only the fields of its unnamed '
+            'constructor would be stored.',
+        fix:
+            'Use one class with the fields of all variants, and an enum that '
+            'tells which one it is.',
+        element: 'Shape',
+      );
+    });
+  }
+
+  for (final MapEntry(key: label, value: declarations) in unions.entries) {
+    test('a class of $label with several variants', () async {
+      await expectInvalid(
+        declarations,
+        imports: freezedImport,
+        others: freezedSources,
+        problem:
+            'Shape can be a `Circle` or a `Named`, but only the fields of its '
+            'unnamed constructor would be stored.',
+        fix:
+            'Use one class with the fields of all variants, and an enum that '
+            'tells which one it is.',
+        element: 'Shape',
       );
     });
   }

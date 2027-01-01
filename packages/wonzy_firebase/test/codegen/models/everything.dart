@@ -7,8 +7,8 @@ part 'everything.g.dart';
 
 enum Color { red, green }
 
-/// Hides the name of the value too.
-extension ColorLabel on Color {
+/// Hides the name of the value too, and the extension of Dart that has it.
+extension EnumName on Color {
   String get name => '$index';
 }
 
