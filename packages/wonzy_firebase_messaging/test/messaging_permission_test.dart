@@ -65,7 +65,7 @@ void main() {
   });
 
   test('reading the state does not ask the user', () async {
-    await messaging.getPermission();
+    expect((await messaging.getPermission()).isSuccess, isTrue);
 
     expect(sdk.calls, ['getNotificationSettings']);
   });
@@ -121,7 +121,7 @@ void main() {
       }
       expect(sdk.calls, hasLength(1));
 
-      await messaging.requestPermission();
+      expect((await messaging.requestPermission()).isSuccess, isTrue);
       expect(sdk.calls, hasLength(2));
     });
 

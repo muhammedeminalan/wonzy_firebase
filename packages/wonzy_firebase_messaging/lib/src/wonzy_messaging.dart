@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:meta/meta.dart';
 import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 import 'package:wonzy_firebase_messaging/src/fire_message.dart';
 import 'package:wonzy_firebase_messaging/src/messaging_config.dart';
@@ -60,6 +61,7 @@ final class WonzyMessaging {
   ///
   /// Works offline. Fails with [MessagingErrorCode.unsupportedPlatform] where
   /// there are no push messages.
+  @useResult
   Future<MessagingResult<MessagingPermission>> getPermission() => _guard.run(
     () => _whereSupported(
       () async =>
@@ -89,6 +91,7 @@ final class WonzyMessaging {
   /// iOS can say [MessagingPermission.notAsked] right after the answer, when a
   /// dialog of an earlier installation of the app was still open.
   /// [getPermission] is right a moment later.
+  @useResult
   Future<MessagingResult<MessagingPermission>> requestPermission({
     bool provisional = false,
   }) {
@@ -146,6 +149,7 @@ final class WonzyMessaging {
   ///   with installation ids,
   /// - [MessagingErrorCode.unsupportedPlatform],
   ///   [MessagingErrorCode.unavailable] or [MessagingErrorCode.timeout].
+  @useResult
   Future<MessagingResult<String>> getToken() async {
     if (isWeb) {
       if (_config.webVapidKey?.isEmpty ?? true) {
@@ -187,6 +191,7 @@ final class WonzyMessaging {
   /// has allowed notifications.
   ///
   /// Each listener has its own subscription, and gets the current token first.
+  @useResult
   Stream<MessagingResult<String>> watchToken() => Stream.multi((controller) {
     String? last;
     void add(String token) {
@@ -224,6 +229,7 @@ final class WonzyMessaging {
   /// [MessagingErrorCode.unavailable], [MessagingErrorCode.timeout] or
   /// [MessagingErrorCode.unsupportedPlatform]. The old token can still work
   /// then.
+  @useResult
   Future<MessagingResult<void>> deleteToken() =>
       _guard.run(() => _whereSupported(nativeMessaging.deleteToken));
 
@@ -242,6 +248,7 @@ final class WonzyMessaging {
   /// Fails with [MessagingErrorCode.invalidTopic] for a name that is not
   /// allowed, and with [MessagingErrorCode.unsupportedPlatform] on the web,
   /// where only your server can subscribe a token.
+  @useResult
   Future<MessagingResult<void>> subscribeToTopic(String topic) =>
       _onTopic(topic, nativeMessaging.subscribeToTopic);
 
@@ -249,6 +256,7 @@ final class WonzyMessaging {
   /// the device does not have.
   ///
   /// Fails for the same reasons as [subscribeToTopic].
+  @useResult
   Future<MessagingResult<void>> unsubscribeFromTopic(String topic) =>
       _onTopic(topic, nativeMessaging.unsubscribeFromTopic);
 
@@ -297,6 +305,7 @@ final class WonzyMessaging {
   /// Nothing comes on the web: the browser opens the `link` of the message, or
   /// your service worker decides. Nothing comes for a notification that another
   /// plugin has shown either: that plugin has its own event.
+  @useResult
   Stream<MessagingResult<FireMessage<T>>> watchOpened<T>(
     T Function(Map<String, String> data) decode,
   ) => _decoded(_opened.stream, decode);
@@ -313,6 +322,7 @@ final class WonzyMessaging {
   /// the web, messages come after a successful [getToken] in the same session.
   ///
   /// [decode] works as in [watchOpened].
+  @useResult
   Stream<MessagingResult<FireMessage<T>>> watchForeground<T>(
     T Function(Map<String, String> data) decode,
   ) => _decoded(FirebaseMessaging.onMessage, decode);

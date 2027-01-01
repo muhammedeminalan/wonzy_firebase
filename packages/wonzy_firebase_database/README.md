@@ -145,7 +145,7 @@ several places at once, all of it or nothing:
 
 ```dart
 final key = messages.newKey();
-await db.update({
+final result = await db.update({
   messages.child(key).path: {'author': 'Ada', 'text': 'Hi'},
   'rooms/$roomId/lastText': 'Hi',
   'drafts/ada/$roomId': null,
@@ -221,8 +221,8 @@ say "online":
 ```dart
 final subscription = db.watchConnection().listen((isConnected) async {
   if (!isConnected) return;
-  await presence.setOnDisconnect('offline');
-  await presence.set('online');
+  final order = await presence.setOnDisconnect('offline');
+  if (order.isSuccess) unawaited(presence.set('online'));
 });
 ```
 

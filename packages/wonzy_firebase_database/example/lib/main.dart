@@ -53,8 +53,8 @@ class _RoomPageState extends State<RoomPage> {
     // every connection, and before the visitor is there.
     _connection = widget.db.watchConnection().listen((isConnected) async {
       if (!isConnected) return;
-      await _me.removeOnDisconnect();
-      await _me.set(_name);
+      final order = await _me.removeOnDisconnect();
+      if (order.isSuccess) unawaited(_me.set(_name));
     });
     unawaited(_loadPage());
   }

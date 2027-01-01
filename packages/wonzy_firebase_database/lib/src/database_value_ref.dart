@@ -59,6 +59,7 @@ final class DatabaseValueRef<T extends Object> {
   /// is on the device without saying so, as [DatabaseQuery.getList] does.
   ///
   /// Costs the download of everything below [path].
+  @useResult
   Future<DatabaseResult<T?>> get() => _db._guard.run(
     path,
     () async => _decode(
@@ -72,6 +73,7 @@ final class DatabaseValueRef<T extends Object> {
   /// The value now and after every change. `null` while there is none.
   ///
   /// It behaves like [DatabaseQuery.watchList].
+  @useResult
   Stream<DatabaseResult<T?>> watch() => _db._guard.watch(
     path,
     () => nativeReference,
@@ -85,6 +87,7 @@ final class DatabaseValueRef<T extends Object> {
   ///
   /// Offline it is queued, see [DatabaseReceipt.isConfirmed]. A value that
   /// cannot be stored fails with [DatabaseErrorCode.invalidArgument].
+  @useResult
   Future<DatabaseResult<DatabaseReceipt>> set(T value) =>
       _write((reference) => reference.set(_encode(value)));
 
@@ -97,6 +100,7 @@ final class DatabaseValueRef<T extends Object> {
   ///
   /// Offline it is queued, see [DatabaseReceipt.isConfirmed]. Without any
   /// change it fails with [DatabaseErrorCode.invalidArgument].
+  @useResult
   Future<DatabaseResult<DatabaseReceipt>> update(
     Map<String, Object?> changes,
   ) => _write((reference) {
@@ -107,6 +111,7 @@ final class DatabaseValueRef<T extends Object> {
   /// Removes the value with everything below it. Succeeds when there is none.
   ///
   /// Offline it is queued, see [DatabaseReceipt.isConfirmed].
+  @useResult
   Future<DatabaseResult<DatabaseReceipt>> remove() =>
       _write((reference) => reference.remove());
 
@@ -141,6 +146,7 @@ final class DatabaseValueRef<T extends Object> {
   /// [DatabaseErrorCode.disconnected], so read the value before you repeat it.
   /// A [set] of this app at the same place ends it with
   /// [DatabaseErrorCode.aborted].
+  @useResult
   Future<DatabaseResult<T?>> runTransaction(T? Function(T? current) change) {
     // The plugins do not bring an exception through in the same way, so it
     // never leaves the handler.
@@ -203,17 +209,20 @@ final class DatabaseValueRef<T extends Object> {
   /// says what became of it. On Android nothing says that the server rejected
   /// it, because the plugin does not wait for the answer. The server can take a
   /// minute to notice that a network broke.
+  @useResult
   Future<DatabaseResult<DatabaseReceipt>> setOnDisconnect(T value) =>
       _write((reference) => reference.onDisconnect().set(_encode(value)));
 
   /// Tells the server to remove the value when this device disconnects.
   ///
   /// See [setOnDisconnect].
+  @useResult
   Future<DatabaseResult<DatabaseReceipt>> removeOnDisconnect() =>
       _write((reference) => reference.onDisconnect().remove());
 
   /// Takes back the orders for this place and everything below it, for example
   /// when the user signs out.
+  @useResult
   Future<DatabaseResult<DatabaseReceipt>> cancelOnDisconnect() =>
       _write((reference) => reference.onDisconnect().cancel());
 

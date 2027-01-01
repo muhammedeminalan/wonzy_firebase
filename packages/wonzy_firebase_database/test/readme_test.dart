@@ -4,6 +4,8 @@
 // The code prints and names things that it does not use, as examples do.
 // ignore_for_file: avoid_print, unused_local_variable
 
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/widgets.dart';
@@ -85,7 +87,7 @@ void main() {
     db = stub.open();
     messages = messagesOf(db, roomId);
     for (var i = 0; i < 3; i++) {
-      await messages.push(Message(author: 'Ada', text: '$i'));
+      unawaited(messages.push(Message(author: 'Ada', text: '$i')));
     }
   });
 
@@ -118,7 +120,7 @@ void main() {
       fromNode: (node) => node.value as String,
       toValue: (topic) => topic,
     );
-    await topic.set('Trains');
+    expect((await topic.set('Trains')).isSuccess, isTrue);
     expect((await topic.get()).dataOrNull, 'Trains');
   });
 
@@ -160,11 +162,12 @@ void main() {
     }
 
     final key = messages.newKey();
-    await db.update({
+    final result = await db.update({
       messages.child(key).path: {'author': 'Ada', 'text': 'Hi'},
       'rooms/$roomId/lastText': 'Hi',
       'drafts/ada/$roomId': null,
     });
+    expect(result.isSuccess, isTrue);
     expect((await messages.child(key).get()).dataOrNull?.text, 'Hi');
   });
 
@@ -200,8 +203,8 @@ void main() {
     final presence = valueAt<String>(db, 'presence/ada');
     final subscription = db.watchConnection().listen((isConnected) async {
       if (!isConnected) return;
-      await presence.setOnDisconnect('offline');
-      await presence.set('online');
+      final order = await presence.setOnDisconnect('offline');
+      if (order.isSuccess) unawaited(presence.set('online'));
     });
     await pumpEventQueue();
     await subscription.cancel();

@@ -76,6 +76,7 @@ final class DatabaseListRef<T extends Object> extends DatabaseQuery<T> {
   ///
   /// Offline it is queued, and the key is valid already. Do not call it again
   /// for a queued one: that adds a second child.
+  @useResult
   Future<DatabaseResult<PushReceipt>> push(T value) async {
     final key = newKey();
     final result = await child(key).set(value);

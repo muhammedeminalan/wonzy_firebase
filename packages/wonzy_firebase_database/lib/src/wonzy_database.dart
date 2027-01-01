@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
+import 'package:meta/meta.dart';
 import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 import 'package:wonzy_firebase_database/src/database_config.dart';
 import 'package:wonzy_firebase_database/src/database_error.dart';
@@ -58,6 +59,7 @@ final class WonzyDatabase {
   /// [DatabaseErrorCode.invalidArgument], and nothing is sent.
   ///
   /// Offline the whole update is queued, see [DatabaseReceipt.isConfirmed].
+  @useResult
   Future<DatabaseResult<DatabaseReceipt>> update(
     Map<String, Object?> changes,
   ) => _guard.write(null, () {
