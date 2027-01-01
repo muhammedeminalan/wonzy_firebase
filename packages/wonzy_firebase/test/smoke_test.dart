@@ -9,7 +9,7 @@ void main() {
       serverTimestampBehavior: ServerTimestampBehavior.estimate,
     );
 
-    expect(options.source, Source.cache);
+    expect(options.source, Source.serverAndCache);
     expect(options.serverTimestampBehavior, ServerTimestampBehavior.estimate);
   });
 }
