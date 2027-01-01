@@ -4,18 +4,31 @@ part of 'wonzy_fire.dart';
 ///
 /// Use it with [TypedCollection.inBatch].
 final class FireBatch {
-  const FireBatch._(this._scope);
+  const FireBatch._(this._fire, this._scope);
 
+  final WonzyFire _fire;
   final WriteScope _scope;
+
+  /// The cache of another [WonzyFire] would not hear of a write, and its
+  /// database can be another one.
+  WriteScope _scopeFor(WonzyFire fire) => identical(fire, _fire)
+      ? _scope
+      : _scope.failMisuse('The batch belongs to another WonzyFire.');
 }
 
 /// Reads and writes that depend on each other. See [WonzyFire.runTransaction].
 ///
 /// Use it with [TypedCollection.inTransaction].
 final class FireTransaction {
-  const FireTransaction._(this._scope);
+  const FireTransaction._(this._fire, this._scope);
 
+  final WonzyFire _fire;
   final TransactionScope _scope;
+
+  /// See [FireBatch._scopeFor].
+  TransactionScope _scopeFor(WonzyFire fire) => identical(fire, _fire)
+      ? _scope
+      : _scope.failMisuse('The transaction belongs to another WonzyFire.');
 }
 
 /// The writes of a [TypedCollection] in a batch or in a transaction.

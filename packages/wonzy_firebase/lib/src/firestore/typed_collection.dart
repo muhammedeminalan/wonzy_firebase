@@ -6,21 +6,31 @@ part of 'wonzy_fire.dart';
 /// [CollectionRef].
 base class TypedCollection<T extends Object, F extends TypedFields>
     extends FireQuery<T, F> {
-  /// Creates a collection at [path], such as `clubs` or `clubs/a/posts`.
+  /// Creates a collection at [path], such as `clubs`.
+  ///
+  /// The path of a collection below a document names the ids, and [ids] has
+  /// their values. An id from a link can then never lead to another collection:
+  ///
+  /// ```dart
+  /// path: 'clubs/{clubId}/posts',
+  /// ids: {'clubId': clubId},
+  /// ```
   ///
   /// With a [cache], [get] keeps documents in memory.
   ///
-  /// Throws an [ArgumentError] when [path] is not the path of a collection.
+  /// Throws an [ArgumentError] when [path] is not the path of a collection, or
+  /// when one of the [ids] is missing or cannot be an id.
   TypedCollection(
     WonzyFire fire, {
     required String path,
     required F fields,
     required T Function(FireDoc doc) fromDoc,
     required Map<String, Object?> Function(T value) toMap,
+    Map<String, String> ids = const {},
     FireCache? cache,
   }) : this._(
          fire,
-         fire.nativeFirestore.collection(_checkedPath(path)),
+         fire.nativeFirestore.collection(_withIds(path, ids)),
          fields,
          fromDoc,
          toMap,
@@ -34,10 +44,11 @@ base class TypedCollection<T extends Object, F extends TypedFields>
     required F fields,
     required T Function(FireDoc doc) fromDoc,
     required Map<String, Object?> Function(T value) toMap,
+    Map<String, String> ids = const {},
     FireCache? cache,
   }) : this._(
          fire,
-         fire.nativeFirestore.collection(_checkedPath(path)),
+         fire.nativeFirestore.collection(_withIds(path, ids)),
          fields,
          fromDoc,
          toMap,
@@ -54,18 +65,17 @@ base class TypedCollection<T extends Object, F extends TypedFields>
     F fields,
     T Function(FireDoc doc) fromDoc,
     this._toMap,
-    FireCache? cache,
+    this._cache,
     this._live,
   ) : _payloads = WritePayloads(fire._meta, softDelete: _live != null),
-      _cache = cache == null
-          ? null
-          : fire._cacheFor(nativeReference.path, cache),
       super._(
         fire,
         _baseOf(fire, nativeReference.path, _live),
         fields,
         fromDoc,
-      );
+      ) {
+    _cache?._check();
+  }
 
   static Query<Json> Function() _baseOf(
     WonzyFire fire,
@@ -76,12 +86,36 @@ base class TypedCollection<T extends Object, F extends TypedFields>
     return filter?.apply(collection) ?? collection;
   };
 
-  static String _checkedPath(String path) {
-    final segments = path.split('/');
-    if (segments.length.isEven || segments.any((segment) => segment.isEmpty)) {
+  static String _withIds(String path, Map<String, String> ids) {
+    final unused = {...ids.keys};
+    final segments = [
+      for (final segment in path.split('/'))
+        if (segment.startsWith('{') && segment.endsWith('}'))
+          _idFor(segment.substring(1, segment.length - 1), ids, unused)
+        else
+          segment,
+    ];
+    // The names of collections and of documents follow the same rules.
+    if (segments.length.isEven || !segments.every(isValidDocumentId)) {
       throw ArgumentError.value(path, 'path', 'not the path of a collection');
     }
-    return path;
+    if (unused.isNotEmpty) {
+      throw ArgumentError.value(ids, 'ids', 'not in "$path": $unused');
+    }
+    return segments.join('/');
+  }
+
+  static String _idFor(
+    String name,
+    Map<String, String> ids,
+    Set<String> unused,
+  ) {
+    unused.remove(name);
+    final id = ids[name];
+    if (id == null || !isValidDocumentId(id)) {
+      throw ArgumentError.value(id, name, 'not the id of a document');
+    }
+    return id;
   }
 
   /// The collection of the SDK, for everything that this package does not
@@ -93,7 +127,7 @@ base class TypedCollection<T extends Object, F extends TypedFields>
 
   final Map<String, Object?> Function(T value) _toMap;
   final WritePayloads _payloads;
-  final ReadCache<String, DocumentSnapshot<Json>, FirestoreError>? _cache;
+  final FireCache? _cache;
 
   /// Hides soft deleted documents. `null` without soft delete.
   final DeletedFilter? _live;
@@ -101,8 +135,9 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   /// Reads the document [id]. `null` when it does not exist.
   ///
   /// Offline it returns what the local cache of the SDK has. A document that is
-  /// not there fails with [FirestoreErrorCode.unavailable]: that it is missing
-  /// is not known.
+  /// not there fails with [FirestoreErrorCode.unavailable], or with
+  /// [FirestoreErrorCode.timeout] when the connection is slow: that it is
+  /// missing is not known.
   ///
   /// Costs one read. With a [FireCache] a document in memory costs nothing,
   /// unless [refresh] asks for a new read.
@@ -116,18 +151,22 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   }) async {
     final snapshot = switch (_cache) {
       null => await _fire._reader.getSnapshot(nativeReference, id),
-      final cache => await cache.load(id, () async {
-        final result = await _fire._reader.getSnapshot(nativeReference, id);
-        final metadata = result.dataOrNull?.metadata;
-        return (
-          result: result,
-          // Only what the server said. A local write can still be rejected.
-          storable:
-              metadata != null &&
-              !metadata.isFromCache &&
-              !metadata.hasPendingWrites,
-        );
-      }, forceRefresh: refresh),
+      final cache => await _fire._cacheFor(nativeReference.path, cache).load(
+        id,
+        () async {
+          final result = await _fire._reader.getSnapshot(nativeReference, id);
+          final metadata = result.dataOrNull?.metadata;
+          return (
+            result: result,
+            // Only what the server said. A local write can still be rejected.
+            storable:
+                metadata != null &&
+                !metadata.isFromCache &&
+                !metadata.hasPendingWrites,
+          );
+        },
+        forceRefresh: refresh,
+      ),
     };
     return snapshot.flatMap<T?>(
       (snapshot) => _fire._reader.parseDocument(
@@ -141,8 +180,9 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   /// Returns the document [id] now, and again after every change. `null` when
   /// it does not exist.
   ///
-  /// A failure is an event and does not end the stream. Offline, a document
-  /// that the local cache does not have is [FirestoreErrorCode.unavailable].
+  /// A failure is an event and does not end the stream. When the local cache
+  /// does not have the document and the server does not answer within two
+  /// seconds, the event is [FirestoreErrorCode.unavailable].
   ///
   /// Costs a read at the start and for each change, for every listener.
   Stream<FirestoreResult<T?>> watch(String id) => _watch(id, _live);
@@ -196,12 +236,17 @@ base class TypedCollection<T extends Object, F extends TypedFields>
       _fire._writer.hardDelete(nativeReference, id);
 
   /// The same writes, as a part of [batch].
+  ///
+  /// Throws a [StateError] when the batch belongs to another [WonzyFire].
   CollectionWrites<T, F> inBatch(FireBatch batch) =>
-      CollectionWrites._(this, batch._scope);
+      CollectionWrites._(this, batch._scopeFor(_fire));
 
   /// Reads and writes of this collection, as a part of [transaction].
+  ///
+  /// Throws a [StateError] when the transaction belongs to another
+  /// [WonzyFire].
   TransactionCollection<T, F> inTransaction(FireTransaction transaction) =>
-      TransactionCollection._(this, transaction._scope);
+      TransactionCollection._(this, transaction._scopeFor(_fire));
 
   /// Runs [build], which calls code of the app, and turns what it throws into a
   /// failure.
@@ -233,6 +278,7 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
     required super.fields,
     required super.fromDoc,
     required super.toMap,
+    super.ids,
     super.cache,
   }) : super._withSoftDelete();
 
@@ -299,12 +345,12 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
 
   @override
   SoftDeleteWrites<T, F> inBatch(FireBatch batch) =>
-      _SoftDeleteBatchCollection(this, batch._scope);
+      _SoftDeleteBatchCollection(this, batch._scopeFor(_fire));
 
   @override
   SoftDeleteTransactionCollection<T, F> inTransaction(
     FireTransaction transaction,
-  ) => SoftDeleteTransactionCollection._(this, transaction._scope);
+  ) => SoftDeleteTransactionCollection._(this, transaction._scopeFor(_fire));
 }
 
 /// A collection for a model without generated code.
@@ -327,6 +373,7 @@ final class CollectionRef<T extends Object>
     required super.path,
     required super.fromDoc,
     required super.toMap,
+    super.ids,
     super.cache,
   }) : super(fields: const DocFields());
 }
@@ -340,6 +387,7 @@ final class SoftDeleteCollectionRef<T extends Object>
     required super.path,
     required super.fromDoc,
     required super.toMap,
+    super.ids,
     super.cache,
   }) : super(fields: const DocFields());
 }
