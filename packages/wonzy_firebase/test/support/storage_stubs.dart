@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:firebase_storage/firebase_storage.dart';
@@ -46,6 +47,10 @@ final class StubReference extends Fake implements Reference {
   UploadTask putData(Uint8List data, [SettableMetadata? metadata]) =>
       _start(StubUpload(data: data, metadata: metadata));
 
+  @override
+  UploadTask putFile(File file, [SettableMetadata? metadata]) =>
+      _start(StubUpload(file: file, metadata: metadata));
+
   UploadTask _start(StubUpload upload) {
     uploads.add(upload);
     return _StubUploadTask(upload);
@@ -76,12 +81,15 @@ final class StubTaskSnapshot extends Fake implements TaskSnapshot {
 /// firebase_storage_platform_interface 6.1.1: a broadcast stream that sends
 /// every event at once, and is done after the outcome.
 final class StubUpload {
-  StubUpload({this.data, this.metadata});
+  StubUpload({this.data, this.file, this.metadata});
 
   /// What `putData` got.
   final Uint8List? data;
 
-  /// What the upload got.
+  /// What `putFile` got.
+  final File? file;
+
+  /// What both got.
   final SettableMetadata? metadata;
 
   final _events = StreamController<TaskSnapshot>.broadcast(sync: true);

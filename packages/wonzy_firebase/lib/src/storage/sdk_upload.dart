@@ -34,12 +34,9 @@ final class SdkUpload implements StorageUpload {
   }
 
   /// An upload that failed before it could start.
-  SdkUpload.rejected(StorageError error, {int totalBytes = 0})
+  SdkUpload.rejected(StorageError error)
     : _path = '',
-      _state = StorageUploadRunning(
-        bytesTransferred: 0,
-        totalBytes: totalBytes,
-      ) {
+      _state = const StorageUploadRunning(bytesTransferred: 0, totalBytes: 0) {
     _fail(error);
   }
 

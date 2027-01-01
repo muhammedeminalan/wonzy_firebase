@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase/src/storage/local_file.dart';
 import 'package:wonzy_firebase/src/storage/sdk_upload.dart';
 import 'package:wonzy_firebase/src/storage/storage_error.dart';
 import 'package:wonzy_firebase/src/storage/storage_upload.dart';
@@ -48,7 +50,7 @@ final class WonzyStorage {
   /// header that is sent with every download, for example
   /// `public, max-age=3600`. [customMetadata] is stored with the file.
   ///
-  /// For a large file on a device, prefer one that does not hold it in memory.
+  /// Holds the whole file in memory. Prefer [uploadFile] for a large one.
   StorageUpload uploadBytes(
     String path,
     Uint8List bytes, {
@@ -58,20 +60,50 @@ final class WonzyStorage {
   }) {
     final fullPath = _filePath(path);
     if (fullPath == null) return SdkUpload.rejected(_invalidPath);
+    final metadata = SettableMetadata(
+      contentType: contentType,
+      cacheControl: cacheControl,
+      customMetadata: customMetadata,
+    );
     return SdkUpload(
       path: fullPath,
       totalBytes: bytes.length,
-      start: () => _storage
-          .ref(fullPath)
-          .putData(
-            bytes,
-            SettableMetadata(
-              contentType: contentType,
-              cacheControl: cacheControl,
-              customMetadata: customMetadata,
-            ),
-          ),
+      start: () => _storage.ref(fullPath).putData(bytes, metadata),
     );
+  }
+
+  /// Uploads the file at [localPath] on this device to [path], without reading
+  /// it into memory. The upload starts at once.
+  ///
+  /// Fails with [StorageErrorCode.unreadableFile] when there is no file at
+  /// [localPath], which has to be a path of the file system and not the URI of
+  /// a content provider. Always fails with [StorageErrorCode.unsupported] on
+  /// the web: use [uploadBytes] there.
+  ///
+  /// Do not change or delete the file before the upload has ended. Everything
+  /// else is as in [uploadBytes].
+  StorageUpload uploadFile(
+    String path,
+    String localPath, {
+    required String contentType,
+    String? cacheControl,
+    Map<String, String> customMetadata = const {},
+  }) {
+    final fullPath = _filePath(path);
+    if (fullPath == null) return SdkUpload.rejected(_invalidPath);
+    final metadata = SettableMetadata(
+      contentType: contentType,
+      cacheControl: cacheControl,
+      customMetadata: customMetadata,
+    );
+    return switch (openLocalFile(localPath)) {
+      FireFailure(:final error) => SdkUpload.rejected(error),
+      FireSuccess(data: (:final size, :final upload)) => SdkUpload(
+        path: fullPath,
+        totalBytes: size,
+        start: () => upload(_storage.ref(fullPath), metadata),
+      ),
+    };
   }
 
   static const _invalidPath = StorageError(
