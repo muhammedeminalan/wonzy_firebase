@@ -39,7 +39,7 @@ final archive = WonzyFire(
 | `wonzy_firebase.dart` | Firestore ve annotation'lar. Çoğu uygulama bununla başlar |
 | `firestore.dart` | Annotation'lar olmadan Firestore |
 | `auth.dart`, `storage.dart`, `functions.dart`, `remote_config.dart` | Her biri tek bir ürün |
-| `core.dart` | Hepsinin paylaştığı ve kendisinin de export ettiği türler: `FireResult`, `FireError`, `PageResult`, `RetryPolicy` |
+| `core.dart` | Hepsinin ortak kullandığı ve her birinin de export ettiği türler: `FireResult`, `FireError`, `PageResult`, `RetryPolicy` |
 | `testing.dart` | `FakeFirestore`, yalnızca testler için |
 
 ## Bütün ayarlar
@@ -64,7 +64,7 @@ final fire = WonzyFire(
 |---|---|---|
 | `metaFields` | `MetaFields()` | Sizin yerinize yazılan alanların adları |
 | `readTimeout` | 10 saniye | Bir okumanın tek denemesi ya da bütün bir transaction sunucuyu ne kadar bekler? `get`, `getList` ve ilk sayfa sonra cache'e bakar, orada da yoksa `timeout` ile başarısız olur |
-| `writeTimeout` | 5 saniye | Bir yazma onayı ne kadar bekler? Sonrasında sonuç, `WriteStatus.queued` ile bir başarıdır |
+| `writeTimeout` | 5 saniye | Bir yazma, sunucunun onayını ne kadar bekler? Bu süre dolarsa sonuç yine başarılıdır, durumu `WriteStatus.queued` olur |
 | `retry` | `RetryPolicy()` | Bir okuma kaç kez yeniden denenir? |
 | `pageSize` | 20 | `getPage` ve `watchPages` söylemediğinde sayfanın boyutu |
 | `pageProbe` | `PageProbe.lookahead` | Sayfa, arkasında bir sayfa daha olduğunu nasıl anlar? `lookahead` bir doküman fazla okur, `optimistic` sayfa doluysa var sayar |
@@ -206,7 +206,7 @@ Bu paketin kapsamadığı her şeyi SDK yapmaya devam eder. Hiçbir şey gizli d
 | Özellik | Nedir? | Bunu bilin |
 |---|---|---|
 | `fire.nativeFirestore` | `FirebaseFirestore` | Çağrıları `FirebaseException` fırlatır |
-| `clubs.nativeReference` | `CollectionReference` | Sorguları soft delete ile silinenleri de bulur, yazmaları zamanları yazmaz |
+| `clubs.nativeReference` | `CollectionReference` | Sorguları soft delete ile silinenleri de bulur, onunla yapılan yazmalar zaman alanlarını doldurmaz |
 | `query.nativeQuery` | Soft delete koşulu dahil bütün koşullarıyla `Query` | `observer` onun okumalarını görmez. Sorgu çalışamayacaksa onu istemek `FirestoreError` fırlatır |
 | `batch.nativeBatch`, `transaction.nativeTransaction` | `WriteBatch`, `Transaction` | Bkz. [Yazma](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/writes.tr.md#birden-fazla-yazma-birlikte) |
 

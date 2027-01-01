@@ -17,6 +17,14 @@ bağımlılığıdır.
 
 Uygulamaya sahip olan herkes bütün değerleri okuyabilir. Oraya asla bir anahtar ya da şifre koymayın.
 
+- [Her parametreyi bir kez tanımlayın](#her-parametreyi-bir-kez-tanımlayın)
+- [Değer okuma](#değer-okuma)
+- [Konsolda yanlış bir değer](#konsolda-yanlış-bir-değer)
+- [Yeni değerleri alma](#yeni-değerleri-alma)
+- [Ayarlar](#ayarlar)
+- [Canlı güncellemeler](#canlı-güncellemeler)
+- [Platformlar](#platformlar)
+
 ## Her parametreyi bir kez tanımlayın
 
 ```dart
@@ -52,6 +60,8 @@ abstract final class Parameters {
 }
 ```
 
+Bunların her biri, `name`'i ve `defaultValue`'su olan bir `RemoteParameter`'dır.
+
 Varsayılan değer yalnızca koddadır, yani eşit tutmanız gereken bir `setDefaults` yoktur. Bir enum değerinin adı,
 konsoldaki metnin kendisidir.
 
@@ -66,15 +76,15 @@ kıldığı son değeri döndürür. Cihaz bu değeri saklar, yani bir sonraki a
 
 Şu durumlarda varsayılan değeri alırsınız:
 
-- bu cihazdaki ilk `refresh`'ten önce,
+- bu cihazdaki ilk başarılı `refresh`'ten önce,
 - konsolda değer yoksa ya da "Use in-app default" yazıyorsa,
 - konsoldaki değer yanlış tipteyse,
 - web'de ayrıca her açılıştan sonra, başarılı olsun olmasın ilk `refresh` bitene kadar.
 
 ## Konsolda yanlış bir değer
 
-Uygulamanın sayı okuduğu yere biri `many` yazdı. Uygulama çökmez; SDK'da olduğunun aksine `0` da almaz.
-Varsayılan değeri alır, siz de her yanlış değer için bir kez hata alırsınız:
+Uygulamanın sayı okuduğu yere biri `many` yazdı. Uygulama çökmez; SDK'da olduğunun aksine `0` da almaz. Varsayılan
+değeri alır, siz de uygulamanın her açılışında her yanlış değer için bir kez hata alırsınız:
 
 ```dart
 final reporting = WonzyRemoteConfig(
@@ -153,8 +163,23 @@ SDK'lar bunları ayırmada eşit derecede iyi değildir:
 - `tooManyRequests` her zaman uygulamanızın çok sık sorduğu anlamına gelmez. Sunucunun kendi sorunu olduğunda da SDK
   aynı arayı verir. Web'de refresh bu ara boyunca bekler, yani bu kod ancak zaman sınırının sonunda gelir.
 - iPhone ve Mac'lerde SDK aynı anda tek bir fetch çalıştırır. Canlı güncellemenin fetch'i sürerken yapılan bir
-  `refresh` `cancelled` ile hata verir ve diğerini de bitirir. İlk `refresh`'in `watchUpdates`'ten önce gelmesinin
-  sebebi budur.
+  `refresh`, değerler `minimumFetchInterval`'dan eskiyse `cancelled` ile hata verir; ilk `refresh` diğerini de
+  bitirir. İlk `refresh`'in `watchUpdates`'ten önce gelmesinin sebebi budur.
+
+`refresh` bir `RemoteConfigResult` döndürür, yani `FireResult<T, RemoteConfigError>`'ın kısasını. Hatada bir
+`RemoteConfigErrorCode` olan `code`, bir parametreyle ilgiliyse `parameter`, `isUnexpected` ve loglarınız için
+`message`, `cause` ve `stackTrace` vardır. Bu üçü, değerin bir kısmını içerebilir.
+
+## Ayarlar
+
+| `RemoteConfigOptions` ayarı | Varsayılan | Ne yapar? |
+|---|---|---|
+| `timeout` | 15 saniye | `refresh` ne kadar bekler? En az bir saniye |
+| `minimumFetchInterval` | 12 saat | `refresh` sunucuya yeniden sormadan önce değerler ne kadar eski olabilir? |
+| `onUnexpectedError` | Yok | `isUnexpected` olan her hatayı alır. Yanlış bir değeri öğrenmenin tek yolu budur |
+
+Çalışamayacak sayılar `ArgumentError` fırlatır. `config.nativeRemoteConfig`, SDK'nın `FirebaseRemoteConfig`'idir;
+örneğin custom signal'lar için kullanılır. Onun `setDefaults`'u `value`'yu etkilemez.
 
 ## Canlı güncellemeler
 
@@ -183,14 +208,15 @@ Neye güvenebilirsiniz, neye güvenemezsiniz:
   plugin SDK'nın hatalarını kaybeder, yani canlı güncellemelerin çalışmadığını hiçbir şey söylemez. Bu yüzden her
   açılışta `refresh` de çağırın.
 - Web'de ilk başarılı `refresh`'ten önce event gelmez.
-- Windows ve Linux'ta tek event `unsupportedPlatform` hatasıdır ve stream biter.
+- Windows'ta tek event `unsupportedPlatform` hatasıdır ve stream biter.
 - Yeni değerler hemen, bir işin ortasında bile etkin olur. Kullanıcı bir şey yaparken değişmemesi gereken bir değeri
   bir değişkende tutun.
 
 ## Platformlar
 
 Android, iOS, macOS, web ve Windows. macOS'ta "Keychain Sharing" capability'si gerekir, yoksa her fetch hata verir.
-Linux'ta plugin yoktur: `value` varsayılan değerleri döndürür, `refresh` `unknown` ile hata verir.
+Firebase'in Linux için plugin'i yoktur: orada daha `Firebase.initializeApp` hata verir.
 
 Remote Config için emülatör yoktur. Testte varsayılan değerleri kullanın ya da değerleri, testte sahtesiyle
-değiştirebileceğiniz kendi sınıfınız üzerinden okuyun.
+değiştirebileceğiniz kendi sınıfınız üzerinden okuyun. `WonzyRemoteConfig`'in `clock`'u yalnızca son fetch'in ne
+kadar eski olduğunu söyler.

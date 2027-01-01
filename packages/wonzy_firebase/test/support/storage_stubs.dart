@@ -30,6 +30,18 @@ final class StubStorage extends Fake implements FirebaseStorage {
   StubUpload get upload =>
       references.values.expand((reference) => reference.uploads).single;
 
+  /// The limits of the upload, the download and the other operations.
+  final retryTimes = <Duration>[];
+
+  @override
+  void setMaxUploadRetryTime(Duration time) => retryTimes.add(time);
+
+  @override
+  void setMaxDownloadRetryTime(Duration time) => retryTimes.add(time);
+
+  @override
+  void setMaxOperationRetryTime(Duration time) => retryTimes.add(time);
+
   @override
   Reference ref([String? path]) {
     if (refError case final error?) Error.throwWithStackTrace(error, _stack);

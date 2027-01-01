@@ -6,6 +6,16 @@ The code generator for
 [`wonzy_firebase`](https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase).
 It writes typed Firestore collections, filters and updates from annotated Dart classes.
 
+**On this page:**
+[Install](#install) ·
+[Use](#use) ·
+[What is generated](#what-is-generated) ·
+[Models](#models) ·
+[Security Rules](#security-rules) ·
+[Limits](#limits) ·
+[Build options](#build-options) ·
+[Build time](#build-time)
+
 ## Install
 
 ```sh
@@ -84,8 +94,8 @@ one variant work, and so does `json_serializable` on the same class.
 - Reading fails when a field is missing or has another type. Give a new field a default value
   or a type that accepts `null` while old documents exist.
 - `createdAt` and `updatedAt` are read and never written by the model: the package sets them.
-  `@FireCollection(times: FireTimes.created)` leaves the other one to you, and
-  `FireTimes.none` both.
+  `@FireCollection(times: FireTimes.created)` or `FireTimes.updated` sets that one and leaves
+  the other one to you, and `FireTimes.none` both.
   With `softDelete: true` the same is true for `isDeleted`, `deletedAt` and `deletedBy`.
   Another type, such as `int createdAt`, is a build error. The generator does not know the
   names that `FireConfig` sets, so this is also true when you have renamed them.

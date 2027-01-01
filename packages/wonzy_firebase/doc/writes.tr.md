@@ -77,7 +77,7 @@ oluşturmaz: doküman yoksa `notFound` ile başarısız olur. Boş bir liste ve 
 | `c.tags.arrayRemove(['youth'])` | `List`, `Set` | Öğeleri, geçtikleri her yerden çıkarır |
 | `c.openedAt.serverTimestamp()` | `DateTime` | Sunucunun değişikliği uyguladığı zamanı yazar |
 
-`increment`, `arrayUnion` ve `arrayRemove` başkasının hiçbir değişikliğini kaybetmez ve çevrimdışıyken
+`increment`, `arrayUnion` ve `arrayRemove` başkasının hiçbir değişikliğini kaybetmez ve çevrimdışıyken de
 çalışır. Bir değeri okuyup geri yazmak yerine bunları tercih edin. Ama sonucu yalnızca sunucu bilir, bu
 yüzden modelin `@Min` gibi sınırları kontrol edilmez. Bir sayının 0'ın altına düşmemesi gerekiyorsa bir
 [transaction](#önce-oku-sonra-yaz) ya da Security Rules kullanın.
@@ -128,7 +128,7 @@ if (saved case FireSuccess(:final data)) {
 |---|---|
 | `status` | `WriteStatus.confirmed`: yazma sunucuda. `WriteStatus.queued`: cihaz onu saklıyor ve sonra gönderecek |
 | `isConfirmed` | Aynısı, `bool` olarak |
-| `settled` | Sunucunun son cevabı. Çevrimdışıyken bekler, bu yüzden bir ekranı onun için bekletmeyin |
+| `settled` | Sunucunun kesin cevabı. Çevrimdışıyken bekler, bu yüzden bir ekranı onun için bekletmeyin |
 
 `add`, içinde `id` de olan bir `AddReceipt` döndürür. Bütün bir sorguya yazmak, içinde `count` da olan bir
 `BulkReceipt` döndürür. Kullanıcıya ne söyleneceği
@@ -192,7 +192,7 @@ Bir batch, bir ya da birkaç koleksiyonun en fazla 500 yazmasını alır. Biri g
 exception fırlatırsa hiçbir şey gönderilmez. Çevrimdışıyken batch bütün olarak kuyruğa girer. Fonksiyon
 `async` olamaz.
 
-Bu pakette olmayan bir yazma için, örneğin merge yapan biri, SDK'nın batch'ini kullanın:
+Bu pakette olmayan bir yazma için, örneğin merge yapan bir yazma için, SDK'nın batch'ini kullanın:
 
 ```dart
 final counted = await fire.runBatch((batch) {
@@ -204,7 +204,8 @@ final counted = await fire.runBatch((batch) {
 });
 ```
 
-Onu kendiniz commit etmeyin. Yazmaları zamanları yazmaz ve 500'e sayılmaz.
+Onu kendiniz commit etmeyin. Onunla yapılan yazmalar zaman alanlarını doldurmaz ve 500 sınırına dahil
+edilmez.
 
 ## Önce oku, sonra yaz
 

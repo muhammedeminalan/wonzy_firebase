@@ -13,11 +13,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Four guides with every call, setting and annotation of Firestore, in both languages: set up,
   models and collections, queries, writes. Each has examples that are compiled and run by the tests,
   and says what a call returns when it fails.
+- The guides for sign in, files, functions, Remote Config and testing now have every call, setting
+  and error code too, and a list of their parts.
 
 ### Fixed
 
 - `downloadBytes` always fails with `tooLarge` for a file above `maxBytes`. On iOS and macOS a
   small file could come through when the device was busy.
+- The guide for functions said that a function with `consumeAppCheckToken` accepts each token only
+  once. The server only marks a used token: your function has to read `request.app.alreadyConsumed`
+  and refuse it.
+- The guide for sign in says how to delete an account together with its data: ask again who is
+  there, delete the data, and call `deleteAccount` last.
 
 ## 0.8.0 (2027-01-01)
 

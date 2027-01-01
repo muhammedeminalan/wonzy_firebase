@@ -62,7 +62,7 @@ yazma, uygulamanın bir sonraki çalışmasında yine gönderilir.
 | `updateAll` ve bir sorguya yapılan diğer yazmalar | Hata verir: önce dokümanların bulunması gerekir |
 | `runTransaction` | Hata verir: en yeni dokümanlara ihtiyacı var |
 
-Bir sayıyı artırmak için transaction yerine `increment`'i tercih edin. Çevrimdışıyken çalışır ve hiçbir
+Bir sayıyı artırmak için transaction yerine `increment`'i tercih edin. Çevrimdışıyken de çalışır ve hiçbir
 değişikliği kaybetmez:
 
 ```dart

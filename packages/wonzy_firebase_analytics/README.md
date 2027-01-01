@@ -18,6 +18,17 @@ and works without it.
 **Read [what it does by itself](#what-it-does-by-itself) before you install it.** Analytics starts
 to collect data as soon as the app starts, without a line of code.
 
+**On this page:**
+[Quick start](#quick-start) ·
+[Every call](#every-call) ·
+[When logging fails](#when-logging-fails) ·
+[What Analytics leaves out all the same](#what-analytics-leaves-out-all-the-same) ·
+[Screens](#screens) ·
+[The user](#the-user) ·
+[What it does by itself](#what-it-does-by-itself) ·
+[Start with collection switched off](#start-with-collection-switched-off) ·
+[Everything else](#everything-else)
+
 ## Quick start
 
 ```sh
@@ -55,6 +66,28 @@ analytics.log(searchOpened);
 analytics.log(ClubJoined(kind: 'chess', members: 12));
 ```
 
+## Every call
+
+| Call | What it does | Limits. Beyond them nothing is sent |
+|---|---|---|
+| `log(event)` | Sends an `AnalyticsEvent` with its `name` and `parameters` | See below |
+| `logScreenView(name, screenClass: ...)` | Says that the user sees this screen | Texts of 1 to 500 characters |
+| `setUserId(id)` | Connects what follows with a user of your app | 1 to 256 characters |
+| `setUserProperty(name, value: ...)` | Describes the user, to compare groups | A name of at most 24 characters, a value of at most 36 |
+| `setConsent(...)` | Tells Google what the user agreed to | |
+| `setCollection(enabled: ...)` | Switches everything on or off | |
+
+Each returns an `AnalyticsResult`, short for `FireResult<T, AnalyticsError>`. For an event:
+
+- A name has 1 to 40 letters, digits and `_`, and starts with a letter. Letters of every language are
+  fine. `Share` and `share` are two events. The same is true for the name of a parameter.
+- Names cannot start with `firebase_`, `google_` or `ga_`, and some are taken, such as `error` and
+  `session_start`.
+- A value is a text or a number. Send 1 and 0 for a `bool`. A parameter that is `null` is left out.
+
+The name of a user property follows the same rules, but with the letters from a to z only. Some names
+are taken here too, such as `user_id`.
+
 ## When logging fails
 
 Logging never breaks the app. No call throws, no future ends with an error, and the linter does not
@@ -69,20 +102,27 @@ AnalyticsError(invalidValue, message: Event "club_joined": "isNew" is a bool. On
 
 | Code | Reason |
 |---|---|
-| `invalidName` | A name is too long, or has something else in it than letters, digits and `_` |
+| `invalidName` | A name is empty or too long, does not start with a letter, or has something else in it than letters, digits and `_` |
 | `reservedName` | The name or its start, such as `firebase_`, belongs to Firebase |
 | `tooManyParameters` | More than 100 |
-| `invalidValue` | A text is too long, or a value is neither a text nor a number |
+| `invalidValue` | A text is too long, a user id or the name of a screen is empty, or a value is neither a text nor a number |
 | `unsupportedPlatform` | The app runs on Windows. Expected, so it is not reported |
-| `unknown` | The SDK threw something. Look at `cause` |
+| `unknown` | The SDK threw something. Look at `message` and `cause` |
+
+These are the values of `AnalyticsErrorCode`, in the `code` of the error. `isUnexpected` is true for
+all but `unsupportedPlatform`. For a mistake that this package finds, `message` names the event, the
+parameter or the user property, and for a wrong event `stackTrace` leads to the line that logged it.
+For `unknown`, `message` is the text of the SDK, and `cause` is `null` when the exception is not from
+Firebase.
 
 - **A failure means that nothing was sent.** Analytics would send the event without the wrong
   parameter, and your report would have a hole.
 - **A success means that the SDK has the event.** It is sent later, also after being offline. Nobody
   says whether it arrived. To see events arrive, use the
   [DebugView](https://firebase.google.com/docs/analytics/debugview).
-- **The error has no data of your user.** It names the event and the parameter, and never a value. A
-  name that breaks the rules is not in it either, because it can be made of data.
+- **The error has no data of your user.** It names the event and the parameter, and never a value.
+  Only the text of the SDK, with `unknown`, is passed on as it is. A name that breaks the rules is not
+  in it either, because it can be made of data.
 
 ## What Analytics leaves out all the same
 
@@ -93,6 +133,9 @@ limit is sent, and Analytics leaves a part of it out, in silence:
 |---|---|---|
 | Parameters of an event | 25 | 100 |
 | Characters of a text | 100 | 500 |
+
+Three texts about a web page may be longer without Analytics 360 too: `page_title` 300 characters,
+`page_referrer` 420, and `page_location` 1000.
 
 - **A debug build prints a warning** for both. A release build says nothing. So cut a text that can be
   long, such as one that the user typed, when you declare the event.

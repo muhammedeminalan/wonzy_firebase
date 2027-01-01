@@ -253,9 +253,9 @@ pages are loaded. Each event has a `LoadedPages` with all `items` so far, `hasMo
 `isFromCache`.
 
 `loadMore` returns the longer list too. When it fails, the list stays as it was, and the next call
-tries again: offline with `timeout`, unless the cache has the whole page, and with `cancelled`
-when the last listener leaves while it loads. Calling it while nobody listens is a mistake in the
-code and throws a `StateError`.
+tries again. Offline it fails with `timeout`, unless the cache has the whole page. When the last
+listener leaves while it loads, it fails with `cancelled`. Calling it while nobody listens is a
+mistake in the code and throws a `StateError`.
 
 Each `loadMore` reads the earlier pages again, as
 [What it costs](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/cost.md)

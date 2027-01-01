@@ -67,9 +67,10 @@ final class WonzyFunctions {
   /// server.
   ///
   /// Set [limitedUseAppCheckToken] for a function with `consumeAppCheckToken`,
-  /// which refuses a token that it has seen before. Every call then asks App
-  /// Check for a new one, which takes time and uses up its quota. Without it,
-  /// the token of App Check is sent as well, if the app uses App Check.
+  /// which has to refuse a token when `request.app.alreadyConsumed` is true.
+  /// Every call then asks App Check for a new one, which takes time and uses up
+  /// its quota. Without it, the token of App Check is sent as well, if the app
+  /// uses App Check.
   ///
   /// Throws an [ArgumentError] for an empty [name] and for a [timeout] that is
   /// not positive.

@@ -15,8 +15,9 @@ final class DatabaseConfig {
   /// How long a read or a transaction waits for the server before it fails with
   /// [DatabaseErrorCode.timeout]. The SDK has no limit of its own.
   ///
-  /// A stream that has nothing to show after this time says so with the same
-  /// code, and goes on.
+  /// A stream that has nothing to show after this time says so once, and goes
+  /// on: [DatabaseErrorCode.unavailable] when the device is offline,
+  /// [DatabaseErrorCode.timeout] otherwise.
   final Duration readTimeout;
 
   /// How long a write waits for the server to confirm it.
