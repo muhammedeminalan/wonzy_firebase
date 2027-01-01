@@ -47,7 +47,7 @@ final class TypeReader {
           when key.isDartCoreString && !_isNullable(key) =>
         MapTypeSpec(_read(value, whole), isNullable: isNullable),
       InterfaceType(:final EnumElement element) => EnumTypeSpec(
-        _codeFor(element),
+        _codeForEnum(element, type),
         hidesName: _hasOwnName(element),
         isNullable: isNullable,
       ),
@@ -79,6 +79,23 @@ final class TypeReader {
       this.element,
       '$fieldName needs `${element.name}`, which its library does not import.',
       fix: 'Import ${element.library.uri}.',
+    );
+  }
+
+  /// `Setting.values` has one type, whatever the type arguments of a value are.
+  String _codeForEnum(EnumElement element, InterfaceType type) {
+    final code = _codeFor(element);
+    final types = element.library.typeSystem;
+    final item = types.instantiateInterfaceToBounds(
+      element: element,
+      nullabilitySuffix: NullabilitySuffix.none,
+    );
+    if (types.isSubtypeOf(item, type)) return code;
+    throw invalid(
+      this.element,
+      '$fieldName has the type `$type`, but `$code.values` is a '
+      '`List<$item>`.',
+      fix: 'Use the type `$item`, or $ignoreHint.',
     );
   }
 
