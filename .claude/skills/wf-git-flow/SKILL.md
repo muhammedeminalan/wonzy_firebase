@@ -18,7 +18,7 @@ Why this change is needed, when the title does not say it.
 
 Refs #12
 ```
-- **English only.** Scopes: `core`, `firestore`, `auth`, `storage`, `generator`, `testing`, `example`, `deps`, `release`, or none.
+- **English only.** Scopes: `core`, `firestore`, `auth`, `storage`, `functions`, `config`, `messaging`, `analytics`, `database`, `generator`, `testing`, `example`, `deps`, `release`, or none.
 - **One logical change per commit, however small.** If the message needs "and", split it.
 - Every commit compiles and passes its tests: merge commits keep them all in history.
 - Stage by path (`git add <file>`), then read `git diff --staged` before committing.

@@ -13,7 +13,7 @@ const title = message.split('\n')[0];
 const errors = [];
 
 const types = 'feat|fix|docs|test|refactor|perf|build|ci|chore|style|revert';
-const scopes = 'core|firestore|auth|storage|generator|testing|example|deps|release|firebase';
+const scopes = 'core|firestore|auth|storage|functions|config|messaging|analytics|database|generator|testing|example|deps|release|firebase';
 
 if (!/^(Merge |Revert ")/.test(title)) {
   if (!new RegExp(`^(${types})(\\((${scopes})\\))?!?: \\S`).test(title)) {
