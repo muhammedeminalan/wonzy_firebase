@@ -5,3 +5,6 @@
 # Xcode-related
 **/dgph
 **/xcuserdata/
+
+# `flutter pub get` writes it, and not the same on every version.
+**/Flutter/GeneratedPluginRegistrant.swift
