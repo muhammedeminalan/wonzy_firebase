@@ -28,6 +28,12 @@ CollectionPath parseCollectionPath(String path) {
         'contains `$part`, which is not a Dart name between braces',
       );
     }
+    if (_parameters.contains(name)) {
+      throw FormatException(
+        'contains `$part`, which is the name of another parameter of the '
+        'generated class',
+      );
+    }
     if (parentIds.contains(name)) {
       throw FormatException('contains `$part` twice');
     }
@@ -40,6 +46,9 @@ CollectionPath parseCollectionPath(String path) {
   }
   return CollectionPath(path, parentIds: parentIds);
 }
+
+/// The ids become parameters next to these.
+const _parameters = {'fire', 'cache'};
 
 final _placeholder = RegExp(r'^\{(.+)\}$');
 final _reservedId = RegExp(r'^__.*__$');

@@ -30,7 +30,7 @@ class Club {
     expect(club.name, 'Club');
     expect(club.collection?.path.template, 'clubs');
     expect(club.collection?.softDelete, isTrue);
-    expect(club.collection?.accessor, isNull);
+    expect(club.collection?.accessor, 'clubs');
     expect(club.idField, 'id');
     expect(_storedNames(club), {'name': 'name', 'memberCount': 'memberCount'});
     expect(_arguments(club), [
@@ -53,6 +53,24 @@ class Post {
     expect(collection?.path.parentIds, ['clubId']);
     expect(collection?.softDelete, isFalse);
     expect(collection?.accessor, 'clubPosts');
+  });
+
+  test('the accessor is the last part of the path as a Dart name', () async {
+    const accessors = {
+      'clubs': 'clubs',
+      'clubs/{clubId}/posts': 'posts',
+      'Club_members': 'clubMembers',
+      'club-members of': 'clubMembersOf',
+      'a/b/results2027': 'results2027',
+    };
+    for (final MapEntry(key: path, value: accessor) in accessors.entries) {
+      final models = await specsOf('''
+@FireCollection('$path')
+class Club { const Club(this.name); final String name; }
+''');
+
+      expect(models.single.collection?.accessor, accessor);
+    }
   });
 
   test('keeps the order of the declarations', () async {

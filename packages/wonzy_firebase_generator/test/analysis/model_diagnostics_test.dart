@@ -3,6 +3,9 @@ import 'package:test/test.dart';
 import '../support/analysis.dart';
 import '../support/sources.dart';
 
+const _chooseAccessor =
+    "Choose one in the annotation, such as accessor: 'clubPosts'.";
+
 void main() {
   test('an annotation on something that is no class', () async {
     await expectInvalid(
@@ -91,8 +94,56 @@ class Club { const Club(this.name); final String name; }
 class Club { const Club(this.name); final String name; }
 ''',
       problem: 'The accessor `my clubs` of Club is not a public Dart name.',
-      fix: "Write a name such as accessor: 'clubPosts'.",
+      fix: _chooseAccessor,
       element: 'Club',
+    );
+  });
+
+  for (final path in ['2027', 'clubs/a/class', 'küme', 'a.b', '-a']) {
+    test('the path "$path", which gives no accessor', () async {
+      await expectInvalid(
+        '''
+@FireCollection('$path')
+class Club { const Club(this.name); final String name; }
+''',
+        problem:
+            'The path `$path` of Club does not end with a word that can be '
+            'the name of its accessor.',
+        fix: _chooseAccessor,
+        element: 'Club',
+      );
+    });
+  }
+
+  for (final name in ['config', 'runBatch', 'nativeFirestore', 'hashCode']) {
+    test('the accessor "$name", a member of WonzyFire', () async {
+      for (final arguments in ["'$name'", "'clubs', accessor: '$name'"]) {
+        await expectInvalid(
+          '''
+@FireCollection($arguments)
+class Club { const Club(this.name); final String name; }
+''',
+          problem:
+              'The accessor `$name` of Club is hidden by a member of '
+              '`WonzyFire`.',
+          fix: _chooseAccessor,
+          element: 'Club',
+        );
+      }
+    });
+  }
+
+  test('two collections with the same accessor', () async {
+    await expectInvalid(
+      '''
+@FireCollection('clubs/{clubId}/posts')
+class ClubPost { const ClubPost(this.text); final String text; }
+@FireCollection('cities/{cityId}/posts')
+class CityPost { const CityPost(this.text); final String text; }
+''',
+      problem: 'ClubPost and CityPost both have the accessor `posts`.',
+      fix: _chooseAccessor,
+      element: 'CityPost',
     );
   });
 

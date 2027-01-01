@@ -51,7 +51,7 @@ final class FireCollection {
   /// Where the documents are, such as `clubs`.
   ///
   /// The path of a subcollection names the ids of its parents:
-  /// `clubs/{clubId}/posts`.
+  /// `clubs/{clubId}/posts`. They become required parameters.
   final String path;
 
   /// Whether documents are marked as deleted instead of removed.
@@ -61,12 +61,20 @@ final class FireCollection {
 
   /// The name of the getter or method that returns the collection.
   ///
-  /// When it is `null`, it comes from the last part of [path]. Set it when two
+  /// When it is `null`, it comes from the last part of [path]: `fire.clubs` for
+  /// `clubs`, and `fire.clubMembers` for `club-members`. Set it when two
   /// collections would get the same name:
   ///
   /// ```dart
   /// @FireCollection('clubs/{clubId}/posts', accessor: 'clubPosts')
   /// ```
+  ///
+  /// This one is called with the ids: `fire.clubPosts(clubId: id)`.
+  ///
+  /// The same name twice in one library, or the name of a member of
+  /// `WonzyFire`, is a build error. The generator does not see that two
+  /// libraries have the same name. Dart reports it as an ambiguous extension
+  /// member where both are imported and the name is used.
   final String? accessor;
 }
 

@@ -45,6 +45,12 @@ void main() {
         'contains `{class}`, which is not a Dart name between braces',
     'clubs/a-{id}/posts':
         'contains `a-{id}`, which is not a Dart name between braces',
+    'clubs/{cache}/posts':
+        'contains `{cache}`, which is the name of another parameter of the '
+        'generated class',
+    'clubs/{fire}/posts':
+        'contains `{fire}`, which is the name of another parameter of the '
+        'generated class',
     'a/{id}/b/{id}/c': 'contains `{id}` twice',
     'clubs/./posts': 'contains `.`, which Firestore does not allow',
     'clubs/../posts': 'contains `..`, which Firestore does not allow',

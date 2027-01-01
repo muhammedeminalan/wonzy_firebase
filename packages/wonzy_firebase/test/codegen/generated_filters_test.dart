@@ -78,11 +78,11 @@ void main() {
 
   group('a query', () {
     late FakeFirebaseFirestore db;
-    late TypedSoftDeleteCollection<Club, ClubFields> clubs;
+    late ClubCollection clubs;
 
     setUp(() async {
       db = FakeFirebaseFirestore();
-      clubs = clubsOf(WonzyFire(db));
+      clubs = WonzyFire(db).clubs;
       await clubs.set(
         'a',
         const Club(
@@ -148,11 +148,9 @@ void main() {
     test('gives names with special characters to the SDK as a path', () async {
       // fake_cloud_firestore reads `web.site` as a path of two names.
       final calls = <String>[];
-      final recorded = clubsOf(
-        WonzyFire(
-          StubFirestore(onCollection: () => RecordingCollection(calls, [])),
-        ),
-      );
+      final recorded = WonzyFire(
+        StubFirestore(onCollection: () => RecordingCollection(calls, [])),
+      ).clubs;
 
       await recorded
           .orderBy((c) => c.website.ascending())

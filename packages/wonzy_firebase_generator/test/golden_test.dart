@@ -10,11 +10,17 @@ import 'support/generated.dart';
 /// After a change on purpose, `UPDATE_GOLDENS=1 dart test test/golden_test.dart`
 /// writes the files again. Read the diff.
 void main() {
-  const directory = 'test/codegen/models';
+  const directory = 'test/codegen';
   File file(String name) => File('../wonzy_firebase/$directory/$name');
 
   test('the output in wonzy_firebase is up to date', () async {
-    const names = ['club', 'everything', 'place'];
+    const names = [
+      'design/club',
+      'models/club',
+      'models/club_post',
+      'models/everything',
+      'models/place',
+    ];
     final outputs = await generate({
       for (final name in names)
         'wonzy_firebase|$directory/$name.dart': file(
