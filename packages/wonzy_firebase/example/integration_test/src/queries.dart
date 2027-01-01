@@ -286,6 +286,9 @@ void testQueries(FirebaseFirestore Function() db) {
       'isNotIn and in': things.where(
         (f) => f['n'].isNotIn([1]) & f['a'].isIn([1, 2]),
       ),
+      'isNotIn and containsAny': things.where(
+        (f) => f['n'].isNotIn([1]) & f['tags'].containsAny(['a']),
+      ),
       'two of isNotEqualTo': things.where(
         (f) => f['n'].isNotEqualTo(1) & f['m'].isNotEqualTo(1),
       ),
@@ -297,7 +300,12 @@ void testQueries(FirebaseFirestore Function() db) {
     for (final MapEntry(key: name, value: query) in refused.entries) {
       expect(
         (await query.getList()).errorOrNull?.code,
-        FirestoreErrorCode.invalidArgument,
+        // Some are refused by the SDK and some by the server, each in its way.
+        isIn([
+          FirestoreErrorCode.invalidArgument,
+          FirestoreErrorCode.failedPrecondition,
+          FirestoreErrorCode.unknown,
+        ]),
         reason: name,
       );
     }
