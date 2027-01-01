@@ -63,7 +63,7 @@ final fire = WonzyFire(
 | Setting of `FireConfig` | Default | What it does |
 |---|---|---|
 | `metaFields` | `MetaFields()` | The names of the fields that are written for you |
-| `readTimeout` | 10 seconds | How long one attempt of a read, or a whole transaction, waits for the server. A read then looks into the cache, and fails with `timeout` when that knows nothing |
+| `readTimeout` | 10 seconds | How long one attempt of a read, or a whole transaction, waits for the server. `get`, `getList` and a first page then look into the cache, and fail with `timeout` when it knows nothing |
 | `writeTimeout` | 5 seconds | How long a write waits to be confirmed. After that it is a success with `WriteStatus.queued` |
 | `retry` | `RetryPolicy()` | How often a read is tried again |
 | `pageSize` | 20 | The size of a page when `getPage` and `watchPages` do not say it |
@@ -91,7 +91,9 @@ const names = MetaFields(
 ```
 
 The names count for all collections of this `WonzyFire`. Two equal names, an empty one and one
-with a dot throw an `ArgumentError`.
+with a dot throw an `ArgumentError`. A generated model does not know them. If yours has a field
+for one of the times, give it the same name: `@FireField(name: 'created_at') final DateTime?
+createdAt;`. Otherwise it stays `null`.
 
 Which of the two times a collection gets, `FireTimes` says. It goes into the annotation, or into a
 collection that you write by hand:
@@ -151,7 +153,7 @@ void logSlowCalls(FireCall call) {
 | `operation` | What was done, as a `FireOperation` |
 | `path` | Where, without ids: `clubs/{id}/posts`. `null` for a batch and a transaction |
 | `duration` | How long it took with all attempts. Zero for the later events of a stream |
-| `documentCount` | How many documents came back or were written |
+| `documentCount` | How many documents came back or were written. For a later event of a stream, how many changed. 0 for a sum and after an error |
 | `reads` | How many reads Firestore probably bills |
 | `isLocal` | The server had no part in it: the cache answered, or the write is queued |
 | `errorCode` | Why it failed, or `null` |
@@ -159,7 +161,8 @@ void logSlowCalls(FireCall call) {
 `FireOperation` has a value for each kind of call: `get`, `getList`, `getPage`, `count`, `sum`,
 `average`, `watch`, `watchList`, `set`, `update`, `softDelete`, `restore`, `hardDelete`, `batch`,
 `transaction`, and `findAll` for the search before a write to a whole query. Later versions can
-add some, so end a `switch` over it with `_`.
+add some, so end a `switch` over it with `_`. `add` counts as `set`, `watchPages` as `watchList`,
+and a write to a whole query as one `findAll` and a `batch` for each group.
 
 A `FireCall` has no id and no value of a field. So it can go to your analytics or your performance
 monitoring. Whatever the observer throws is ignored. What to do with the numbers is in
@@ -184,11 +187,14 @@ final again = await profiles.get(clubId); // No read.
 | `ttl` | 5 minutes | How long a document is used after it was read |
 | `maxEntries` | 100 | How many documents one collection keeps. The one that nobody used for the longest time goes first |
 
-Keep the collection, because the memory belongs to it: `fire.clubs` has none. A write of this app
-removes the document from memory. Changes of others show after the `ttl`, so use `watch` where
-that matters, or `ReadPolicy.serverOnly` to ask now.
+The memory belongs to the `WonzyFire`: two collections with the same path and equal settings share
+it. `fire.clubs` has no memory, so read through the collection that you gave one. A write through
+the same `WonzyFire` removes the document from memory, and one through the SDK does not. Changes
+of others show after the `ttl`, so use `watch` where that matters, or `ReadPolicy.serverOnly` to
+ask now.
 
-Forget everything when the user signs out, or the next one sees documents that they may not read:
+Empty it when the user signs out, or the next one sees documents that they may not read. It does
+not touch the cache that the SDK keeps on the device:
 
 ```dart
 fire.clearCache();
@@ -202,7 +208,7 @@ What this package does not cover, the SDK still does. Nothing is hidden:
 |---|---|---|
 | `fire.nativeFirestore` | `FirebaseFirestore` | Its calls throw a `FirebaseException` |
 | `clubs.nativeReference` | `CollectionReference` | Its queries find soft deleted documents too, and its writes set no times |
-| `query.nativeQuery` | `Query` with every condition, also the one of soft delete | Reads of it are not seen by `observer` |
+| `query.nativeQuery` | `Query` with every condition, also the one of soft delete | Reads of it are not seen by `observer`. Asking for it throws a `FirestoreError` when the query cannot work |
 | `batch.nativeBatch`, `transaction.nativeTransaction` | `WriteBatch`, `Transaction` | See [Write](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/writes.md#several-writes-together) |
 
 For example, to use the emulator while you develop:

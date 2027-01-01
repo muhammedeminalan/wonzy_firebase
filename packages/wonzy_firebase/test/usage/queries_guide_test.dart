@@ -35,7 +35,10 @@ void main() {
 
   setUp(() async {
     firestore = FakeFirestore();
-    fire = WonzyFire(firestore);
+    fire = WonzyFire(
+      firestore,
+      config: const FireConfig(retry: RetryPolicy.none),
+    );
     for (final MapEntry(:key, :value) in _clubs.entries) {
       await fire.clubs.set(key, value);
     }
@@ -88,7 +91,7 @@ void main() {
     final found = <String, FireFilter Function(ClubFields)>{
       'a go': (c) => c.sport.isEqualTo(Sport.chess),
       'swim': (c) => c.sport.isNotEqualTo(Sport.chess),
-      '': (c) => c.memberCount.isLessThan(20),
+      ' go ': (c) => c.memberCount.isLessThan(21),
       'go': (c) => c.memberCount.isLessThanOrEqualTo(20),
       'a swim': (c) => c.memberCount.isGreaterThan(20),
       'go a swim': (c) => c.memberCount.isGreaterThanOrEqualTo(20),
@@ -131,7 +134,9 @@ void main() {
     final sorted = fire.clubs
         .orderBy((c) => c.memberCount.descending())
         .orderBy((c) => c.name.ascending());
-    expect(await ids(sorted), ['swim', 'a', 'go']);
+    await fire.clubs.set('b', const Club(name: 'Bridge', memberCount: 200));
+    expect(await ids(sorted), ['b', 'swim', 'a', 'go']);
+    await fire.clubs.hardDelete('b');
 
     final withIz = fire.clubs.orderBy(
       (c) => c.name.ascending(startAt: 'Iz', endAt: 'Iz\uf8ff'),
@@ -217,6 +222,9 @@ void main() {
   });
 
   test('has a list that grows', () async {
+    for (var i = 10; i < 30; i++) {
+      await fire.clubs.set('$i', Club(name: 'Club $i'));
+    }
     final byName = fire.clubs.orderBy((c) => c.name.ascending());
     expect(byName.watchPages().loadMore, throwsStateError);
     await expectLater(() async {
@@ -231,8 +239,9 @@ void main() {
       final longer = await pages.loadMore();
       if (longer case FireFailure(:final error)) print(error.code.name);
       await subscription.cancel();
-    }, prints(startsWith('That is all.\n')));
-    expect(shown.last, ['Go', 'Izmir Chess', 'Swimmers']);
+    }, prints(matches(r'^(That is all\.\n)+$')));
+    expect(shown.first, hasLength(20));
+    expect(shown.last, hasLength(23));
   });
 
   test('counts and adds up', () async {
@@ -247,7 +256,7 @@ void main() {
     final none = fire.clubs.where((c) => c.name.isEqualTo('Go'));
     expect(
       await none.average((c) => c.rating),
-      isA<FireSuccess<double?, FirestoreError>>(),
+      const FireSuccess<double?, FirestoreError>(null),
     );
   });
 
@@ -273,7 +282,7 @@ void main() {
     expect(quick.dataOrNull, hasLength(2));
   });
 
-  test('fails with the codes of the table', () async {
+  test('a query that cannot work fails with invalidArgument', () async {
     FireQuery<Club, ClubFields> empty() =>
         fire.clubs.where((c) => c.sport.isIn([]));
     expect(

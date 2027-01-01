@@ -70,15 +70,17 @@ oluşturmaz: doküman yoksa `notFound` ile başarısız olur. Boş bir liste ve 
 
 | Değişiklik | Ne için? | Sunucu ne yapar? |
 |---|---|---|
-| `c.name.set('Go')` | Her alan | Değeri değiştirir. Önce modelin sınırları kontrol edilir |
-| `c.rating.delete()` | Her alan | Alanı kaldırır. Doküman sonrasında da modele uymalıdır |
+| `c.name.set('Go')` | Her alan; id ve sizin yerinize yazılan alanlar hariç | Değeri değiştirir. Önce modelin sınırları kontrol edilir |
+| `c.rating.delete()` | Aynı alanlar | Alanı kaldırır. Doküman sonrasında da modele uymalıdır |
 | `c.memberCount.increment(1)` | `int`, `double`, `num` | Sayıya ekler. Olmayan bir sayı 0 sayılır. Çıkarmak için `-1` verin |
 | `c.tags.arrayUnion(['go'])` | `List`, `Set` | Listede henüz olmayan öğeleri ekler |
 | `c.tags.arrayRemove(['youth'])` | `List`, `Set` | Öğeleri, geçtikleri her yerden çıkarır |
 | `c.openedAt.serverTimestamp()` | `DateTime` | Sunucunun değişikliği uyguladığı zamanı yazar |
 
 `increment`, `arrayUnion` ve `arrayRemove` başkasının hiçbir değişikliğini kaybetmez ve çevrimdışıyken
-çalışır. Bir değeri okuyup geri yazmak yerine bunları tercih edin.
+çalışır. Bir değeri okuyup geri yazmak yerine bunları tercih edin. Ama sonucu yalnızca sunucu bilir, bu
+yüzden modelin `@Min` gibi sınırları kontrol edilmez. Bir sayının 0'ın altına düşmemesi gerekiyorsa bir
+[transaction](#önce-oku-sonra-yaz) ya da Security Rules kullanın.
 
 ```dart
 await fire.clubs.update(
@@ -103,10 +105,11 @@ await fire.clubs.restore(clubId);
 await fire.clubs.hardDelete(clubId); // For good.
 ```
 
-`softDelete` ve `restore`, soft delete kullanan bir koleksiyonda vardır:
-[Soft delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.tr.md)
-rehberi bunları anlatıyor. `hardDelete` her koleksiyonda var. Böyle bir doküman olmadığında da başarılı
-olur. Altındaki koleksiyonların dokümanları kalır.
+`softDelete` ve `restore`, soft delete kullanan bir koleksiyonda vardır: [Soft
+delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.tr.md)
+rehberi bunları ve `changes`'in aynı anda başka alanları nasıl yazdığını anlatıyor. `hardDelete` her
+koleksiyonda var. Böyle bir doküman olmadığında da başarılı olur. Altındaki koleksiyonların dokümanları
+kalır.
 
 ## Receipt
 
@@ -234,7 +237,8 @@ final text = switch (joined) {
 };
 ```
 
-- `inTransaction` bir koleksiyona `get`'i ve batch'teki yazmaların aynısını verir.
+- `inTransaction` bir koleksiyona `get`'i ve batch'teki yazmaların aynısını verir. Soft delete varsa `get`,
+  `includeDeleted: true` alır.
 - Fonksiyonun döndürdüğü şey, sonucun verisidir.
 - Bütün okumalar ilk yazmadan önce gelir. Tersi `StateError` fırlatır.
 - Fonksiyon en fazla `maxAttempts` kez çalışabilir, varsayılan 5. Bu yüzden veritabanından başka hiçbir şeyi
@@ -251,8 +255,8 @@ final text = switch (joined) {
 | Kod | Neden? |
 |---|---|
 | `permissionDenied`, `unauthenticated` | Security Rules hayır dedi |
-| `notFound` | Var olmayan bir dokümanda `update`, `softDelete` ya da `restore`. Çevrimdışıyken bunu sonradan `settled` söyler |
-| `invalidArgument` | Yazma çalışamaz: modelin bir sınırı, bir alanın iki değişikliği, boş bir `actorId`, bir batch'te 500'den fazla yazma. Hiçbir şey gönderilmedi, nedenini `message` söyler |
+| `notFound` | Var olmayan bir dokümanda `update`, `softDelete` ya da `restore`. Çevrimdışıyken bunu sonradan `settled` söyler. Dokümanın olmadığını önceden okumuş bir transaction'da `invalidArgument` olur |
+| `invalidArgument` | Yazma çalışamaz: modelin bir sınırı, bir alanın iki değişikliği, id'nin ya da sizin yerinize yazılan bir alanın değişikliği, boş bir `actorId`, bir batch'te 500'den fazla yazma. Hiçbir şey gönderilmedi, nedenini `message` söyler |
 | `abortedByCaller` | Sizin `TransactionAbort`'unuz |
 | `aborted` | Bir transaction her seferinde başka yazmalara yenildi |
 | `unavailable`, `timeout` | Sunucu olmadan bir transaction ya da bütün bir sorguya yazma. Tekil yazmalar ve batch'ler bunun yerine kuyruğa girer |

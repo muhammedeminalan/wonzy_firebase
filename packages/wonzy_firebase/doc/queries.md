@@ -20,9 +20,12 @@ returns a `FireResult`, and none throws when the device is offline or the server
 - [Server or cache](#server-or-cache)
 - [When it fails](#when-it-fails)
 
-The examples use `fire.clubs` of
-[Models and collections](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/models.md#the-model-of-the-examples).
-In a collection that is written by hand, `c.name` is `f['name']`.
+The examples use `fire.clubs` of [Models and
+collections](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/models.md#the-model-of-the-examples).
+In a collection that is written by hand, `c.name` is `f['name']`. `fire.clubs` has soft delete, so
+everything here leaves the deleted documents out. `includeDeleted()` and `onlyDeleted()` in [Soft
+delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.md#what-is-hidden)
+bring them back.
 
 ## One document
 
@@ -39,7 +42,7 @@ switch (await fire.clubs.get(clubId)) {
 
 A document that does not exist is a success with `null`, and so is one that is soft deleted. When
 the device is offline and does not know the document, the result is a failure with `unavailable`,
-because nobody knows whether it exists.
+or with `timeout` on a slow connection, because nobody knows whether it exists.
 
 `watch` has the same results, now and after every change:
 
@@ -50,7 +53,7 @@ final subscription = fire.clubs.watch(clubId).listen((result) {
 ```
 
 Cancel the subscription when the screen closes. Two calls of `get` for one document at the same
-time cost one read.
+time cost one read, except with `ReadPolicy.serverOnly`.
 
 ## Filters
 
@@ -104,6 +107,8 @@ Put brackets around `|` as above, because `&` binds tighter. Three limits of Fir
   and `containsAny` counts as one.
 - Conditions on several fields can need an
   [index](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/errors.md#a-missing-index).
+  With soft delete, `isDeleted` is always one of them. So comparing, sorting by or adding up a
+  single other field needs an index too.
 
 ## Sort
 
@@ -178,8 +183,9 @@ do {
 | `isFromCache` | The server did not answer, and the cache may not know all documents |
 
 A `PageCursor` belongs to its query: another order or another collection fails with
-`invalidArgument`. Without `limit`, a page has `FireConfig.pageSize` documents. `getPage` cannot
-be used after `limit` or `limitToLast`.
+`invalidArgument`. Without `limit`, a page has `FireConfig.pageSize` documents. `getPage` and
+`watchPages` cannot be used after `limit` or `limitToLast`. Only the first page can come from the
+cache: offline, a later one fails with `unavailable` or `timeout`.
 
 ## Listen
 
@@ -194,8 +200,10 @@ final subscription = big.watchList().listen((result) {
 });
 ```
 
-The first event comes from what the device knows, the next ones when something changes. A change
-of this device shows at once, also offline. Cancel the subscription when the screen closes.
+The first event comes from what the device knows, the next ones when something changes. When it
+knows nothing, the first one comes from the server, and is `unavailable` after two seconds without
+an answer. A change of this device shows at once, also offline. Cancel the subscription when the
+screen closes.
 
 A failure is an event and not an error of the stream. After one of the server, such as
 `permissionDenied`, nothing follows: listen again to try again. After `unavailable`, the list
@@ -245,8 +253,9 @@ pages are loaded. Each event has a `LoadedPages` with all `items` so far, `hasMo
 `isFromCache`.
 
 `loadMore` returns the longer list too. When it fails, the list stays as it was, and the next call
-tries again: offline with `timeout`, and with `cancelled` when nobody listens any more. Calling it
-before somebody listens is a mistake in the code and throws a `StateError`.
+tries again: offline with `timeout`, unless the cache has the whole page, and with `cancelled`
+when the last listener leaves while it loads. Calling it while nobody listens is a mistake in the
+code and throws a `StateError`.
 
 Each `loadMore` reads the earlier pages again, as
 [What it costs](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/cost.md)
@@ -302,10 +311,10 @@ final quick = await big.getList(policy: ReadPolicy.cacheFirst);
 
 | Code | Why |
 |---|---|
-| `unavailable`, `timeout` | The server did not answer, and the cache does not know it either |
+| `unavailable`, `timeout` | The server did not answer, and the cache does not know it or may not be asked, as for a count |
 | `permissionDenied` | The Security Rules do not allow a query that could find a hidden document, whatever it finds now |
 | `failedPrecondition` | An index is missing. `message` has the link that creates it |
-| `invalidArgument` | The query cannot work: no value for `isIn`, a limit of 0, a cursor of another query |
+| `invalidArgument` | The query cannot work: no value for `isIn`, a limit of 0, a cursor of another order or collection |
 | `parse` | A document does not fit the model. `path` says which one |
 
 All codes are in
@@ -314,4 +323,5 @@ All codes are in
 In signatures you see these types: a `FireQuery` is any query, and every collection is one too.
 `SoftDeleteQuery` is one without the deleted documents, and `DeletedQuery` has only those. A
 condition is a `FireFilter`, an order a `FireOrder`, and `FirestoreResult<T>` is short for
-`FireResult<T, FirestoreError>`.
+`FireResult<T, FirestoreError>`. What a result can do, such as `fold` and `map`, is in
+[wonzy_firebase_core](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_core/README.md).

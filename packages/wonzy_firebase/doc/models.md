@@ -91,7 +91,7 @@ After `dart run build_runner build`, `fire.clubs` is the collection of the clubs
 | `@FireId()` | A `String` | This is the id of the document. Not needed for a field with the name `id` |
 | `@FireField(name: 'member_count')` | A field | The name in Firestore |
 | `@FireField(ignore: true)` | A field | Neither read nor written |
-| `@Min(0)`, `@Max(5)` | A number | The smallest and the largest value that is written |
+| `@Min(0)`, `@Max(5)` | A number | The smallest and the largest value that may be written |
 | `@MaxLength(40)` | A text, list, set or map | The largest length that is written |
 | `@NotEmpty()` | A text, list, set or map | At least one character, item or entry |
 
@@ -102,8 +102,8 @@ says which types a field can have, and what is checked when. What can go wrong:
 | When | You get |
 |---|---|
 | The generator cannot use a class | A build error that names the field |
-| A write breaks a limit | A failure with `invalidArgument`. Nothing is sent |
-| A document misses a field, or a field has another type | A failure with `parse`, and `path` says which document |
+| A whole document, or a value given to `set` in an update, breaks a limit | A failure with `invalidArgument`. Nothing is sent. `increment`, `arrayUnion` and `delete` are not checked, because only the server knows the result |
+| A document misses a field that has no default value and cannot be `null`, or a field has another type | A failure with `parse`, and `path` says which document |
 
 ```dart
 final result = await fire.clubs.add(const Club(name: ''));
@@ -166,9 +166,11 @@ final points = await inHall.sum((f) => f['points'].asNumber);
 ```
 
 The price: a wrong name or a value of another type is not an error of the compiler. The query just
-finds nothing. `sum` and `average` want a number, which `asNumber` promises. An `AnyFieldRef`, as
-such a field is called, has every change too: `set`, `delete`, `increment`, `arrayUnion`,
-`arrayRemove` and `serverTimestamp`.
+finds nothing. Give each value as it is stored, for example
+`f['sport'].isEqualTo(Sport.chess.name)`: nobody turns an enum or a class of yours into a text
+here. `sum` and `average` want a number, which `asNumber` promises. An `AnyFieldRef`, as such a
+field is called, has every change too: `set`, `delete`, `increment`, `arrayUnion`, `arrayRemove`
+and `serverTimestamp`.
 
 For a name that has a dot itself, write the field as a list of names:
 

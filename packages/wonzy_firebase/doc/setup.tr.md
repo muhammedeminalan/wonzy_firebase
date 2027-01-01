@@ -63,7 +63,7 @@ final fire = WonzyFire(
 | `FireConfig` ayarı | Varsayılan | Ne yapar? |
 |---|---|---|
 | `metaFields` | `MetaFields()` | Sizin yerinize yazılan alanların adları |
-| `readTimeout` | 10 saniye | Bir okumanın tek denemesi ya da bütün bir transaction sunucuyu ne kadar bekler? Okuma sonra cache'e bakar, orada da yoksa `timeout` ile başarısız olur |
+| `readTimeout` | 10 saniye | Bir okumanın tek denemesi ya da bütün bir transaction sunucuyu ne kadar bekler? `get`, `getList` ve ilk sayfa sonra cache'e bakar, orada da yoksa `timeout` ile başarısız olur |
 | `writeTimeout` | 5 saniye | Bir yazma onayı ne kadar bekler? Sonrasında sonuç, `WriteStatus.queued` ile bir başarıdır |
 | `retry` | `RetryPolicy()` | Bir okuma kaç kez yeniden denenir? |
 | `pageSize` | 20 | `getPage` ve `watchPages` söylemediğinde sayfanın boyutu |
@@ -90,7 +90,9 @@ const names = MetaFields(
 ```
 
 Adlar bu `WonzyFire`'ın bütün koleksiyonları için geçerlidir. Aynı olan iki ad, boş bir ad ve içinde nokta
-olan bir ad `ArgumentError` fırlatır.
+olan bir ad `ArgumentError` fırlatır. Üretilen bir model bu adları bilmez. Modelinizde zamanlardan biri için
+bir alan varsa ona aynı adı verin: `@FireField(name: 'created_at') final DateTime? createdAt;`. Yoksa alan
+`null` kalır.
 
 Bir koleksiyonun iki zamandan hangisini alacağını `FireTimes` söyler. Annotation'a ya da elle yazdığınız
 koleksiyona verilir:
@@ -149,7 +151,7 @@ void logSlowCalls(FireCall call) {
 | `operation` | Ne yapıldı, bir `FireOperation` olarak |
 | `path` | Nerede, id'ler olmadan: `clubs/{id}/posts`. Batch ve transaction için `null` |
 | `duration` | Bütün denemelerle birlikte ne kadar sürdü. Bir stream'in sonraki event'lerinde sıfır |
-| `documentCount` | Kaç doküman geldi ya da yazıldı |
+| `documentCount` | Kaç doküman geldi ya da yazıldı. Bir stream'in sonraki event'lerinde kaç dokümanın değiştiği. Toplamlarda ve bir hatadan sonra 0 |
 | `reads` | Firestore'un büyük olasılıkla kaç okuma faturalayacağı |
 | `isLocal` | Sunucu işin içinde değildi: cevap cache'ten geldi ya da yazma kuyrukta |
 | `errorCode` | Neden başarısız oldu, ya da `null` |
@@ -157,7 +159,8 @@ void logSlowCalls(FireCall call) {
 `FireOperation`'ın her çağrı türü için bir değeri var: `get`, `getList`, `getPage`, `count`, `sum`,
 `average`, `watch`, `watchList`, `set`, `update`, `softDelete`, `restore`, `hardDelete`, `batch`,
 `transaction` ve bütün bir sorguya yazmadan önceki arama için `findAll`. Sonraki sürümler yenilerini
-ekleyebilir, bu yüzden `switch`'i `_` ile bitirin.
+ekleyebilir, bu yüzden `switch`'i `_` ile bitirin. `add`, `set` olarak; `watchPages`, `watchList` olarak;
+bütün bir sorguya yazma ise bir `findAll` ve her grup için bir `batch` olarak sayılır.
 
 Bir `FireCall`'da ne id ne de bir alanın değeri vardır. Yani onu analytics'e ya da performans izlemenize
 gönderebilirsiniz. Observer'ın fırlattığı her şey yok sayılır. Bu sayılarla ne yapılacağı
@@ -183,11 +186,14 @@ final again = await profiles.get(clubId); // No read.
 | `ttl` | 5 dakika | Bir doküman okunduktan sonra ne kadar kullanılır? |
 | `maxEntries` | 100 | Bir koleksiyon kaç doküman tutar? En uzun süredir kullanılmayan ilk önce gider |
 
-Koleksiyonu saklayın, çünkü bellek ona aittir: `fire.clubs`'ın belleği yoktur. Bu uygulamanın bir yazması
-dokümanı bellekten çıkarır. Başkalarının değişiklikleri `ttl` dolunca görünür. Bunun önemli olduğu yerde
-`watch` kullanın ya da hemen sormak için `ReadPolicy.serverOnly` verin.
+Bellek `WonzyFire`'a aittir: yolu aynı ve ayarları eşit olan iki koleksiyon onu paylaşır. `fire.clubs`'ın
+belleği yoktur, bu yüzden `cache` verdiğiniz koleksiyondan okuyun. Aynı `WonzyFire` üzerinden yapılan bir
+yazma dokümanı bellekten çıkarır, doğrudan SDK ile yapılan çıkarmaz. Başkalarının değişiklikleri `ttl`
+dolunca görünür. Bunun önemli olduğu yerde `watch` kullanın ya da hemen sormak için `ReadPolicy.serverOnly`
+verin.
 
-Kullanıcı çıkış yaptığında her şeyi unutun. Yoksa sonraki kullanıcı okuma izni olmayan dokümanları görür:
+Kullanıcı çıkış yaptığında belleği boşaltın. Yoksa sonraki kullanıcı okuma izni olmayan dokümanları görür.
+Bu çağrı, SDK'nın cihazda tuttuğu cache'e dokunmaz:
 
 ```dart
 fire.clearCache();
@@ -201,7 +207,7 @@ Bu paketin kapsamadığı her şeyi SDK yapmaya devam eder. Hiçbir şey gizli d
 |---|---|---|
 | `fire.nativeFirestore` | `FirebaseFirestore` | Çağrıları `FirebaseException` fırlatır |
 | `clubs.nativeReference` | `CollectionReference` | Sorguları soft delete ile silinenleri de bulur, yazmaları zamanları yazmaz |
-| `query.nativeQuery` | Soft delete koşulu dahil bütün koşullarıyla `Query` | `observer` onun okumalarını görmez |
+| `query.nativeQuery` | Soft delete koşulu dahil bütün koşullarıyla `Query` | `observer` onun okumalarını görmez. Sorgu çalışamayacaksa onu istemek `FirestoreError` fırlatır |
 | `batch.nativeBatch`, `transaction.nativeTransaction` | `WriteBatch`, `Transaction` | Bkz. [Yazma](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/writes.tr.md#birden-fazla-yazma-birlikte) |
 
 Örneğin geliştirirken emulator kullanmak için:

@@ -20,9 +20,12 @@ döndürür. Cihaz çevrimdışı olduğunda ya da sunucu hayır dediğinde hiç
 - [Sunucu mu, cache mi?](#sunucu-mu-cache-mi)
 - [Başarısız olursa](#başarısız-olursa)
 
-Örneklerdeki `fire.clubs`,
-[Modeller ve koleksiyonlar](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/models.tr.md#örneklerin-modeli)
+Örneklerdeki `fire.clubs`, [Modeller ve
+koleksiyonlar](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/models.tr.md#örneklerin-modeli)
 rehberindeki koleksiyondur. Elle yazılan bir koleksiyonda `c.name` yerine `f['name']` yazılır.
+`fire.clubs`'ta soft delete var, bu yüzden buradaki her şey silinen dokümanları dışarıda bırakır. [Soft
+delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.tr.md#neler-gizlenir)
+rehberindeki `includeDeleted()` ve `onlyDeleted()` onları geri getirir.
 
 ## Tek doküman
 
@@ -38,7 +41,8 @@ switch (await fire.clubs.get(clubId)) {
 ```
 
 Var olmayan bir doküman `null` ile başarıdır, soft delete ile silinmiş olan da öyle. Cihaz çevrimdışıysa ve
-dokümanı bilmiyorsa sonuç `unavailable` ile bir hatadır, çünkü dokümanın var olup olmadığını kimse bilmiyor.
+dokümanı bilmiyorsa sonuç `unavailable` ile, yavaş bir bağlantıda `timeout` ile bir hatadır, çünkü dokümanın
+var olup olmadığını kimse bilmiyor.
 
 `watch` aynı sonuçları şimdi ve her değişiklikten sonra verir:
 
@@ -49,7 +53,7 @@ final subscription = fire.clubs.watch(clubId).listen((result) {
 ```
 
 Ekran kapandığında aboneliği iptal edin. Tek bir doküman için aynı anda yapılan iki `get` bir okumaya mal
-olur.
+olur, `ReadPolicy.serverOnly` hariç.
 
 ## Filtreler
 
@@ -103,7 +107,8 @@ final popular = fire.clubs.where(
   her değeri bir seçenek sayılır.
 - Birkaç alandaki koşullar bir
   [index](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/errors.tr.md#eksik-index)
-  gerektirebilir.
+  gerektirebilir. Soft delete varsa `isDeleted` her zaman bunlardan biridir. Yani başka tek bir alanı
+  karşılaştırmak, ona göre sıralamak ya da onu toplamak da bir index ister.
 
 ## Sıralama
 
@@ -177,8 +182,9 @@ do {
 | `isFromCache` | Sunucu cevap vermedi, cache de bütün dokümanları bilmiyor olabilir |
 
 Bir `PageCursor` kendi sorgusuna aittir: başka bir sıralama ya da başka bir koleksiyon `invalidArgument` ile
-başarısız olur. `limit` verilmezse sayfada `FireConfig.pageSize` kadar doküman olur. `getPage`, `limit` ya
-da `limitToLast`'tan sonra kullanılamaz.
+başarısız olur. `limit` verilmezse sayfada `FireConfig.pageSize` kadar doküman olur. `getPage` ve
+`watchPages`, `limit` ya da `limitToLast`'tan sonra kullanılamaz. Yalnızca ilk sayfa cache'ten gelebilir:
+çevrimdışıyken sonraki bir sayfa `unavailable` ya da `timeout` ile başarısız olur.
 
 ## Dinleme
 
@@ -193,7 +199,8 @@ final subscription = big.watchList().listen((result) {
 });
 ```
 
-İlk event cihazın bildiklerinden gelir, sonrakiler bir şey değiştiğinde. Bu cihazdaki bir değişiklik
+İlk event cihazın bildiklerinden gelir, sonrakiler bir şey değiştiğinde. Cihaz hiçbir şey bilmiyorsa ilk
+event sunucudan gelir, iki saniye cevap gelmezse de `unavailable` olur. Bu cihazdaki bir değişiklik
 çevrimdışıyken bile hemen görünür. Ekran kapandığında aboneliği iptal edin.
 
 Bir hata, stream'in hatası değil bir event'tir. Sunucudan gelen `permissionDenied` gibi bir hatadan sonra
@@ -243,8 +250,8 @@ Bir `LivePages` döndürür. Onu saklayın, örneğin bir widget'ın state'inde,
 bilir. Her event'te o ana kadarki bütün `items`, `hasMore` ve `isFromCache` ile bir `LoadedPages` vardır.
 
 `loadMore` da uzayan listeyi döndürür. Başarısız olursa liste olduğu gibi kalır ve sonraki çağrı yeniden
-dener: çevrimdışıyken `timeout`, artık kimse dinlemiyorsa `cancelled` ile. Kimse dinlemeye başlamadan onu
-çağırmak kodda bir yanlıştır ve `StateError` fırlatır.
+dener: çevrimdışıyken, sayfanın tamamı cache'te değilse `timeout` ile, son dinleyici yükleme sırasında
+ayrılırsa `cancelled` ile. Kimse dinlemezken onu çağırmak kodda bir yanlıştır ve `StateError` fırlatır.
 
 Her `loadMore` önceki sayfaları yeniden okur,
 [Maliyet](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/cost.tr.md)
@@ -301,10 +308,10 @@ rehberinde.
 
 | Kod | Neden? |
 |---|---|
-| `unavailable`, `timeout` | Sunucu cevap vermedi, cache de bilmiyor |
+| `unavailable`, `timeout` | Sunucu cevap vermedi, cache de bilmiyor ya da sayma gibi cache'e sorulamayan bir çağrı |
 | `permissionDenied` | Security Rules, o an ne bulursa bulsun, gizli bir dokümanı bulabilecek bir sorguya izin vermez |
 | `failedPrecondition` | Bir index eksik. Onu oluşturan link `message` içinde |
-| `invalidArgument` | Sorgu çalışamaz: `isIn` için değer yok, limit 0, cursor başka bir sorgunun |
+| `invalidArgument` | Sorgu çalışamaz: `isIn` için değer yok, limit 0, cursor başka bir sıralamanın ya da koleksiyonun |
 | `parse` | Bir doküman modele uymuyor. Hangisi olduğunu `path` söyler |
 
 Bütün kodlar
@@ -314,4 +321,6 @@ rehberinde.
 İmzalarda şu türleri görürsünüz: `FireQuery` herhangi bir sorgudur, her koleksiyon da bir sorgudur.
 `SoftDeleteQuery` silinen dokümanları içermez, `DeletedQuery` yalnızca onları içerir. Bir koşul
 `FireFilter`, bir sıralama `FireOrder`'dır. `FirestoreResult<T>`, `FireResult<T, FirestoreError>`'ın
-kısasıdır.
+kısasıdır. Bir sonucun neler yapabildiği, örneğin `fold` ve `map`,
+[wonzy_firebase_core](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_core/README.tr.md)
+sayfasında.

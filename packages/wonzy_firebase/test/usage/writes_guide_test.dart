@@ -21,7 +21,10 @@ void main() {
 
   setUp(() async {
     firestore = FakeFirestore();
-    fire = WonzyFire(firestore);
+    fire = WonzyFire(
+      firestore,
+      config: const FireConfig(retry: RetryPolicy.none),
+    );
     await fire.clubs.set(
       clubId,
       const Club(
@@ -118,6 +121,7 @@ void main() {
       fire.clubs.update(clubId, (c) => []),
       fire.clubs.update(clubId, (c) => [c.name.set('a'), c.name.set('b')]),
       fire.clubs.update(clubId, (c) => [c.name.set('')]),
+      fire.clubs.update(clubId, (c) => [c.createdAt.set(DateTime.utc(2027))]),
       fire.clubs.softDelete(clubId, actorId: ''),
       fire.runBatch((batch) {
         for (var i = 0; i < 501; i++) {
@@ -129,12 +133,27 @@ void main() {
     }
   });
 
+  test('only the server knows the result of an increment', () async {
+    final result = await fire.clubs.update(
+      clubId,
+      (c) => [c.memberCount.increment(-6)],
+    );
+    expect(result.isSuccess, isTrue);
+    expect((await club(clubId))?.memberCount, -1);
+  });
+
   test('deletes and restores', () async {
+    await fire.clubs.set('go', const Club(name: 'Go'));
     await fire.clubs.softDelete(clubId, actorId: userId);
     await fire.clubs.restore(clubId);
     await fire.clubs.hardDelete(clubId); // For good.
-    expect(await club(clubId), isNull);
+    expect((await firestore.doc('clubs/$clubId').get()).exists, isFalse);
     expect((await fire.clubs.hardDelete('nobody')).isSuccess, isTrue);
+
+    await fire.clubs.softDelete('go', actorId: userId);
+    expect(await club('go'), isNull);
+    await fire.clubs.restore('go');
+    expect((await club('go'))?.name, 'Go');
   });
 
   test('tells whether the server has it', () async {
@@ -246,7 +265,10 @@ void main() {
     await firestore.disableNetwork();
     final fire = WonzyFire(
       firestore,
-      config: const FireConfig(writeTimeout: Duration(milliseconds: 1)),
+      config: const FireConfig(
+        writeTimeout: Duration(milliseconds: 1),
+        retry: RetryPolicy.none,
+      ),
     );
     final sent = await fire.runBatch(
       (batch) => fire.clubs.inBatch(batch).hardDelete(clubId),

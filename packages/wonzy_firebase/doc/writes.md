@@ -70,15 +70,17 @@ the same field fail with `invalidArgument`.
 
 | Change | For | What the server does |
 |---|---|---|
-| `c.name.set('Go')` | Every field | Replaces the value. The limits of the model are checked first |
-| `c.rating.delete()` | Every field | Removes the field. The document must still fit the model afterwards |
+| `c.name.set('Go')` | Every field, but not the id and not one that is written for you | Replaces the value. The limits of the model are checked first |
+| `c.rating.delete()` | The same fields | Removes the field. The document must still fit the model afterwards |
 | `c.memberCount.increment(1)` | `int`, `double`, `num` | Adds to the number. A missing one counts as 0. Use `-1` to take away |
 | `c.tags.arrayUnion(['go'])` | `List`, `Set` | Adds the items that are not in the list yet |
 | `c.tags.arrayRemove(['youth'])` | `List`, `Set` | Removes the items, each time they occur |
 | `c.openedAt.serverTimestamp()` | `DateTime` | Sets the time when the server applies the change |
 
 `increment`, `arrayUnion` and `arrayRemove` lose no change of somebody else, and they work
-offline. Prefer them to reading a value and writing it back.
+offline. Prefer them to reading a value and writing it back. But only the server knows the result,
+so limits of the model such as `@Min` are not checked. Where a number must not fall below 0, use a
+[transaction](#read-then-write) or the Security Rules.
 
 ```dart
 await fire.clubs.update(
@@ -103,10 +105,11 @@ await fire.clubs.restore(clubId);
 await fire.clubs.hardDelete(clubId); // For good.
 ```
 
-`softDelete` and `restore` exist in a collection with soft delete:
-[Soft delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.md)
-explains them. `hardDelete` is in every collection. It succeeds as well when there is no such
-document. Documents in collections below it stay.
+`softDelete` and `restore` exist in a collection with soft delete: [Soft
+delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.md)
+explains them, also how `changes` writes other fields at the same time. `hardDelete` is in every
+collection. It succeeds as well when there is no such document. Documents in collections below it
+stay.
 
 ## The receipt
 
@@ -232,7 +235,8 @@ final text = switch (joined) {
 };
 ```
 
-- `inTransaction` gives a collection `get` and the same writes as a batch.
+- `inTransaction` gives a collection `get` and the same writes as a batch. With soft delete, `get`
+  takes `includeDeleted: true`.
 - What the function returns is the data of the result.
 - All reads come before the first write. The other way round throws a `StateError`.
 - The function can run up to `maxAttempts` times, 5 by default. So it must not change anything but
@@ -250,8 +254,8 @@ does not have.
 | Code | Why |
 |---|---|
 | `permissionDenied`, `unauthenticated` | The Security Rules said no |
-| `notFound` | `update`, `softDelete` or `restore` of a document that does not exist. Offline, `settled` says so later |
-| `invalidArgument` | The write cannot work: a limit of the model, two changes of one field, an empty `actorId`, more than 500 writes in a batch. Nothing was sent, and `message` says why |
+| `notFound` | `update`, `softDelete` or `restore` of a document that does not exist. Offline, `settled` says so later. In a transaction that has read before that it is missing, it is `invalidArgument` |
+| `invalidArgument` | The write cannot work: a limit of the model, two changes of one field, a change of the id or of a field that is written for you, an empty `actorId`, more than 500 writes in a batch. Nothing was sent, and `message` says why |
 | `abortedByCaller` | Your `TransactionAbort` |
 | `aborted` | A transaction lost against other writes each time |
 | `unavailable`, `timeout` | A transaction or a write to a whole query without the server. Single writes and batches are queued instead |

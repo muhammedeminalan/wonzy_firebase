@@ -91,7 +91,7 @@ id)` ise bir kulübün gönderilerinin koleksiyonudur.
 | `@FireId()` | Bir `String`'e | Dokümanın id'si budur. Adı `id` olan bir alan için gerekmez |
 | `@FireField(name: 'member_count')` | Bir alana | Firestore'daki adı |
 | `@FireField(ignore: true)` | Bir alana | Ne okunur ne yazılır |
-| `@Min(0)`, `@Max(5)` | Bir sayıya | Yazılabilen en küçük ve en büyük değer |
+| `@Min(0)`, `@Max(5)` | Bir sayıya | Yazılabilecek en küçük ve en büyük değer |
 | `@MaxLength(40)` | Metin, liste, set ya da map'e | Yazılabilen en büyük uzunluk |
 | `@NotEmpty()` | Metin, liste, set ya da map'e | En az bir karakter, öğe ya da kayıt |
 
@@ -102,8 +102,8 @@ sayfası söyler. Neler ters gidebilir:
 | Ne zaman? | Ne alırsınız? |
 |---|---|
 | Generator bir sınıfı kullanamıyor | Alanın adını söyleyen bir build hatası |
-| Bir yazma bir sınırı aşıyor | `invalidArgument` ile bir hata. Hiçbir şey gönderilmez |
-| Bir dokümanda bir alan eksik ya da tipi farklı | `parse` ile bir hata. Hangi doküman olduğunu `path` söyler |
+| Bütün bir doküman ya da bir güncellemede `set`'e verilen değer bir sınırı aşıyor | `invalidArgument` ile bir hata. Hiçbir şey gönderilmez. `increment`, `arrayUnion` ve `delete` kontrol edilmez, çünkü sonucu yalnızca sunucu bilir |
+| Bir dokümanda varsayılan değeri olmayan ve `null` olamayan bir alan eksik ya da bir alanın tipi farklı | `parse` ile bir hata. Hangi doküman olduğunu `path` söyler |
 
 ```dart
 final result = await fire.clubs.add(const Club(name: ''));
@@ -165,9 +165,10 @@ final points = await inHall.sum((f) => f['points'].asNumber);
 ```
 
 Bedeli şu: yanlış bir ad ya da başka tipte bir değer derleme hatası vermez. Sorgu yalnızca hiçbir şey
-bulmaz. `sum` ve `average` bir sayı ister, `asNumber` bunun sözünü verir. Böyle bir alanın adı
-`AnyFieldRef`'tir ve bütün değişiklikler onda da var: `set`, `delete`, `increment`, `arrayUnion`,
-`arrayRemove` ve `serverTimestamp`.
+bulmaz. Her değeri saklandığı gibi verin, örneğin `f['sport'].isEqualTo(Sport.chess.name)`: burada
+enum'unuzu ya da sınıfınızı kimse metne çevirmez. `sum` ve `average` bir sayı ister, `asNumber` bunun sözünü
+verir. Böyle bir alanın adı `AnyFieldRef`'tir ve bütün değişiklikler onda da var: `set`, `delete`,
+`increment`, `arrayUnion`, `arrayRemove` ve `serverTimestamp`.
 
 Adının içinde nokta olan bir alanı, adlardan oluşan bir liste olarak yazın:
 

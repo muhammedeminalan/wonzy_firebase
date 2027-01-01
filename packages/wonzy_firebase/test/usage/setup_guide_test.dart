@@ -1,4 +1,5 @@
-// The code of doc/setup.md, compiled and run.
+// The code of doc/setup.md, compiled and run. What needs a Firebase app or the
+// SDK itself is only compiled.
 //
 // The code prints and names things that it does not use, as examples do.
 // ignore_for_file: avoid_print, unused_local_variable, unused_result
@@ -138,6 +139,8 @@ void main() {
         'deleted_by',
       ]),
     );
+    // The guide says so: the field of this model still has the old name.
+    expect((await fire.clubs.get(clubId)).dataOrNull?.createdAt, isNull);
   });
 
   test('writes the times that the collection asks for', () async {
@@ -202,10 +205,19 @@ void main() {
     expect(again.dataOrNull?.name, 'Go');
     expect(reads, 1);
 
+    final sameSettings = ClubCollection(
+      fire,
+      cache: const FireCache(ttl: Duration(minutes: 10), maxEntries: 200),
+    );
+    await sameSettings.get(clubId);
+    expect(reads, 1, reason: 'the memory belongs to the WonzyFire');
+    await fire.clubs.get(clubId);
+    expect(reads, 2, reason: 'this collection has none');
+
     fire.clearCache();
 
     await profiles.get(clubId);
-    expect(reads, 2);
+    expect(reads, 3);
   });
 
   test('a batch does not take the collection of another one', () async {
