@@ -44,6 +44,14 @@ has_code() {
     '^[[:space:]]*(//.*|library;|(import|export) .*;)?$' "$1/lib"
 }
 
+# A part cannot be imported. Only its first directive counts: a string in a library may
+# contain the same words.
+is_part() {
+  awk '/^[[:space:]]*(\/\/.*)?$/ { next }
+    { part = ($0 ~ /^part of /); exit }
+    END { exit !part }' "$1"
+}
+
 # A library that no test imports is missing from the coverage data, so it would not lower
 # the percentage. This extra test file imports every library of the package.
 ALL_LIBRARIES=.dart_tool/all_libraries_test.dart
@@ -54,7 +62,7 @@ import_all_libraries() {
   mkdir -p .dart_tool
   {
     find lib -name '*.dart' | sort | while read -r file; do
-      grep -q '^part of ' "$file" || echo "import 'package:$package/${file#lib/}';"
+      is_part "$file" || echo "import 'package:$package/${file#lib/}';"
     done
     echo 'void main() {}'
   } > "$ALL_LIBRARIES"
