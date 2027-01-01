@@ -20,6 +20,7 @@ void main() {
       'models/club_post',
       'models/everything',
       'models/place',
+      'models/post',
     ];
     final outputs = await generate({
       for (final name in names)
