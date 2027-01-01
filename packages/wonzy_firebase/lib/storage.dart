@@ -1,0 +1,16 @@
+/// Cloud Storage with typed results.
+///
+/// Not a part of `package:wonzy_firebase/wonzy_firebase.dart`: import it where
+/// you need it.
+library;
+
+export 'core.dart';
+export 'src/storage/storage_error.dart'
+    show StorageError, StorageErrorCode, StorageResult;
+export 'src/storage/storage_upload.dart'
+    show
+        StorageUpload,
+        StorageUploadFailed,
+        StorageUploadRunning,
+        StorageUploadState,
+        StorageUploadSucceeded;
