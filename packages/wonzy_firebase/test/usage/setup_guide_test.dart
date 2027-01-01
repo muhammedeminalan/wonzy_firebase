@@ -105,6 +105,11 @@ void main() {
     expect(const FireCache().maxEntries, 100);
   });
 
+  test('the fake has no emulator and no settings', () {
+    expect(() => useEmulator(fire), throwsUnimplementedError);
+    expect(() => keepData(fire), throwsUnimplementedError);
+  });
+
   test('refuses a setting that cannot work', () {
     for (final config in [
       const FireConfig(pageSize: 0),
