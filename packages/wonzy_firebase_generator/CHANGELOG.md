@@ -15,3 +15,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The same fields make typed changes: `c.memberCount.increment(1)`,
   `c.tags.arrayUnion(['new'])`, `c.address.city.set('Ankara')`. Only numbers can be
   incremented, and only lists have items.
+- A collection class and an accessor for every model with `@FireCollection`: `fire.clubs`, and
+  `fire.clubPosts(clubId: id)` for a subcollection. Two collections of one library with the
+  same accessor are a build error.
