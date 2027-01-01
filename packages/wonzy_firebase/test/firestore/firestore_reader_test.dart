@@ -48,7 +48,7 @@ void main() {
         final result = await oneTry.getDocument(
           StubCollection(
             StubDocument(
-              onGet: (_) async => StubSnapshot(null, isFromCache: true),
+              onGet: (_) async => StubDocumentSnapshot(null, isFromCache: true),
             ),
           ),
           'a',
@@ -138,7 +138,9 @@ void main() {
     });
 
     test('a document that the cache knows to be missing is null', () {
-      final result = read(() async => StubSnapshot(null, isFromCache: true));
+      final result = read(
+        () async => StubDocumentSnapshot(null, isFromCache: true),
+      );
 
       expect(result, const FireSuccess<String?, FirestoreError>(null));
     });

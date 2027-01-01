@@ -67,14 +67,16 @@ final class StubQuery implements Query<Json> {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// What a read returns. Without [fields] the document does not exist.
-final class StubSnapshot implements QueryDocumentSnapshot<Json> {
-  StubSnapshot(
+/// What a read of one document returns. Without [fields] it does not exist.
+final class StubDocumentSnapshot implements DocumentSnapshot<Json> {
+  StubDocumentSnapshot(
     this.fields, {
     this.id = 'a',
+    DocumentReference<Json>? reference,
     bool isFromCache = false,
     bool hasPendingWrites = false,
-  }) : metadata = StubMetadata(
+  }) : reference = reference ?? _Reference('clubs/$id'),
+       metadata = StubMetadata(
          isFromCache: isFromCache,
          hasPendingWrites: hasPendingWrites,
        );
@@ -85,19 +87,34 @@ final class StubSnapshot implements QueryDocumentSnapshot<Json> {
   final String id;
 
   @override
+  final DocumentReference<Json> reference;
+
+  @override
   final SnapshotMetadata metadata;
 
   @override
   bool get exists => fields != null;
 
   @override
-  Json data() => fields!;
-
-  @override
-  DocumentReference<Json> get reference => _Reference('clubs/$id');
+  Json? data() => fields;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A document in the answer of a query. It always exists.
+final class StubSnapshot extends StubDocumentSnapshot
+    implements QueryDocumentSnapshot<Json> {
+  StubSnapshot(
+    Json super.fields, {
+    super.id,
+    super.reference,
+    super.isFromCache,
+    super.hasPendingWrites,
+  });
+
+  @override
+  Json data() => fields!;
 }
 
 /// What a query returns.
