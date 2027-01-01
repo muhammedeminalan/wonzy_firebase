@@ -127,6 +127,27 @@ jobs:
             --project demo-wonzy-firebase --only firestore \
             "flutter test integration_test/all_test.dart -d macos"
 
+  security-rules:
+    name: Security Rules
+    # The image has the Java and the Node.js that the emulator needs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Test the generated lists in the Firestore emulator
+        working-directory: packages/wonzy_firebase_generator
+        run: |
+          java -version
+          flutter pub get
+          npx --yes firebase-tools@14.5.1 emulators:exec \
+            --config test/emulator/firebase.json \
+            --project demo-wonzy-rules --only firestore \
+            "dart test test/emulator"
+
   # The only required check. Add new jobs to `needs`.
   ci-ok:
     if: always()
