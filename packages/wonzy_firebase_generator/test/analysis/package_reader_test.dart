@@ -97,10 +97,11 @@ part 'club.dart';
     );
   });
 
-  test('works in a workspace, and where the analyzer excludes files', () async {
+  test('works in a workspace, and with any analysis options', () async {
     expect(
       await _read(path: 'packages/app', {
         'analysis_options.yaml': 'analyzer: {exclude: [lib/models/**]}',
+        'lib/models/analysis_options.yaml': 'linter: {rules: [avoid_print]}',
         'lib/models/club.dart': clubLibrary(_collection('Club', 'clubs')),
       }),
       ['package:app/models/club.dart Club'],

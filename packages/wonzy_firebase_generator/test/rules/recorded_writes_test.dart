@@ -1,3 +1,7 @@
+// The first build on a machine summarizes the SDK, and `flutter test` compiles.
+@Timeout(Duration(minutes: 5))
+library;
+
 import 'dart:io';
 
 import 'package:test/test.dart';
