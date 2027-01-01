@@ -163,10 +163,34 @@ It writes the function into the block, here for a model with the field `name`:
 The list says which fields a document can have. Who may write, and which values are allowed,
 stays your decision in the conditions next to it.
 
+### In CI
+
+With `--check` the command changes nothing. When a block does not fit the models, it prints the
+difference and fails:
+
+```
+firestore.rules is not up to date.
+
+Line 5, block `clubs`:
+  - 'city'
+  + 'address'
+```
+
+For GitHub Actions, after Flutter is set up:
+
+```yaml
+- run: flutter pub get
+- name: Security Rules fit the models
+  run: dart run wonzy_firebase_generator:rules --file=firestore.rules --check
+```
+
+The command needs no generated code, so it can run before `build_runner`. A collection without a
+block is only a note.
+
 | Exit code | Meaning |
 |---|---|
 | 0 | Every block fits the models |
-| 1 | The file has no block |
+| 1 | The file has no block, or `--check` found a difference |
 | 64 | The command line is wrong |
 | 65 | The file or a model has a mistake, or a file cannot be used. Nothing was written |
 
