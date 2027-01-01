@@ -5,6 +5,7 @@ import 'package:wonzy_firebase_generator/src/analysis/collection_reader.dart';
 import 'package:wonzy_firebase_generator/src/analysis/diagnostics.dart';
 import 'package:wonzy_firebase_generator/src/analysis/library_scope.dart';
 import 'package:wonzy_firebase_generator/src/analysis/model_property.dart';
+import 'package:wonzy_firebase_generator/src/analysis/name_checker.dart';
 import 'package:wonzy_firebase_generator/src/analysis/redirect_reader.dart';
 import 'package:wonzy_firebase_generator/src/analysis/type_reader.dart';
 import 'package:wonzy_firebase_generator/src/specs.dart';
@@ -46,17 +47,7 @@ ModelSpec? _readModel(Element element, LibraryElement library) {
     );
   }
   final scope = LibraryScope(library);
-  if (scope.lookup('wonzyCodegenV1') == null) {
-    throw invalid(
-      element,
-      'The library of $name does not see `wonzyCodegenV1`, which generated '
-      'code needs.',
-      fix:
-          'Import package:wonzy_firebase/wonzy_firebase.dart without a prefix '
-          'and without `show`. Use the same minor version of wonzy_firebase '
-          'and wonzy_firebase_generator.',
-    );
-  }
+  checkNames(element, scope, isCollection: collection != null);
   return _ModelReader(
     element,
     scope,

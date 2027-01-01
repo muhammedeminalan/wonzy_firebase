@@ -33,6 +33,7 @@ final class TypeReader {
       );
     }
     final isNullable = type.nullabilitySuffix == NullabilitySuffix.question;
+    if (type.isDartCoreList || type.isDartCoreSet) _checkName(type.element!);
     final scalar = _scalarKindOf(type);
     if (scalar != null) {
       return ScalarTypeSpec(
@@ -62,6 +63,19 @@ final class TypeReader {
         ModelTypeSpec(_codeForModel(element), isNullable: isNullable),
       _ => throw _unsupported(type, whole),
     };
+  }
+
+  /// Generated code writes the names of these types without a prefix. `Map` is
+  /// checked for every model.
+  void _checkName(Element type) {
+    final name = type.displayName;
+    if (_scope.lookup(name) == type) return;
+    throw invalid(
+      element,
+      '$fieldName needs the `$name` of dart:core, but in its library this name '
+      'means something else.',
+      fix: 'Rename the other `$name`, or import it with a prefix.',
+    );
   }
 
   /// Firestore rejects a list directly inside of a list when it is written.

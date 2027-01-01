@@ -73,6 +73,106 @@ class Club { const Club(this.name); final String name; }
     });
   }
 
+  const taken = {
+    'abstract final class ClubFields { static const name = "name"; }':
+        'ClubFields',
+    'typedef ClubCollection = List<Club>;': 'ClubCollection',
+    'extension ClubWonzyFire on Club {}': 'ClubWonzyFire',
+    r'void _$ClubFromDoc() {}': r'_$ClubFromDoc',
+    r'const _$ClubToMap = 1;': r'_$ClubToMap',
+    'class PlaceFieldRef {}': 'PlaceFieldRef',
+    'extension PlaceFireModel on Place {}': 'PlaceFireModel',
+    r'void _$PlaceFromMap() {}': r'_$PlaceFromMap',
+  };
+  for (final MapEntry(key: declaration, value: name) in taken.entries) {
+    test('the name of generated code in "$declaration"', () async {
+      final model = name.contains('Club') ? 'Club' : 'Place';
+
+      await expectInvalid(
+        '''
+$declaration
+@FireCollection('clubs')
+class Club { const Club(this.name); final String name; }
+@FireModel()
+class Place { const Place(this.city); final String city; }
+''',
+        problem:
+            'The library of $model has `$name` already, which is the name of '
+            'generated code.',
+        fix:
+            'Rename it, or rename $model: generated names start with the name '
+            'of the model.',
+        element: model,
+      );
+    });
+  }
+
+  const reserved = {
+    'Typed': ('FireCollection("a")', 'TypedFields'),
+    'Meta': ('FireCollection("a")', 'MetaFields'),
+    'Fire': ('FireCollection("a")', 'FireCollection'),
+    'List': ('FireModel()', 'ListFieldRef'),
+  };
+  for (final MapEntry(key: model, value: (annotation, name))
+      in reserved.entries) {
+    test('a model called $model', () async {
+      await expectInvalid(
+        '@$annotation class $model { const $model(this.x); final int x; }',
+        problem:
+            '`$name` would be generated for $model, but wonzy_firebase has '
+            'this name already.',
+        fix: 'Rename $model.',
+        element: model,
+      );
+    });
+  }
+
+  for (final (name, owner) in [
+    ('Map', 'dart:core'),
+    ('MapEntry', 'dart:core'),
+    ('FieldRef', 'wonzy_firebase'),
+    ('FireDoc', 'wonzy_firebase'),
+  ]) {
+    for (final isModel in [true, false]) {
+      test('${isModel ? 'a model' : 'another class'} called $name', () async {
+        final model = isModel ? name : 'Club';
+
+        await expectInvalid(
+          '''
+@FireModel()
+class $model { const $model(this.x); final int x; }
+${isModel ? '' : 'class $name {}'}
+''',
+          problem:
+              'Generated code needs the `$name` of $owner, but in the library '
+              'of $model this name means something else.',
+          fix: 'Rename the other `$name`, or import it with a prefix.',
+          element: model,
+        );
+      });
+    }
+  }
+
+  test('an import that hides a name of generated code', () async {
+    await expectLater(
+      specsOfLibrary('''
+import 'package:wonzy_firebase/wonzy_firebase.dart' hide FieldRef;
+@FireModel()
+class Club { const Club(this.name); final String name; }
+'''),
+      throwsInvalid(
+        problem:
+            'The library of Club does not see `FieldRef`, which generated '
+            'code needs.',
+        fix:
+            'Import package:wonzy_firebase/wonzy_firebase.dart without a '
+            'prefix and without `show`. Use the same minor version of '
+            'wonzy_firebase and wonzy_firebase_generator.',
+        element: 'Club',
+      ),
+    );
+  });
+
   test('a path that is no collection', () async {
     await expectInvalid(
       '''

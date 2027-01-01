@@ -381,6 +381,24 @@ class Club { const Club(this.value); final Plain value; }
       );
     });
 
+    for (final name in ['List', 'Set']) {
+      test('a $name when its library has another one', () async {
+        await expectInvalid(
+          '''
+class $name {}
+@FireModel()
+class Club { const Club(this.tags); final core.$name<String> tags; }
+''',
+          imports: "import 'dart:core';\nimport 'dart:core' as core;",
+          problem:
+              'Club.tags needs the `$name` of dart:core, but in its library '
+              'this name means something else.',
+          fix: 'Rename the other `$name`, or import it with a prefix.',
+          element: 'tags',
+        );
+      });
+    }
+
     test('a type that does not exist', () async {
       await expectUnsupported(
         'List<Missing>',
