@@ -111,8 +111,10 @@ void main() {
       };
 
       expect((await storage.downloadBytes(_path)).dataOrNull, same(bytes));
-      await storage.downloadBytes(_path, maxBytes: 3);
+      // The stub has no answer to a question for the size.
+      final full = await storage.downloadBytes(_path, maxBytes: 3);
 
+      expect(full.dataOrNull, same(bytes));
       expect(limits, [10 * 1024 * 1024, 3]);
     });
 
