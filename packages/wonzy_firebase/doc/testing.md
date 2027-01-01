@@ -101,6 +101,8 @@ testWidgets('the screen hears about a new club', (tester) async {
 - Whether an index is missing. Only a real project says so, with a link that creates it.
 - Whether a document is too large (1 MB), or a field has a name that Firestore reserves, such as
   `__name__`.
+- Which code a query fails with when Firestore does not allow its filters together. Here it is
+  always `invalidArgument`. The SDK and the server also use `failedPrecondition` and `unknown`.
 - What the SDK of one platform does differently from the others.
 
 To keep the fake honest, more than 30 tests of this package run twice: with it, and with the SDK on
