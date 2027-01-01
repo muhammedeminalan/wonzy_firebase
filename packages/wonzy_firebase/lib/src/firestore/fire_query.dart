@@ -111,6 +111,40 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     );
   });
 
+  /// Counts the documents that match, without reading them.
+  ///
+  /// Costs one read for up to 1000 of them, and at least one. Needs the
+  /// server: offline it fails with [FirestoreErrorCode.unavailable] or
+  /// [FirestoreErrorCode.timeout]. Writes that are still queued do not count.
+  Future<FirestoreResult<int>> count() => _withNative(_fire._reader.count);
+
+  /// Adds up the numbers in [field] of every document that matches.
+  ///
+  /// A document without a number there counts as 0. Costs the same as [count],
+  /// and needs the server as well.
+  ///
+  /// The result is a `double` also for a field with an `int`, because the SDK
+  /// has no other. It is exact up to 2^53.
+  ///
+  /// ```dart
+  /// fire.clubs.sum((c) => c.memberCount)
+  /// ```
+  Future<FirestoreResult<double>> sum(
+    FieldRef<num?> Function(F fields) field,
+  ) => _withNative(
+    (query) => _fire._reader.sum(query, field(_fields)._dottedPath),
+  );
+
+  /// The mean of the numbers in [field] of every document that matches.
+  ///
+  /// Documents without a number there are left out. With none left, the result
+  /// is `null`. Costs the same as [count], and needs the server as well.
+  Future<FirestoreResult<double?>> average(
+    FieldRef<num?> Function(F fields) field,
+  ) => _withNative(
+    (query) => _fire._reader.average(query, field(_fields)._dottedPath),
+  );
+
   /// The orders, and those that Firestore adds itself.
   ///
   /// For a filter such as `isGreaterThan`, Firestore also sorts by its field.
