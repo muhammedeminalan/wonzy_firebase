@@ -15,8 +15,12 @@ final class PendingTime {
 /// Turns [value] into what Firestore stores, as a copy.
 ///
 /// The time takes the place of a server timestamp. Throws an [ArgumentError]
-/// for a value that Firestore cannot store.
-Object? encodeValue(Object? value, {required Object time}) => switch (value) {
+/// for a value that Firestore cannot store, or cannot store in a list.
+Object? encodeValue(
+  Object? value, {
+  required Object time,
+  bool isInList = false,
+}) => switch (value) {
   null ||
   bool() ||
   num() ||
@@ -27,6 +31,11 @@ Object? encodeValue(Object? value, {required Object time}) => switch (value) {
   VectorValue() ||
   DocumentReference() => value,
   DateTime() => Timestamp.fromDate(value),
+  FieldValue() when isInList => throw ArgumentError.value(
+    value,
+    'value',
+    'a list cannot contain this',
+  ),
   FieldValue() => switch (applyFieldValue(value, null, time: time)) {
     deletedField => throw ArgumentError.value(
       value,
@@ -35,21 +44,44 @@ Object? encodeValue(Object? value, {required Object time}) => switch (value) {
     ),
     final value => value,
   },
-  Map<Object?, Object?>() => encodeFields(value, time: time),
-  Iterable<Object?>() => [
-    for (final item in value)
-      if (item is Iterable || item is FieldValue)
-        throw ArgumentError.value(value, 'value', 'a list cannot contain this')
-      else
-        encodeValue(item, time: time),
-  ],
+  Map<Object?, Object?>() => encodeFields(
+    value,
+    time: time,
+    isInList: isInList,
+  ),
+  Iterable<Object?>() => _encodeItems(value, time: time),
   _ => throw ArgumentError.value(value, 'value', 'Firestore cannot store this'),
 };
 
+List<Object?> _encodeItems(Iterable<Object?> items, {required Object time}) => [
+  for (final item in items)
+    if (item is Iterable)
+      throw ArgumentError.value(items, 'value', 'a list cannot contain lists')
+    else
+      encodeValue(item, time: time, isInList: true),
+];
+
 /// Turns every value of [fields] into what Firestore stores, as a copy.
-Json encodeFields(Map<Object?, Object?> fields, {required Object time}) => {
+Json encodeFields(
+  Map<Object?, Object?> fields, {
+  required Object time,
+  bool isInList = false,
+}) => {
   for (final MapEntry(:key, :value) in fields.entries)
-    '$key': encodeValue(value, time: time),
+    _checkKey(key): encodeValue(value, time: time, isInList: isInList),
+};
+
+String _checkKey(Object? key) => key is String
+    ? key
+    : throw ArgumentError.value(key, 'key', 'a map needs texts as keys');
+
+/// A copy of [value] whose lists and maps nobody else can change.
+Object? copyOf(Object? value) => switch (value) {
+  Map<Object?, Object?>() => {
+    for (final MapEntry(:key, :value) in value.entries) key: copyOf(value),
+  },
+  Iterable<Object?>() => [for (final item in value) copyOf(item)],
+  _ => value,
 };
 
 /// What a field becomes that an update deletes.
@@ -67,10 +99,8 @@ Object? applyFieldValue(
   final dynamic delegate = FieldValuePlatform.getDelegate(value);
   final type = (delegate.type as Enum).name;
   final Object? operand = delegate.value;
-  List<Object?> items() => [
-    for (final item in operand! as Iterable<Object?>)
-      encodeValue(item, time: time),
-  ];
+  List<Object?> items() =>
+      _encodeItems(operand! as Iterable<Object?>, time: time);
   final list = before is List<Object?> ? before : const <Object?>[];
   return switch (type) {
     'serverTimestamp' => time,
@@ -123,6 +153,8 @@ Object? _snapshotValue(Object? value, ServerTimestampBehavior times) =>
 }
 
 /// A copy of [fields] in which [change] has replaced the value at [path].
+///
+/// Creates the maps that lead to it, but not to delete something there.
 Json writePath(
   Json fields,
   List<String> path,
@@ -133,6 +165,9 @@ Json writePath(
   final after = path.length == 1
       ? change(before)
       : writePath(before is Json ? before : const {}, path.sublist(1), change);
+  if (after is Json && after.isEmpty && path.length > 1 && before is! Json) {
+    return fields;
+  }
   return {
     for (final MapEntry(:key, :value) in fields.entries)
       if (key != name) key: value,
@@ -177,9 +212,10 @@ int compareValues(Object? a, Object? b) {
       [a.latitude, a.longitude],
       [b.latitude, b.longitude],
     ),
+    // The one with fewer numbers comes first, whatever they are.
     (final VectorValue a, final VectorValue b) => _compareLists(
-      a.toArray(),
-      b.toArray(),
+      [a.toArray().length, ...a.toArray()],
+      [b.toArray().length, ...b.toArray()],
     ),
     (final List<Object?> a, final List<Object?> b) => _compareLists(a, b),
     (final Json a, final Json b) => _compareLists(_sorted(a), _sorted(b)),

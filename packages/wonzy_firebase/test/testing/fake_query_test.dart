@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/testing.dart';
@@ -126,6 +128,53 @@ void main() {
     });
 
     expect(await ids(db.collection('things').orderBy('n')), ['c', 'a']);
+  });
+
+  test('NaN is only found by asking for it', () async {
+    await save({
+      'a': {'n': double.nan},
+      'b': {'n': 0},
+    });
+    final things = db.collection('things');
+    expect(await ids(things.where('n', isLessThan: 1)), ['b']);
+    expect(await ids(things.where('n', isLessThan: double.nan)), isEmpty);
+    expect(await ids(things.where('n', whereIn: [double.nan, 0])), ['b']);
+    expect(await ids(things.where('n', isEqualTo: double.nan)), ['a']);
+  });
+
+  test('the cache forgets what the server does not find any more', () async {
+    final things = db.collection('things');
+    await save({
+      'a': {'n': 1},
+      'b': {'n': 1},
+    });
+    final ones = things.where('n', isEqualTo: 1);
+    expect(await ids(ones), ['a', 'b']);
+    // The cache of this device does not hear of a transaction.
+    await db.runTransaction((transaction) async {
+      transaction.update(things.doc('a'), {'n': 2});
+    });
+    Future<int> cached() async =>
+        (await ones.get(const GetOptions(source: Source.cache))).size;
+    expect(await cached(), 2);
+    expect(await ids(ones), ['b']);
+    expect(await cached(), 1);
+  });
+
+  test('a page can start after a time that is not set yet', () async {
+    final things = db.collection('things');
+    await db.disableNetwork();
+    for (final id in ['a', 'b']) {
+      unawaited(things.doc(id).set({'at': FieldValue.serverTimestamp()}));
+    }
+    final sorted = things.orderBy('at');
+    final docs = (await sorted.get(
+      const GetOptions(
+        serverTimestampBehavior: ServerTimestampBehavior.estimate,
+      ),
+    )).docs;
+    expect(docs, hasLength(2));
+    await expectLater(sorted.startAfterDocument(docs.first).get(), completes);
   });
 
   test('limits and bounds', () async {

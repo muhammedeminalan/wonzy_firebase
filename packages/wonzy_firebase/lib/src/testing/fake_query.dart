@@ -101,7 +101,8 @@ base class _FakeQuery implements Query<Json> {
           isDescending: _parts.orders.lastOrNull?.isDescending ?? false,
         ),
     ];
-    final fields = (document as _FakeSnapshot)._fields!;
+    // Not the stored fields: a server time that is not set yet is a guess.
+    final fields = (document as _FakeSnapshot).data()!;
     return _with(
       _parts.copy(
         orders: orders,
@@ -124,11 +125,7 @@ base class _FakeQuery implements Query<Json> {
     ServerTimestampBehavior times = ServerTimestampBehavior.none,
   }) {
     final docs = _parts.run(firestore._view(isFromCache: isFromCache));
-    if (!isFromCache) {
-      firestore._known.addAll(
-        docs.map((doc) => doc.path).where(firestore._server.containsKey),
-      );
-    }
+    if (!isFromCache) firestore._remember(_parts);
     return _FakeQuerySnapshot([
       for (final doc in docs)
         _FakeQueryDocument(
@@ -145,11 +142,8 @@ base class _FakeQuery implements Query<Json> {
       firestore._get(_ask, options, _read);
 
   Future<void> _ask() {
-    if (_parts.hasTooManyAlternatives) {
-      throw _exception(
-        FirestoreErrorCode.invalidArgument,
-        'a query can have ${QueryParts.maxAlternatives} alternatives',
-      );
+    if (_parts.problem case final problem?) {
+      throw _exception(FirestoreErrorCode.invalidArgument, problem);
     }
     return firestore._ask(FakeRequest(FakeRequestKind.list, _parts.path));
   }
