@@ -61,6 +61,12 @@ final class StubReference extends Fake implements Reference {
   @override
   Future<String> getDownloadURL() => onGetDownloadUrl();
 
+  /// The answer to `getData`.
+  Future<Uint8List?> Function(int maxSize) onGetData = (_) => _noAnswer();
+
+  @override
+  Future<Uint8List?> getData([int maxSize = 10485760]) => onGetData(maxSize);
+
   /// The answer to `getMetadata`.
   Future<FullMetadata> Function() onGetMetadata = _noAnswer;
 

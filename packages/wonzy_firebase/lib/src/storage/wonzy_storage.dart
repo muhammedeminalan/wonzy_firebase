@@ -117,6 +117,45 @@ final class WonzyStorage {
   Future<StorageResult<String>> downloadUrl(String path) =>
       _call(path, (file) => file.getDownloadURL());
 
+  /// Downloads the file at [path] into memory.
+  ///
+  /// Fails with [StorageErrorCode.tooLarge] when it has more than [maxBytes]
+  /// bytes, 10 MiB by default. Do not raise it without need: the whole file
+  /// has to fit into the memory of the device.
+  ///
+  /// On the web the bucket needs a CORS configuration that allows the site.
+  /// Without one this fails with [StorageErrorCode.unknown].
+  Future<StorageResult<Uint8List>> downloadBytes(
+    String path, {
+    int maxBytes = 10 * 1024 * 1024,
+  }) async {
+    if (maxBytes <= 0) return _invalid('maxBytes must be positive.');
+    final result = await _call(path, (file) => file.getData(maxBytes));
+    switch (result) {
+      case FireSuccess(data: final bytes?):
+        return FireSuccess(bytes);
+      case FireSuccess():
+        // What the SDK returns on the web.
+        return FireFailure(_tooLarge(maxBytes));
+      case FireFailure(:final error):
+        // Android does not say that the file is too large.
+        final isTooLarge =
+            error.code == StorageErrorCode.unknown &&
+            await _isLargerThan(maxBytes, path);
+        return FireFailure(isTooLarge ? _tooLarge(maxBytes) : error);
+    }
+  }
+
+  Future<bool> _isLargerThan(int maxBytes, String path) async {
+    final size = (await metadata(path)).dataOrNull?.sizeBytes;
+    return size != null && size > maxBytes;
+  }
+
+  static StorageError _tooLarge(int maxBytes) => StorageError(
+    StorageErrorCode.tooLarge,
+    message: 'The file has more than $maxBytes bytes.',
+  );
+
   /// Asks the server about the file at [path].
   ///
   /// Fails with [StorageErrorCode.notFound] when there is none.
@@ -134,6 +173,11 @@ final class WonzyStorage {
     createdAt: metadata.timeCreated?.toUtc(),
     updatedAt: metadata.updated?.toUtc(),
   );
+
+  static FireFailure<T, StorageError> _invalid<T>(String message) =>
+      FireFailure(
+        StorageError(StorageErrorCode.invalidArgument, message: message),
+      );
 
   /// Runs [call] with the file at [path] and turns what it throws into a
   /// failure.

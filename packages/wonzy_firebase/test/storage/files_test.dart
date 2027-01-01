@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/storage.dart';
 
@@ -71,13 +73,96 @@ void main() {
     );
   });
 
+  group('downloadBytes', () {
+    final bytes = Uint8List.fromList([1, 2, 3]);
+
+    test('returns the bytes and passes the limit on', () async {
+      final limits = <int>[];
+      sdk.at(_path).onGetData = (maxSize) async {
+        limits.add(maxSize);
+        return bytes;
+      };
+
+      expect((await storage.downloadBytes(_path)).dataOrNull, same(bytes));
+      await storage.downloadBytes(_path, maxBytes: 3);
+
+      expect(limits, [10 * 1024 * 1024, 3]);
+    });
+
+    test('an empty file is a success', () async {
+      sdk.at(_path).onGetData = (_) async => Uint8List(0);
+
+      expect((await storage.downloadBytes(_path)).dataOrNull, isEmpty);
+    });
+
+    // ReferenceWeb.getData, StorageReference.getBytes of Android, which ends
+    // as 'unknown', and StorageErrorCode.downloadSizeExceeded of iOS.
+    for (final (platform, getData) in <(String, Future<Uint8List?> Function())>[
+      ('the web', () async => null),
+      ('Android', () async => throw storageException('unknown')),
+      ('iOS', () async => throw storageException('download-size-exceeded')),
+    ]) {
+      test('a file above the limit is tooLarge on $platform', () async {
+        sdk.at(_path)
+          ..onGetData = ((_) => getData())
+          ..onGetMetadata = () async =>
+              StubFullMetadata({'fullPath': _path, 'size': 4});
+
+        final result = await storage.downloadBytes(_path, maxBytes: 3);
+
+        expect(result.errorOrNull?.code, StorageErrorCode.tooLarge);
+      });
+    }
+
+    for (final (label, getMetadata) in [
+      (
+        'the file fits',
+        () async => StubFullMetadata({'fullPath': _path, 'size': 3}),
+      ),
+      ('nobody knows the size', () async => throw storageException('unknown')),
+    ]) {
+      test('an unknown error stays what it is when $label', () async {
+        final exception = storageException('unknown', message: 'raw');
+        sdk.at(_path)
+          ..onGetData = ((_) async => throw exception)
+          ..onGetMetadata = getMetadata;
+
+        final result = await storage.downloadBytes(_path, maxBytes: 3);
+
+        expect(result.errorOrNull?.code, StorageErrorCode.unknown);
+        expect(result.errorOrNull?.cause, same(exception));
+      });
+    }
+
+    test('other errors do not ask for the size', () async {
+      sdk.at(_path)
+        ..onGetData = ((_) async => throw storageException('unauthorized'))
+        ..onGetMetadata = () => fail('the size does not matter');
+
+      final result = await storage.downloadBytes(_path);
+
+      expect(result.errorOrNull?.code, StorageErrorCode.permissionDenied);
+    });
+
+    test('a limit that lets nothing through is an invalid argument', () async {
+      for (final maxBytes in [0, -1]) {
+        final result = await storage.downloadBytes(_path, maxBytes: maxBytes);
+
+        expect(result.errorOrNull?.code, StorageErrorCode.invalidArgument);
+      }
+      expect(sdk.references, isEmpty);
+    });
+  });
+
   final calls = <String, Future<StorageResult<Object?>> Function(String path)>{
     'metadata': (path) => storage.metadata(path),
     'downloadUrl': (path) => storage.downloadUrl(path),
+    'downloadBytes': (path) => storage.downloadBytes(path),
   };
   void answerAll(Future<Never> Function() answer) => sdk.at(_path)
     ..onGetMetadata = answer
-    ..onGetDownloadUrl = answer;
+    ..onGetDownloadUrl = answer
+    ..onGetData = (_) => answer();
 
   for (final MapEntry(key: name, value: call) in calls.entries) {
     test('$name returns the error of the SDK', () async {
