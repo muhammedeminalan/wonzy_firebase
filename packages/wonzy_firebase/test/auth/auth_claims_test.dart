@@ -71,10 +71,14 @@ void main() {
       expect(script.calls, ['getIdTokenResult false', 'getIdTokenResult true']);
     });
 
-    test('a token without claims has none', () async {
+    test('fails when the SDK does not pass on the claims', () async {
+      // Windows before firebase_auth 7.2.0.
       final auth = WonzyAuth(StubAuth(currentUser: StubUser()));
 
-      expect((await auth.getClaims()).dataOrNull?.all, isEmpty);
+      final result = await auth.getClaims();
+
+      expect(result.errorOrNull?.code, AuthErrorCode.unsupportedPlatform);
+      expect(result.errorOrNull?.message, contains('claims'));
     });
 
     test('fails when nobody is signed in', () async {

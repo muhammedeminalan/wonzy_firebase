@@ -99,7 +99,8 @@ enum AuthErrorCode {
   /// for example a provider that is not enabled. [AuthError.message] says what.
   misconfigured,
 
-  /// The platform has no such call. The methods say where they work.
+  /// The platform has no such call, or not in this version of the SDK. The
+  /// methods say where they work.
   unsupportedPlatform,
 
   /// Any other error of the SDK. Look at [AuthError.cause].
