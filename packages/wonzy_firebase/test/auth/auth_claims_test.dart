@@ -28,6 +28,26 @@ void main() {
       expect(claims.value<List<Object?>>('clubs'), ['chess']);
     });
 
+    test('value reads claims in claims, also in a list', () {
+      // What the message codec of Flutter and the web make of an object.
+      final nested = AuthClaims(const {
+        'firebase': <Object?, Object?>{
+          'identities': <Object?, Object?>{'email': <Object?>[]},
+        },
+        'clubs': <Object?>[
+          <Object?, Object?>{'id': 'chess'},
+        ],
+      });
+
+      final firebase = nested.value<Map<String, Object?>>('firebase');
+      final clubs = nested.value<List<Object?>>('clubs');
+
+      expect(firebase?['identities'], isA<Map<String, Object?>>());
+      expect(clubs?.single, isA<Map<String, Object?>>());
+      expect(firebase?.clear, throwsUnsupportedError);
+      expect(clubs?.clear, throwsUnsupportedError);
+    });
+
     test('value is null for a missing claim and for another type', () {
       expect(claims.value<String>('missing'), isNull);
       expect(claims.value<String>('level'), isNull);
