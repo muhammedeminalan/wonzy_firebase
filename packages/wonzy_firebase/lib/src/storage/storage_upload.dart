@@ -24,14 +24,17 @@ abstract interface class StorageUpload {
 
   /// Stops sending until [resume] is called.
   ///
-  /// Completes with `false` when the SDK did not do it, above all because the
-  /// upload has ended. The [state] changes a little later.
+  /// Completes with `false` when the upload has ended or the SDK refuses. Do
+  /// not conclude more from it: when the upload is paused already, Android says
+  /// `false`, but iOS, macOS and the web say `true`. Look at the [state], which
+  /// changes a little later.
   Future<bool> pause();
 
   /// Goes on after [pause], from where it stopped.
   ///
-  /// Completes with `false` when the SDK did not do it, above all because the
-  /// upload has ended. The [state] changes a little later.
+  /// Completes with `false` when the upload has ended or the SDK refuses. For
+  /// an upload that is not paused, iOS and macOS still say `true`. After
+  /// `true` the [state] of a paused upload is [StorageUploadRunning].
   Future<bool> resume();
 
   /// Stops the upload for good.
