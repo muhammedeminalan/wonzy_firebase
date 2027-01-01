@@ -68,6 +68,26 @@ void main() {
     expect(await isLocked(), isTrue, reason: 'the count starts again');
   });
 
+  test('forgets wrong passwords when nobody tries for a while', () async {
+    await fail(4);
+    now = now.add(lockout);
+
+    await fail(4);
+    expect(await isLocked(), isFalse);
+  });
+
+  test('a wrong password in time keeps the earlier ones', () async {
+    for (var i = 0; i < 5; i++) {
+      now = now.add(const Duration(seconds: 29));
+      await fail(1);
+    }
+
+    final error = await signIn();
+
+    expect(error?.code, AuthErrorCode.lockedOut);
+    expect(error?.retryAfter, lockout, reason: 'since the last one');
+  });
+
   test('opens when somebody sets the clock back', () async {
     await fail(5);
     now = start.subtract(const Duration(days: 365));
@@ -139,7 +159,8 @@ void main() {
 
     final left = (await signIn())!.retryAfter!;
 
-    final lockedAt = start.add(const Duration(seconds: 1));
+    // The lock looked at the clock for each of the five that counted.
+    final lockedAt = start.add(const Duration(seconds: 5));
     expect(now.add(left), lockedAt.add(lockout));
   });
 

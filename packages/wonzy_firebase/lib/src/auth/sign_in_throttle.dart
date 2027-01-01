@@ -5,7 +5,9 @@ import 'package:wonzy_firebase/src/core/fire_result.dart';
 /// Makes somebody who types wrong passwords wait.
 ///
 /// Counts for each address, when signing in with a password and when proving
-/// again who is there. Registering and other ways to sign in stay open.
+/// again who is there with one. Registering and other ways to sign in stay
+/// open. Wrong passwords do not add up when [lockout] goes by between them:
+/// somebody who waits that long needs no brake.
 ///
 /// This is a brake in the app and not security. It lives in the memory of this
 /// device: a restart, another device or a changed clock gets around it, and a
@@ -13,6 +15,9 @@ import 'package:wonzy_firebase/src/core/fire_result.dart';
 /// Firebase itself, which answers with [AuthErrorCode.tooManyRequests]. The
 /// brake helps a user to stop before that happens, because Firebase does not
 /// say how long it blocks.
+///
+/// It counts answers, so it does not hold back calls that run at the same time.
+/// Disable the button while one runs.
 @immutable
 final class SignInThrottle {
   /// Creates the settings. Pass `DateTime.now` as [now], and a clock that you
@@ -29,7 +34,8 @@ final class SignInThrottle {
   /// How many wrong passwords in a row an address has before it is locked.
   final int maxFailures;
 
-  /// How long an address is locked. The count starts again after that.
+  /// How long an address is locked after the last wrong password, and how long
+  /// a wrong password counts. The count starts again after that.
   final Duration lockout;
 }
 
@@ -39,7 +45,7 @@ final class SignInLock {
   SignInLock(this._settings);
 
   final SignInThrottle? _settings;
-  final _attempts = <String, _Attempts>{};
+  final _attempts = <String, ({int failures, DateTime countUntil})>{};
 
   /// Runs [check], a call that sends the password of [email] to the server.
   /// Fails with [AuthErrorCode.lockedOut] instead while the address is locked.
@@ -74,26 +80,24 @@ final class SignInLock {
   }
 
   Duration? _timeLeft(String key, SignInThrottle settings) {
-    final lockedUntil = _attempts[key]?.lockedUntil;
-    if (lockedUntil == null) return null;
-    final left = lockedUntil.difference(settings.now());
+    final attempts = _attempts[key];
+    if (attempts == null) return null;
+    final left = attempts.countUntil.difference(settings.now());
     // More than the whole time is left when somebody has set the clock back.
-    if (left > Duration.zero && left <= settings.lockout) return left;
-    _attempts.remove(key);
-    return null;
+    if (left <= Duration.zero || left > settings.lockout) {
+      _attempts.remove(key);
+      return null;
+    }
+    return attempts.failures < settings.maxFailures ? null : left;
   }
 
   void _count(String key, SignInThrottle settings) {
-    final attempts = _attempts.putIfAbsent(key, _Attempts.new);
+    final failures = _attempts[key]?.failures ?? 0;
     // Calls that ran at the same time do not make the lock longer.
-    if (attempts.lockedUntil != null) return;
-    attempts.failures++;
-    if (attempts.failures < settings.maxFailures) return;
-    attempts.lockedUntil = settings.now().add(settings.lockout);
+    if (failures >= settings.maxFailures) return;
+    _attempts[key] = (
+      failures: failures + 1,
+      countUntil: settings.now().add(settings.lockout),
+    );
   }
-}
-
-final class _Attempts {
-  int failures = 0;
-  DateTime? lockedUntil;
 }
