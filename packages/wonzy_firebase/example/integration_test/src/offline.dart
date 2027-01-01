@@ -89,6 +89,30 @@ void testOffline(FirebaseFirestore Function() db) {
     expect(query(1).nativeQuery, isNot(query(2).nativeQuery));
   });
 
+  test('live pages stay when the next one cannot be loaded', () async {
+    final fire = newFire(db(), readTimeout: const Duration(seconds: 1));
+    final things = newCollection(fire);
+    for (final id in ['a', 'b', 'c']) {
+      (await things.set(id, {})).okay;
+    }
+    final pages = things.watchPages(pageSize: 2);
+    FirestoreResult<LivePage<Fields>>? last;
+    final subscription = pages.stream.listen((list) => last = list);
+    addTearDown(subscription.cancel);
+    await until(() => last != null && !last!.okay.isFromCache);
+
+    await _offline(db(), () async {
+      // The cache knows a third document, but not whether there is a fourth.
+      final more = await pages.loadMore();
+      expect(more.errorOrNull?.code, FirestoreErrorCode.timeout);
+      expect(last!.okay.items, hasLength(2));
+    });
+
+    final more = (await pages.loadMore()).okay;
+    expect(more.items, hasLength(3));
+    expect(more.hasMore, isFalse);
+  });
+
   test('a write is queued, visible at once, and confirmed later', () async {
     final fire = newFire(db());
     final things = newCollection(fire);

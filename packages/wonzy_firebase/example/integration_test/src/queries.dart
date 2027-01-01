@@ -291,6 +291,39 @@ void testQueries(FirebaseFirestore Function() db) {
     }
   });
 
+  test('live pages have every document once, in the right place', () async {
+    final fire = newFire(db());
+    final things = newCollection(fire);
+    (await fire.runBatch((batch) {
+      for (var i = 0; i < 5; i++) {
+        things.inBatch(batch).set('d$i', {'rank': i * 10});
+      }
+    })).okay;
+    final pages = things
+        .orderBy((f) => f['rank'].ascending())
+        .watchPages(pageSize: 2);
+    String? last;
+    final subscription = pages.stream.listen(
+      (list) =>
+          last = [for (final thing in list.okay.items) thing['id']].join(),
+    );
+    addTearDown(subscription.cancel);
+
+    Future<void> hears(String ids) => until(() => last == ids);
+    await hears('d0d1');
+    (await pages.loadMore()).okay;
+    await hears('d0d1d2d3');
+    (await things.set('new', {'rank': 5})).okay;
+    await hears('d0newd1d2');
+    (await things.hardDelete('d0')).okay;
+    await hears('newd1d2d3');
+    (await things.update('new', (f) => [f['rank'].set(25)])).okay;
+    await hears('d1d2newd3');
+    final all = (await pages.loadMore()).okay;
+    expect([for (final thing in all.items) thing['id']].join(), 'd1d2newd3d4');
+    expect(all.hasMore, isFalse);
+  });
+
   test('a stream hears of every change, also of local ones', () async {
     final things = newCollection(newFire(db()));
     final heard = <List<Object?>>[];
