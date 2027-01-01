@@ -20,13 +20,9 @@ final class _FakeCollection extends _FakeQuery
     final end => firestore.doc(path.substring(0, end)),
   };
 
-  /// A new id is not random, so that a failing test fails again. Ids of 20
-  /// letters and digits look like those of the SDK.
   @override
-  DocumentReference<Json> doc([String? path]) => firestore.doc(
-    '${this.path}/'
-    '${path ?? 'fake${'${++firestore._idCount}'.padLeft(16, '0')}'}',
-  );
+  DocumentReference<Json> doc([String? path]) =>
+      firestore.doc('${this.path}/${path ?? firestore._newId()}');
 
   @override
   Future<DocumentReference<Json>> add(Json data) async {
@@ -63,7 +59,7 @@ final class _FakeDocument implements DocumentReference<Json> {
     required bool isFromCache,
     ServerTimestampBehavior times = ServerTimestampBehavior.none,
   }) {
-    if (!isFromCache) firestore._known.add(path);
+    if (!isFromCache) firestore._cache[path] = firestore._server[path];
     final doc = firestore
         ._view(isFromCache: isFromCache)
         .where((doc) => doc.path == path)
