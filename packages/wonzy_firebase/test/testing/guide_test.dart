@@ -40,7 +40,7 @@ void main() {
   const club = Club(name: 'Chess', members: 3);
 
   test('every block of the guide is in this file', () {
-    expectSnippets('doc/testing.md', source: 'test/testing/guide_test.dart');
+    expectSnippets('doc/testing.md', sources: ['test/testing/guide_test.dart']);
   });
 
   test('a new club is at the top of the list', () async {

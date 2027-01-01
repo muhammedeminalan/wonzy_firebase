@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `FakeFirestore` in `testing.dart`: a Firestore in memory for tests, with calls that fail or
   wait, and a device that goes offline.
+- Guides to move an app from `cloud_firestore` and from `cloud_firestore_odm`.
 
 ## 0.3.0-dev (Unreleased)
 

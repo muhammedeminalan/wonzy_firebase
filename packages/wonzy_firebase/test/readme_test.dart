@@ -240,6 +240,6 @@ void main() {
   });
 
   test('every block of the README is in this file', () {
-    expectSnippets('README.md', source: 'test/readme_test.dart');
+    expectSnippets('README.md', sources: ['test/readme_test.dart']);
   });
 }

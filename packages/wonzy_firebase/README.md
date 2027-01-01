@@ -240,6 +240,9 @@ applied twice.
   every code, missing indexes, documents that do not fit.
 - [Testing](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/testing.md):
   a Firestore in memory, calls that fail, a device that is offline.
+- [From `cloud_firestore`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-cloud-firestore.md)
+  and [from `cloud_firestore_odm`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-odm.md):
+  move an app that you have.
 
 ## Limits
 
