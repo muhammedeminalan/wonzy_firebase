@@ -108,6 +108,15 @@ final class WonzyStorage {
     };
   }
 
+  /// The URL from which anyone can download the file at [path].
+  ///
+  /// It holds a secret token and no longer depends on Security Rules: whoever
+  /// gets the URL can read the file, until the file is deleted or the token is
+  /// revoked in the Firebase console. Fails with [StorageErrorCode.notFound]
+  /// when there is no file.
+  Future<StorageResult<String>> downloadUrl(String path) =>
+      _call(path, (file) => file.getDownloadURL());
+
   /// Asks the server about the file at [path].
   ///
   /// Fails with [StorageErrorCode.notFound] when there is none.

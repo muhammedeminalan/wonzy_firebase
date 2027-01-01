@@ -62,11 +62,22 @@ void main() {
     });
   });
 
+  test('downloadUrl is the URL of the SDK', () async {
+    sdk.at(_path).onGetDownloadUrl = () async => 'https://host/o/a?token=t';
+
+    expect(
+      await storage.downloadUrl(_path),
+      const FireSuccess<String, StorageError>('https://host/o/a?token=t'),
+    );
+  });
+
   final calls = <String, Future<StorageResult<Object?>> Function(String path)>{
     'metadata': (path) => storage.metadata(path),
+    'downloadUrl': (path) => storage.downloadUrl(path),
   };
-  void answerAll(Future<Never> Function() answer) =>
-      sdk.at(_path)..onGetMetadata = answer;
+  void answerAll(Future<Never> Function() answer) => sdk.at(_path)
+    ..onGetMetadata = answer
+    ..onGetDownloadUrl = answer;
 
   for (final MapEntry(key: name, value: call) in calls.entries) {
     test('$name returns the error of the SDK', () async {

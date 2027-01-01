@@ -55,6 +55,12 @@ final class StubReference extends Fake implements Reference {
   UploadTask putFile(File file, [SettableMetadata? metadata]) =>
       _start(StubUpload(file: file, metadata: metadata));
 
+  /// The answer to `getDownloadURL`.
+  Future<String> Function() onGetDownloadUrl = _noAnswer;
+
+  @override
+  Future<String> getDownloadURL() => onGetDownloadUrl();
+
   /// The answer to `getMetadata`.
   Future<FullMetadata> Function() onGetMetadata = _noAnswer;
 
