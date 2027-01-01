@@ -13,12 +13,17 @@ final class AuthConfig {
   /// How long a call waits for the server before it fails with
   /// [AuthErrorCode.timeout].
   ///
+  /// The call itself goes on, because the SDK cannot stop it: a sign-in that
+  /// gets through later still signs the user in.
+  ///
   /// Calls that wait for the user have no limit, such as the ones that open the
   /// window of a provider.
   final Duration timeout;
 
   /// Called for every error with [AuthError.isUnexpected], for example to send
   /// it to a crash reporting service. Whatever it throws is ignored.
+  ///
+  /// An error of `watchUser()` comes once for each of its listeners.
   final void Function(AuthError error)? onUnexpectedError;
 }
 

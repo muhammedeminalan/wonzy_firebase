@@ -69,6 +69,10 @@ final class WonzyAuth {
   ///
   /// Succeeds when nobody is signed in. A guest cannot come back to the account
   /// afterwards.
+  ///
+  /// Does not stop a sign-in that is still on its way, such as one that has
+  /// failed with [AuthErrorCode.timeout]. When it gets through after this, the
+  /// user is signed in again, and [watchUser] says so.
   Future<AuthResult<void>> signOut() => _guard.run(nativeAuth.signOut);
 
   /// What the id token of the signed-in user says, custom claims included.
@@ -85,8 +89,8 @@ final class WonzyAuth {
   ///
   /// - Windows needs `firebase_auth` 7.2.0. Before it, the SDK does not pass on
   ///   the claims, and this fails with [AuthErrorCode.unsupportedPlatform].
-  /// - Android needs 7.1.0 to say that the session was ended. Before it, that is
-  ///   [AuthErrorCode.unknown], because the SDK loses the code.
+  /// - Android needs 7.1.0 to say that the session was ended. Before it, that
+  ///   is [AuthErrorCode.unknown], because the SDK loses the code.
   Future<AuthResult<AuthClaims>> getClaims({bool forceRefresh = false}) =>
       _withUser((user) async {
         final token = await user.getIdTokenResult(forceRefresh);
