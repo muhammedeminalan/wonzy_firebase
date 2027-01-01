@@ -92,7 +92,7 @@ final fire = WonzyFire(FirebaseFirestore.instance, config: const FireConfig());
 | Later pages | Never fall back to the cache: a short cached page would look like the end of the list. |
 | Write timeout | The write stays in the SDK queue. Return success with `WriteStatus.queued`, never an error: a retry would write twice. |
 | Late failure | `WriteReceipt.settled` completes with the final server outcome, so a queued write rejected by Rules is still observable. |
-| Retry | Reads and transactions only, on `aborted` and `unavailable`. Plain writes are never retried. |
+| Retry | Reads only, on `aborted` and `unavailable`. The SDK repeats the body of a transaction itself. Writes are never retried. |
 | Streams | An error becomes a `FireFailure` event; the stream stays open when the SDK keeps it open. |
 | Missing document | Success with `null` for reads. `notFound` for `update` and `softDelete`. |
 | Uncached document offline | `unavailable`, not "does not exist". |
@@ -124,7 +124,7 @@ Meta fields, renameable through `MetaFields`: `createdAt`, `updatedAt`, `isDelet
 
 ### 4.3 Pagination
 
-`getPage({int? limit, PageCursor? after})` returns `PageResult<T>(items, next)`.
+`getPage({int? limit, PageCursor? after})` returns `PageResult<T>(items, next, isFromCache)`.
 The cursor is opaque and wraps the last returned document, so equal sort values are safe.
 
 `gu_data` reports another page whenever the page is full, which is wrong when the total is

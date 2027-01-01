@@ -64,6 +64,71 @@ void main() {
     });
   }
 
+  // StorageError.swift of firebase-ios-sdk 12.18.0 to 13.3.0 writes the code of
+  // NSURLError.h into this text. FLTFirebaseStoragePlugin.swift and
+  // TaskStateChannelStreamHandler.swift pass it on with 'unknown'.
+  group('iOS and macOS say in the text', () {
+    StorageErrorCode codeOf(String message, {String code = 'unknown'}) =>
+        toStorageError(
+          FirebaseException(
+            plugin: 'firebase_storage',
+            code: code,
+            message: message,
+          ),
+          stack,
+        ).code;
+
+    for (final code in [
+      -1001,
+      -1003,
+      -1004,
+      -1005,
+      -1009,
+      -1018,
+      -1019,
+      -1020,
+    ]) {
+      test('that there is no connection: $code', () {
+        expect(
+          codeOf('Unexpected $code code from backend'),
+          StorageErrorCode.unavailable,
+        );
+      });
+    }
+
+    test('that something else is wrong', () {
+      for (final message in [
+        // A bad certificate, an answer of the server, and codes that only look
+        // alike.
+        'Unexpected -1202 code from backend',
+        'Unexpected 503 code from backend',
+        'Unexpected 1009 code from backend',
+        'Unexpected -10090 code from backend',
+        'Invalid data: Unexpected -1009 code from backend',
+        'Unexpected -1009 code from backend, and more',
+        '',
+      ]) {
+        expect(codeOf(message), StorageErrorCode.unknown, reason: message);
+      }
+    });
+
+    test('nothing when the code is known', () {
+      expect(
+        codeOf('Unexpected -1009 code from backend', code: 'unauthorized'),
+        StorageErrorCode.permissionDenied,
+      );
+    });
+
+    test('nothing when there is no text', () {
+      final error = toStorageError(
+        FirebaseException(plugin: 'firebase_storage', code: 'unknown'),
+        stack,
+      );
+
+      expect(error.code, StorageErrorCode.unknown);
+    });
+  });
+
   test('a code that no SDK has today becomes unknown', () {
     expect(storageErrorCodeOf('brand-new'), StorageErrorCode.unknown);
     expect(storageErrorCodeOf(''), StorageErrorCode.unknown);

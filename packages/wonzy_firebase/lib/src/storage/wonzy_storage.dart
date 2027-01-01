@@ -21,21 +21,26 @@ import 'package:wonzy_firebase/src/storage/storage_upload.dart';
 /// ```
 ///
 /// No call throws: a failure is a [StorageError]. A path is the full path of a
-/// file in the bucket, such as `users/u1/avatar.jpg`. An empty one, one that
-/// ends with `/` and one with `//` in it fail with
+/// file in the bucket, such as `users/u1/avatar.jpg`. An empty one, `.`, `..`,
+/// one that ends with `/` and one with `//` or a line break in it fail with
 /// [StorageErrorCode.invalidArgument].
 ///
 /// There are no timeouts and no retries here, because the SDK has its own.
-/// Without a connection it tries an upload or a download again for 10 minutes
-/// and every other call for 2 minutes. Then the call fails with
+/// Without a connection it tries an upload or a download again for about 10
+/// minutes and every other call for about 2 minutes. Then the call fails with
 /// [StorageErrorCode.unavailable]. Nothing is queued for the next start of the
-/// app. To wait less, change the SDK:
+/// app. To wait less, change the SDK before the first call:
 ///
 /// ```dart
 /// FirebaseStorage.instance
 ///   ..setMaxUploadRetryTime(const Duration(minutes: 1))
 ///   ..setMaxOperationRetryTime(const Duration(seconds: 10));
 /// ```
+///
+/// Two platforms differ. iOS and macOS do not try again when the device is
+/// online and only the server cannot be found. On Windows, up to
+/// firebase_storage 14.2.0, a call without a connection fails at once with
+/// [StorageErrorCode.unknown], and the setters above do nothing.
 final class WonzyStorage {
   /// Uses the bucket of a [FirebaseStorage].
   const WonzyStorage(this._storage);
@@ -118,7 +123,15 @@ final class WonzyStorage {
   static String? _filePath(String path) {
     final full = path.startsWith('/') ? path.substring(1) : path;
     final isValid =
-        full.isNotEmpty && !full.endsWith('/') && !path.contains('//');
+        full.isNotEmpty &&
+        full != '.' &&
+        full != '..' &&
+        !full.endsWith('/') &&
+        !path.contains(_forbidden);
     return isValid ? full : null;
   }
+
+  // Cloud Storage allows no line breaks in a name:
+  // https://cloud.google.com/storage/docs/objects#naming
+  static final _forbidden = RegExp(r'//|[\r\n]');
 }
