@@ -84,6 +84,29 @@ void main() {
       expect(heard, [unavailable, null]);
     });
 
+    test('a document that is deleted offline is null', () async {
+      listen();
+      await send([
+        StubDocumentSnapshot({'name': 'Chess'}, isFromCache: true),
+        StubDocumentSnapshot(null, isFromCache: true),
+      ]);
+
+      expect(heard, ['Chess', null]);
+    });
+
+    test(
+      'a missing document stays null when the device goes offline',
+      () async {
+        listen();
+        await send([
+          StubDocumentSnapshot(null),
+          StubDocumentSnapshot(null, isFromCache: true),
+        ]);
+
+        expect(heard, [null]);
+      },
+    );
+
     test('a soft deleted document is null', () async {
       listen(
         filter: const DeletedFilter('isDeleted', DeletedDocuments.exclude),
@@ -260,13 +283,89 @@ void main() {
       );
     });
 
+    test('is the only thing that is taken from the cache', () async {
+      // The document changed again before it was read.
+      final newer = StubDocumentSnapshot({
+        'at': estimate,
+        'name': 'new',
+        'gone': null,
+        'map': {'at': estimate, 'name': 'new'},
+      });
+      final result = await watcher
+          .watchDocument(
+            StubCollection(
+              StubDocument(
+                events: Stream.value(
+                  StubSnapshot(
+                    const {
+                      'at': null,
+                      'name': 'old',
+                      'gone': 1,
+                      'map': {'at': null, 'name': 'old'},
+                    },
+                    hasPendingWrites: true,
+                    reference: StubDocument(onGet: (_) async => newer),
+                  ),
+                ),
+              ),
+            ),
+            'a',
+            (doc) => doc.data,
+          )
+          .first;
+
+      final time = DateTime.utc(1970, 1, 1, 0, 0, 1);
+      expect(result.dataOrNull, {
+        'at': time,
+        'name': 'old',
+        'gone': 1,
+        'map': {'at': time, 'name': 'old'},
+      });
+    });
+
+    test('does not change the order of the events', () async {
+      final slow = Completer<DocumentSnapshot<Json>>();
+      final heard = <Object?>[];
+      final subscription = watcher
+          .watchDocument(
+            StubCollection(
+              StubDocument(
+                events: Stream.fromIterable([
+                  pending(() => slow.future),
+                  StubDocumentSnapshot({'at': Timestamp(5, 0)}),
+                ]),
+              ),
+            ),
+            'a',
+            (doc) => '${doc.data['at']}',
+          )
+          .listen((result) => heard.add(_short(result)));
+      await pumpEventQueue();
+      expect(heard, isEmpty);
+
+      slow.complete(StubDocumentSnapshot({'at': estimate}));
+      await pumpEventQueue();
+
+      expect(heard, ['1970-01-01 00:00:01.000Z', '1970-01-01 00:00:05.000Z']);
+      await subscription.cancel();
+    });
+
     test('is estimated in lists too, for such documents only', () async {
       final results = await watcher
           .watchList(
             StubQuery(
               events: Stream.value(
                 StubQuerySnapshot([
-                  StubSnapshot({'at': Timestamp(5, 0)}, id: 'b'),
+                  StubSnapshot(
+                    {'at': Timestamp(5, 0)},
+                    id: 'b',
+                    reference: StubDocument(
+                      onGet: (options) async {
+                        reads.add(options);
+                        return StubDocumentSnapshot({'at': estimate});
+                      },
+                    ),
+                  ),
                   pending(() async => StubDocumentSnapshot({'at': estimate})),
                 ]),
               ),
@@ -327,6 +426,30 @@ void main() {
           StubQuerySnapshot([]),
         ]),
         [unavailable, isEmpty],
+      );
+    });
+
+    test('a list that becomes empty offline is an empty list', () async {
+      expect(
+        await heard([
+          StubQuerySnapshot([chess]),
+          StubQuerySnapshot([], isFromCache: true, changed: 1),
+        ]),
+        [
+          ['Chess'],
+          isEmpty,
+        ],
+      );
+    });
+
+    test('an empty list stays empty when the device goes offline', () async {
+      expect(
+        await heard([
+          StubQuerySnapshot([]),
+          StubQuerySnapshot([], isFromCache: true),
+          StubQuerySnapshot([]),
+        ]),
+        [isEmpty],
       );
     });
 
