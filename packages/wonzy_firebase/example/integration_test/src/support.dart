@@ -16,12 +16,8 @@ typedef Fields = Map<String, Object?>;
 ///
 /// After 500 writes, a runner of GitHub is busy for 15 seconds. A test that
 /// runs into its timeout goes on in the background, and breaks the next one.
-void test(String description, FutureOr<void> Function() body) =>
-    flutter_test.test(
-      description,
-      body,
-      timeout: const Timeout(Duration(minutes: 5)),
-    );
+void test(String description, FutureOr<void> Function() body) => flutter_test
+    .test(description, body, timeout: const Timeout(Duration(minutes: 5)));
 
 /// Waits for a slow machine too, because the emulator always answers.
 WonzyFire newFire(
