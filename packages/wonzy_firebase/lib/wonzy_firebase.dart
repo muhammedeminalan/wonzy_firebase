@@ -2,4 +2,4 @@
 /// Cloud Firestore.
 library;
 
-export 'core.dart';
+export 'firestore.dart';
