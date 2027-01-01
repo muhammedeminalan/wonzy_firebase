@@ -385,6 +385,23 @@ class Club { const Club(this.slug); @FireId() final int slug; }
       );
     });
 
+    test('whose parameter has another type', () async {
+      await expectInvalid(
+        r'''
+@FireCollection('clubs')
+class Club {
+  const Club({required int id}) : id = '$id';
+  final String id;
+}
+''',
+        problem:
+            'Club.id has the type `String`, but its constructor parameter has '
+            'the type `int`.',
+        fix: 'Use the same type for both.',
+        element: 'id',
+      );
+    });
+
     test('on two fields', () async {
       await expectInvalid(
         '''

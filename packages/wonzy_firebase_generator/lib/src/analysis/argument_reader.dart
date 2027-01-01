@@ -41,6 +41,7 @@ final class ArgumentReader {
         arguments.addAll(omitted);
         omitted = [];
       }
+      _checkType(parameter);
       arguments.add(
         field == null
             ? IdArgument(label)
@@ -76,31 +77,35 @@ final class ArgumentReader {
     );
   }
 
+  void _checkType(FormalParameterElement parameter) {
+    final property = _properties.firstWhere(
+      (property) => property.name == parameter.displayName,
+    );
+    final types = _class.library.typeSystem;
+    if (types.promoteToNonNull(parameter.type) ==
+        types.promoteToNonNull(property.type)) {
+      return;
+    }
+    throw invalid(
+      parameter,
+      '${property.fullName} has the type `${property.type}`, but its '
+      'constructor parameter has the type `${parameter.type}`.',
+      fix: 'Use the same type for both.',
+    );
+  }
+
   FieldArgument _fieldArgument(
     FormalParameterElement parameter,
     String? label,
     FieldSpec field,
   ) {
-    final property = _properties.firstWhere(
-      (property) => property.name == field.name,
-    );
-    final types = _class.library.typeSystem;
-    if (types.promoteToNonNull(parameter.type) !=
-        types.promoteToNonNull(property.type)) {
-      throw invalid(
-        parameter,
-        '${property.fullName} has the type `${property.type}`, but its '
-        'constructor parameter has the type `${parameter.type}`.',
-        fix: 'Use the same type for both.',
-      );
-    }
     final isNullable = _acceptsNull(parameter);
     final defaultCode = _defaultCode(parameter);
     if (parameter.isOptional && !isNullable && defaultCode == null) {
       throw invalid(
         parameter,
-        '${property.fullName} is optional, but it has no default value in the '
-        'constructor.',
+        '${_class.name}.${field.name} is optional, but it has no default value '
+        'in the constructor.',
         fix:
             'Make it required or nullable, or give it a default value. In a '
             'class of freezed, that is @Default(...).',
