@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart' show QuerySnapshot;
 import 'package:fake_async/fake_async.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,6 +91,10 @@ void main() {
       lists.send(3, hasMore: false);
       await pumpEventQueue();
       expect(heard, [2, 4, 3]);
+
+      lists.fail(FirestoreErrorCode.permissionDenied);
+      await pumpEventQueue();
+      expect(heard, [2, 4, 3, FirestoreErrorCode.permissionDenied]);
     });
 
     test('hears about changes while it loads', () async {
@@ -251,6 +256,10 @@ void main() {
       expect(lists.opened, hasLength(1));
       expect(heard, [2, 2]);
 
+      lists.send(1);
+      await pumpEventQueue();
+      expect(heard, [2, 2, 1, 1]);
+
       await first.cancel();
       expect(lists.listening, [2]);
       await second.cancel();
@@ -341,6 +350,16 @@ void main() {
         ['a more cache', 'a'],
       );
     });
+
+    test('nothing in the cache has nothing after it', () async {
+      expect(
+        await heard([
+          StubQuerySnapshot([a]),
+          StubQuerySnapshot([], isFromCache: true, changed: 1),
+        ]),
+        ['a', 'cache'],
+      );
+    });
   });
 
   group('of a query', () {
@@ -411,6 +430,39 @@ void main() {
       final first = await ranked(pageSize: 3).stream.first;
 
       expect(first.dataOrNull!.items, ['a', 'b', 'c']);
+    });
+
+    test('uses the settings', () {
+      fakeAsync((async) {
+        const timeout = Duration(seconds: 1);
+        final events = StreamController<QuerySnapshot<Json>>();
+        final query = StubQuery(events: events.stream);
+        final pages = CollectionRef<String>(
+          WonzyFire(
+            StubFirestore(
+              onCollection: () => StubCollection(StubDocument(), query: query),
+            ),
+            config: const FireConfig(
+              pageProbe: PageProbe.optimistic,
+              readTimeout: timeout,
+            ),
+          ),
+          path: 'clubs',
+          fromDoc: (doc) => doc.id,
+          toMap: (_) => {},
+        ).watchPages(pageSize: 2);
+        final subscription = pages.stream.listen((_) {});
+        expect(query.calls, ['limit 2']);
+
+        Object? loaded;
+        unawaited(pages.loadMore().then((result) => loaded = _short(result)));
+        async.elapse(timeout);
+        expect(loaded, FirestoreErrorCode.timeout);
+
+        unawaited(subscription.cancel());
+        async.flushMicrotasks();
+        expect(async.pendingTimers, isEmpty);
+      });
     });
 
     test('a limit or an impossible size is an event', () async {

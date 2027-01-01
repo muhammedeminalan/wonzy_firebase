@@ -26,6 +26,10 @@ class DocumentReference<T extends Object?> {}
 ''',
 };
 
+/// What a library with a class of freezed imports.
+const freezedImport =
+    "import 'package:freezed_annotation/freezed_annotation.dart';";
+
 /// Annotations of freezed. `Default` says what a missing value becomes.
 const freezedSources = {
   'freezed_annotation|lib/freezed_annotation.dart': '''
@@ -37,6 +41,12 @@ class Default {
   const Default(this.defaultValue);
   final Object? defaultValue;
 }
+class Freezed {
+  const Freezed({this.equal});
+  final bool? equal;
+}
+const freezed = Freezed();
+const unfreezed = Freezed(equal: false);
 ''',
 };
 

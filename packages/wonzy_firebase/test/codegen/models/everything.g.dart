@@ -61,16 +61,16 @@ Map<String, Object?> _$EverythingToMap(Everything $model) => {
   'point': $model.point,
   'bytes': $model.bytes,
   'reference': $model.reference,
-  'color': EnumName($model.color).name,
-  'city': EnumName($model.city).name,
+  'color': FireValueReader.nameOf($model.color),
+  'city': FireValueReader.nameOf($model.city),
   'place': p.PlaceFireModel($model.place).toFireMap(),
   'texts': $model.texts,
   'numbers': $model.numbers.toList(),
   'scores': $model.scores,
-  'colors': $model.colors.map(($value) => EnumName($value).name).toList(),
-  'cities': $model.cities.map(($value) => EnumName($value).name).toList(),
+  'colors': $model.colors.map(FireValueReader.nameOf).toList(),
+  'cities': $model.cities.map(FireValueReader.nameOf).toList(),
   'palette': $model.palette.map(
-    ($key, $value) => MapEntry($key, EnumName($value).name),
+    ($key, $value) => MapEntry($key, FireValueReader.nameOf($value)),
   ),
   'places': $model.places
       .map(($value) => p.PlaceFireModel($value).toFireMap())
@@ -141,11 +141,11 @@ final class EverythingFieldRef<V extends Everything?> extends MapFieldRef<V> {
 
   /// [Everything.color]
   FieldRef<Color> get color =>
-      FieldRef(pathOf('color'), encode: ($value) => EnumName($value).name);
+      FieldRef(pathOf('color'), encode: FireValueReader.nameOf);
 
   /// [Everything.city]
   FieldRef<City> get city =>
-      FieldRef(pathOf('city'), encode: ($value) => EnumName($value).name);
+      FieldRef(pathOf('city'), encode: FireValueReader.nameOf);
 
   /// [Everything.place]
   p.PlaceFieldRef<p.Place> get place => p.PlaceFieldRef(pathOf('place'));
@@ -160,22 +160,19 @@ final class EverythingFieldRef<V extends Everything?> extends MapFieldRef<V> {
   FieldRef<Map<String, double>> get scores => FieldRef(pathOf('scores'));
 
   /// [Everything.colors]
-  ListFieldRef<Color, List<Color>> get colors => ListFieldRef(
-    pathOf('colors'),
-    encodeItem: ($value) => EnumName($value).name,
-  );
+  ListFieldRef<Color, List<Color>> get colors =>
+      ListFieldRef(pathOf('colors'), encodeItem: FireValueReader.nameOf);
 
   /// [Everything.cities]
-  ListFieldRef<City, Set<City>> get cities => ListFieldRef(
-    pathOf('cities'),
-    encodeItem: ($value) => EnumName($value).name,
-  );
+  ListFieldRef<City, Set<City>> get cities =>
+      ListFieldRef(pathOf('cities'), encodeItem: FireValueReader.nameOf);
 
   /// [Everything.palette]
   FieldRef<Map<String, Color>> get palette => FieldRef(
     pathOf('palette'),
-    encode: ($value) =>
-        $value.map(($key, $value) => MapEntry($key, EnumName($value).name)),
+    encode: ($value) => $value.map(
+      ($key, $value) => MapEntry($key, FireValueReader.nameOf($value)),
+    ),
   );
 
   /// [Everything.places]
@@ -270,14 +267,8 @@ Map<String, Object?> _$NothingToMap(Nothing $model) => {
   'point': $model.point,
   'bytes': $model.bytes,
   'reference': $model.reference,
-  'color': switch ($model.color) {
-    final $value? => EnumName($value).name,
-    null => null,
-  },
-  'city': switch ($model.city) {
-    final $value? => EnumName($value).name,
-    null => null,
-  },
+  'color': FireValueReader.nameOf($model.color),
+  'city': FireValueReader.nameOf($model.city),
   'place': switch ($model.place) {
     final $value? => p.PlaceFireModel($value).toFireMap(),
     null => null,
@@ -285,27 +276,10 @@ Map<String, Object?> _$NothingToMap(Nothing $model) => {
   'texts': $model.texts,
   'numbers': $model.numbers?.toList(),
   'scores': $model.scores,
-  'colors': $model.colors
-      ?.map(
-        ($value) => switch ($value) {
-          final $value? => EnumName($value).name,
-          null => null,
-        },
-      )
-      .toList(),
-  'cities': $model.cities
-      ?.map(
-        ($value) => switch ($value) {
-          final $value? => EnumName($value).name,
-          null => null,
-        },
-      )
-      .toList(),
+  'colors': $model.colors?.map(FireValueReader.nameOf).toList(),
+  'cities': $model.cities?.map(FireValueReader.nameOf).toList(),
   'palette': $model.palette?.map(
-    ($key, $value) => MapEntry($key, switch ($value) {
-      final $value? => EnumName($value).name,
-      null => null,
-    }),
+    ($key, $value) => MapEntry($key, FireValueReader.nameOf($value)),
   ),
   'places': $model.places
       ?.map(
@@ -370,11 +344,11 @@ final class NothingFieldRef<V extends Nothing?> extends MapFieldRef<V> {
 
   /// [Nothing.color]
   FieldRef<Color?> get color =>
-      FieldRef(pathOf('color'), encode: ($value) => EnumName($value!).name);
+      FieldRef(pathOf('color'), encode: FireValueReader.nameOf);
 
   /// [Nothing.city]
   FieldRef<City?> get city =>
-      FieldRef(pathOf('city'), encode: ($value) => EnumName($value!).name);
+      FieldRef(pathOf('city'), encode: FireValueReader.nameOf);
 
   /// [Nothing.place]
   p.PlaceFieldRef<p.Place?> get place => p.PlaceFieldRef(pathOf('place'));
@@ -390,25 +364,18 @@ final class NothingFieldRef<V extends Nothing?> extends MapFieldRef<V> {
   FieldRef<Map<String, double?>?> get scores => FieldRef(pathOf('scores'));
 
   /// [Nothing.colors]
-  ListFieldRef<Color?, List<Color?>?> get colors => ListFieldRef(
-    pathOf('colors'),
-    encodeItem: ($value) => EnumName($value!).name,
-  );
+  ListFieldRef<Color?, List<Color?>?> get colors =>
+      ListFieldRef(pathOf('colors'), encodeItem: FireValueReader.nameOf);
 
   /// [Nothing.cities]
-  ListFieldRef<City?, Set<City?>?> get cities => ListFieldRef(
-    pathOf('cities'),
-    encodeItem: ($value) => EnumName($value!).name,
-  );
+  ListFieldRef<City?, Set<City?>?> get cities =>
+      ListFieldRef(pathOf('cities'), encodeItem: FireValueReader.nameOf);
 
   /// [Nothing.palette]
   FieldRef<Map<String, Color?>?> get palette => FieldRef(
     pathOf('palette'),
     encode: ($value) => $value!.map(
-      ($key, $value) => MapEntry($key, switch ($value) {
-        final $value? => EnumName($value).name,
-        null => null,
-      }),
+      ($key, $value) => MapEntry($key, FireValueReader.nameOf($value)),
     ),
   );
 

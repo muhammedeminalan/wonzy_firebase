@@ -66,7 +66,8 @@ base class CollectionWrites<T extends Object, F extends TypedFields> {
   /// Changes some fields of the document [id].
   ///
   /// When it does not exist, nothing at all is applied, and the result is
-  /// [FirestoreErrorCode.notFound].
+  /// [FirestoreErrorCode.notFound]. It is [FirestoreErrorCode.invalidArgument]
+  /// in a transaction that has read before that the document is missing.
   void update(String id, List<FieldChange> Function(F fields) changes) =>
       _scope.attempt(
         () => _scope.update(
