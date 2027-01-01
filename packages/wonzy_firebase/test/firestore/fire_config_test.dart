@@ -1,0 +1,24 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wonzy_firebase/firestore.dart';
+import 'package:wonzy_firebase/src/firestore/fire_config.dart'
+    show checkFireConfig;
+
+void main() {
+  test('the defaults are valid', () {
+    expect(() => checkFireConfig(const FireConfig()), returnsNormally);
+  });
+
+  for (final (name, config) in [
+    ('readTimeout', const FireConfig(readTimeout: Duration.zero)),
+    ('writeTimeout', const FireConfig(writeTimeout: Duration.zero)),
+    ('pageSize', const FireConfig(pageSize: 0)),
+    ('retry.maxAttempts', const FireConfig(retry: RetryPolicy(maxAttempts: 0))),
+  ]) {
+    test('$name must be positive', () {
+      expect(
+        () => checkFireConfig(config),
+        throwsA(isA<ArgumentError>().having((e) => e.name, 'name', name)),
+      );
+    });
+  }
+}
