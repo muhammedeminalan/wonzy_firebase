@@ -12,8 +12,10 @@ final result = await clubs.softDelete(clubId, actorId: userId);
   the cache is not called missing.
 - **Soft delete.** Who and when are written, queries hide the document, `restore` brings it
   back.
-- **Pages** that do not lose or repeat documents with equal sort values.
-- **Batches, transactions, streams and a memory cache** with the same typed collections.
+- **Pages** that do not lose or repeat documents with equal sort values, also as a live list.
+- **Costs you can see.** An observer tells how many documents each call reads.
+- **Everything else you need:** batches, transactions, streams, aggregates, OR filters, writes
+  to a whole query, a memory cache and a widget.
 
 This is an early version: the API can change before 1.0. The
 [roadmap](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/docs/roadmap.md) says
@@ -39,20 +41,23 @@ import 'package:wonzy_firebase/wonzy_firebase.dart';
 class Club {
   const Club({required this.name, this.id = '', this.members = 0});
 
+  Club.fromDoc(FireDoc doc)
+    : id = doc.id,
+      name = doc.data['name']! as String,
+      members = doc.data['members']! as int;
+
   final String id;
   final String name;
   final int members;
+
+  Map<String, Object?> toMap() => {'name': name, 'members': members};
 }
 
 SoftDeleteCollectionRef<Club> clubsOf(WonzyFire fire) => SoftDeleteCollectionRef(
   fire,
   path: 'clubs',
-  fromDoc: (doc) => Club(
-    id: doc.id,
-    name: doc.data['name']! as String,
-    members: doc.data['members']! as int,
-  ),
-  toMap: (club) => {'name': club.name, 'members': club.members},
+  fromDoc: Club.fromDoc,
+  toMap: (club) => club.toMap(),
 );
 ```
 
@@ -106,6 +111,44 @@ final subscription = query.watchList().listen((event) {
   }
 });
 ```
+
+A list that hears about changes and grows page by page:
+
+```dart
+final pages = clubs.orderBy((f) => f['name'].ascending()).watchPages();
+final subscription = pages.stream.listen((event) {
+  if (event case FireSuccess(:final data)) showClubs(data.items);
+});
+await pages.loadMore(); // When the user has scrolled to the end.
+```
+
+A widget, with the query right in `build`. A rebuild with an equal query reads nothing again:
+
+```dart
+final widget = FireBuilder(
+  query: clubs.orderBy((f) => f['name'].ascending()),
+  builder: (context, clubs) => switch (clubs) {
+    null => const Text('Loading'),
+    FireSuccess(:final data) => Text('${data.length} clubs'),
+    FireFailure(:final error) => Text(error.code.name),
+  },
+);
+```
+
+Conditions can be joined, counted and written to:
+
+```dart
+final popular = clubs.where(
+  (f) => f['members'].isGreaterThan(20) | f['name'].isEqualTo('Chess'),
+);
+
+final count = await popular.count();
+final members = await popular.sum((f) => f['members'].asNumber);
+final result = await popular.updateAll((f) => [f['popular'].set(true)]);
+```
+
+`collectionGroup()` finds the documents of every collection with one name, such as the posts
+of all clubs.
 
 ## Writes
 
@@ -182,15 +225,16 @@ final fire = WonzyFire(
 Reads are repeated when the server is unavailable. Writes never are, because they could be
 applied twice.
 
-## What it costs
+## Guides
 
-Firestore bills reads, so this matters:
-
-- `getPage` reads one document more than it shows, to know whether there is another page.
-  `PageProbe.optimistic` does not, but then the last page can be empty.
-- A collection with a `FireCache` keeps single documents in memory: reading one again is
-  free until a time limit, or until you write it.
-- Every listener of a stream pays for its own documents.
+- [Soft delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.md):
+  what is written, the trash, documents from before.
+- [Offline writes](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/offline-writes.md):
+  what to tell the user, and when.
+- [What it costs](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/cost.md):
+  the reads of every call, and how to have fewer.
+- [Errors](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/errors.md):
+  every code, missing indexes, documents that do not fit.
 
 ## Limits
 
@@ -219,7 +263,9 @@ has more packages, and what they do better.
 | Tells queued from confirmed writes | Yes | No | No |
 | Works without code generation | Yes | Yes | No |
 | Typed field names | Planned | No | Yes |
-| Aggregates, OR filters | Planned | Yes | Yes |
+| Aggregates, OR filters | Yes | Yes | Yes |
+| Live list that grows page by page | Yes | No | No |
+| Tells how many documents a call reads | Yes | No | No |
 
 ## Compatibility
 
