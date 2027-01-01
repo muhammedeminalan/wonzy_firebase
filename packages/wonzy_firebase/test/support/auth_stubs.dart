@@ -1,5 +1,57 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// What the stubs answer, and what they were asked.
+class SdkScript {
+  /// One line for every call, in order.
+  final calls = <String>[];
+
+  /// Thrown by every call while it is set.
+  Object? error;
+
+  /// Whether the server never answers.
+  bool hangs = false;
+
+  Future<T> answer<T>(String call, T Function() value) async {
+    calls.add(call);
+    if (hangs) return Completer<T>().future;
+    if (error case final error?) {
+      Error.throwWithStackTrace(error, StackTrace.current);
+    }
+    return value();
+  }
+}
+
+/// The SDK. Whatever is not overridden throws.
+class StubAuth extends Fake implements FirebaseAuth {
+  StubAuth({this.currentUser, SdkScript? script})
+    : script = script ?? SdkScript();
+
+  final SdkScript script;
+
+  /// The events of [userChanges] after the first one.
+  final changes = StreamController<User?>.broadcast(sync: true);
+
+  @override
+  User? currentUser;
+
+  /// Like the SDK: a stream that starts with the current user, and that is done
+  /// when it is listened to again after a cancel.
+  @override
+  Stream<User?> userChanges() {
+    Stream<User?> events() async* {
+      yield currentUser;
+      yield* changes.stream;
+    }
+
+    return events().asBroadcastStream(onCancel: (sub) => sub.cancel());
+  }
+
+  @override
+  Future<void> signOut() => script.answer('signOut', () => currentUser = null);
+}
 
 /// A user of the SDK. Whatever is not overridden throws.
 class StubUser extends Fake implements User {

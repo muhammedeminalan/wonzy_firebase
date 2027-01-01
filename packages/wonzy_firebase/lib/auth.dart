@@ -7,3 +7,4 @@ export 'core.dart';
 export 'src/auth/auth_config.dart' show AuthConfig;
 export 'src/auth/auth_error.dart' show AuthError, AuthErrorCode, AuthResult;
 export 'src/auth/fire_user.dart' show FireUser;
+export 'src/auth/wonzy_auth.dart' show WonzyAuth;
