@@ -14,7 +14,8 @@ are generated from your classes.
 | 0.1 | Firestore runtime. Complete, not released yet |
 | 0.2 | Code generation for typed collections. Complete, not released yet |
 | 0.3 | Joined filters, aggregates, bulk writes, live pages, an observer for costs, limits for fields. Complete, not released yet |
-| 0.4 and later | See the [roadmap](docs/roadmap.md) |
+| 0.4 | A command that writes the fields of your models into Security Rules, a Firestore in memory for tests, guides to move an app. Complete, not released yet |
+| 0.5 and later | See the [roadmap](docs/roadmap.md) |
 
 The [design](docs/design.md) explains the decisions. To try the package with the Firestore
 emulator, run the [example](packages/wonzy_firebase/example).
