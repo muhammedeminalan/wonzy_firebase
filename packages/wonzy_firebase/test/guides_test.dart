@@ -87,7 +87,7 @@ void main() {
       await clubs.softDelete('new', actorId: userId);
       await clubs.softDelete(clubId, actorId: userId);
       await firestore.doc('clubs/$clubId').update({
-        'deletedAt': DateTime.now().subtract(const Duration(days: 31)),
+        'deletedAt': DateTime.utc(2020),
       });
 
       await expectLater(() async {

@@ -31,6 +31,15 @@ void main() {
     );
   });
 
+  test('the documents of the generator show the same code', () {
+    final [model, use, ...] = _blocks();
+
+    for (final name in ['README.md', 'example/README.md']) {
+      final text = File('../wonzy_firebase_generator/$name').readAsStringSync();
+      expect(text, allOf(contains(model), contains(use)), reason: name);
+    }
+  });
+
   test('the code of the design works', () async {
     final db = FakeFirebaseFirestore();
     final fire = WonzyFire(db);

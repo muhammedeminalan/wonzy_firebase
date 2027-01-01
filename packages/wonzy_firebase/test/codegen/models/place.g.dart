@@ -20,7 +20,7 @@ Place _$PlaceFromMap(Map<String, Object?> $map, [FireValueReader? $place]) {
 
 Map<String, Object?> _$PlaceToMap(Place $model) => {
   'city': $model.city,
-  'zone': EnumName($model.zone).name,
+  'zone': FireValueReader.nameOf($model.zone),
 };
 
 /// Stores the model inside of a document.
@@ -51,5 +51,5 @@ final class PlaceFieldRef<V extends Place?> extends MapFieldRef<V> {
 
   /// [Place.zone]
   FieldRef<Zone> get zone =>
-      FieldRef(pathOf('zone'), encode: ($value) => EnumName($value).name);
+      FieldRef(pathOf('zone'), encode: FireValueReader.nameOf);
 }

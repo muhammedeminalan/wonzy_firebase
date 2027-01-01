@@ -398,8 +398,18 @@ void main() {
             ),
           )
           .nativeQuery;
-
       expect(calls, ['level up', 'startAt 60', 'endAt 120']);
+
+      calls.clear();
+      recorded
+          .orderBy(
+            (f) => level.ascending(
+              startAfter: const Duration(minutes: 1),
+              endBefore: const Duration(minutes: 2),
+            ),
+          )
+          .nativeQuery;
+      expect(calls, ['level up', 'startAfter 60', 'endBefore 120']);
     });
 
     test('stay when the pages need further orders', () async {
@@ -458,6 +468,10 @@ void main() {
     'a bound after an order without one': () => things
         .orderBy((f) => f['size'].ascending())
         .orderBy((f) => f['note'].ascending(startAt: 'a')),
+    'an order without a bound between two with one': () => things
+        .orderBy((f) => f['size'].ascending(startAt: 1))
+        .orderBy((f) => f['note'].ascending())
+        .orderBy((f) => f['at'].ascending(startAt: 2)),
     'startAt and startAfter': () => things
         .orderBy((f) => f['size'].ascending(startAt: 1))
         .orderBy((f) => f['note'].ascending(startAfter: 'a')),
