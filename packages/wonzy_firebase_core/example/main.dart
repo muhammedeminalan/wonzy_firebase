@@ -37,7 +37,7 @@ void main() {
       case FireSuccess(:final data):
         print('There are $data clubs.');
       case FireFailure(:final error):
-        print('That did not work: ${error.message}');
+        print('That did not work (${error.code.name}): ${error.message}');
     }
   }
 }
