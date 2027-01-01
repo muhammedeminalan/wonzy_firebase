@@ -1,0 +1,117 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
+import 'package:wonzy_firebase/src/firestore/document_id.dart';
+import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
+import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
+import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
+import 'package:wonzy_firebase/src/firestore/firestore_reader.dart';
+import 'package:wonzy_firebase/src/firestore/write_scope.dart';
+
+/// The reads and writes of one attempt of a transaction.
+final class TransactionScope extends WriteScope {
+  /// Passes reads and writes on to [_transaction].
+  TransactionScope(this._transaction, this._reader);
+
+  final Transaction _transaction;
+  final FirestoreReader _reader;
+
+  /// Reads the document [id] of [collection] from the server. `null` when it
+  /// does not exist or [filter] does not let it pass.
+  ///
+  /// Throws instead of returning a failure, because only an exception stops a
+  /// transaction.
+  Future<T?> get<T extends Object>(
+    CollectionReference<Json> collection,
+    String id,
+    FromDoc<T> fromDoc, {
+    DeletedFilter? filter,
+  }) async {
+    final ref = attempt(() {
+      if (paths.isNotEmpty) {
+        // The SDK checks this in debug mode only.
+        failMisuse('A transaction must read before it writes.');
+      }
+      return documentAt(collection, id);
+    });
+    try {
+      final snapshot = await _transaction.get(ref);
+      final result = _reader.parseDocument(snapshot, fromDoc, filter: filter);
+      return switch (result) {
+        FireSuccess(:final data) => data,
+        FireFailure(:final error) => throw error,
+      };
+    } on Object catch (error, stackTrace) {
+      fail(error, stackTrace);
+      rethrow;
+    }
+  }
+
+  @override
+  void sendSet(DocumentReference<Json> ref, Json data) =>
+      _transaction.set(ref, data);
+
+  @override
+  void sendUpdate(DocumentReference<Json> ref, Map<Object, Object?> data) =>
+      _transaction.update(ref, data);
+
+  @override
+  void sendDelete(DocumentReference<Json> ref) => _transaction.delete(ref);
+}
+
+/// Runs transactions.
+final class TransactionRunner {
+  /// Creates a runner. The listener gets the path of every document that
+  /// changes when the transaction has ended.
+  const TransactionRunner(
+    this._db,
+    this._guard,
+    this._reader,
+    this._timeout,
+    this._onWrite,
+  );
+
+  final FirebaseFirestore _db;
+  final FirestoreGuard _guard;
+  final FirestoreReader _reader;
+  final Duration _timeout;
+  final void Function(String path) _onWrite;
+
+  /// Runs [body], again when a document that it read changed meanwhile.
+  ///
+  /// Throws a [StateError] when [body] reads after a write, or when the
+  /// transaction is used after [body] has ended.
+  Future<FirestoreResult<T>> run<T>(
+    Future<T> Function(TransactionScope transaction) body,
+  ) async {
+    TransactionScope? last;
+    final result = await _guard.transaction(() async {
+      try {
+        return await _db.runTransaction((transaction) async {
+          final scope = last = TransactionScope(transaction, _reader);
+          try {
+            final value = await body(scope);
+            scope.throwProblem();
+            return value;
+          } on Object catch (error, stackTrace) {
+            scope.fail(error, stackTrace);
+            rethrow;
+          } finally {
+            scope.close();
+          }
+        }, timeout: _timeout);
+      } on Object {
+        // On the web the SDK wraps what the body threw, and on Android its own
+        // error can come first. The caller needs the original.
+        last?.throwProblem();
+        rethrow;
+      } finally {
+        last?.paths.forEach(_onWrite);
+      }
+    });
+    // After a timeout the body can still be running. It must not write now.
+    last?.close();
+    if (last?.misuse case final misuse?) throw misuse;
+    return result;
+  }
+}
