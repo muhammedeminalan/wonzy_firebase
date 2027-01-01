@@ -70,11 +70,6 @@ pure_dart_tests() {
       --out=coverage/lcov.info --report-on=lib --check-ignore
 }
 
-if [ ! -f pubspec.yaml ]; then
-  echo "No workspace yet: it is created in WF-03."
-  exit 0
-fi
-
 step "dependencies" flutter pub get
 step "format" dart format --output=none --set-exit-if-changed packages
 step "analyze" flutter analyze --fatal-infos
