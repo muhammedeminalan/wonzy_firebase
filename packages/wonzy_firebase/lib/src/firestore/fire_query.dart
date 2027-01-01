@@ -12,9 +12,11 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     List<FireFilter> filters = const [],
     List<FireOrder> orders = const [],
     int? limit,
+    bool isLimitToLast = false,
   }) : _filters = filters,
        _orders = orders,
-       _limit = limit;
+       _limit = limit,
+       _isLimitToLast = isLimitToLast;
 
   final WonzyFire _fire;
 
@@ -28,6 +30,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   final List<FireFilter> _filters;
   final List<FireOrder> _orders;
   final int? _limit;
+  final bool _isLimitToLast;
 
   /// Keeps documents that fulfil [filter], and every filter before it.
   ///
@@ -50,13 +53,19 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   FireQuery<T, F> orderBy(FireOrder Function(F fields) order) =>
       _copy(orders: [..._orders, order(_fields)]);
 
-  /// Returns [count] documents at most. Replaces an earlier limit.
-  FireQuery<T, F> limit(int count) => _copy(limit: count);
+  /// Returns the first [count] documents at most. Replaces an earlier limit.
+  FireQuery<T, F> limit(int count) => _copy(limit: count, isLimitToLast: false);
+
+  /// Returns the last [count] documents at most, in the same order. Replaces an
+  /// earlier limit. Needs [orderBy].
+  FireQuery<T, F> limitToLast(int count) =>
+      _copy(limit: count, isLimitToLast: true);
 
   FireQuery<T, F> _copy({
     List<FireFilter>? filters,
     List<FireOrder>? orders,
     int? limit,
+    bool? isLimitToLast,
   }) => FireQuery._(
     _fire,
     _base,
@@ -65,6 +74,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     filters: filters ?? _filters,
     orders: orders ?? _orders,
     limit: limit ?? _limit,
+    isLimitToLast: isLimitToLast ?? _isLimitToLast,
   );
 
   /// Reads every document that matches. Costs a read for each, and at least
@@ -91,7 +101,8 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// [FirestoreErrorCode.timeout].
   ///
   /// Costs a read for each document, and with [PageProbe.lookahead] one more on
-  /// every page but the last. Cannot be combined with [FireQuery.limit].
+  /// every page but the last. Cannot be combined with [FireQuery.limit] and
+  /// [limitToLast].
   Future<FirestoreResult<PageResult<T>>> getPage({
     int? limit,
     PageCursor? after,
@@ -99,7 +110,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     if (_limit != null) {
       throw const FirestoreError(
         FirestoreErrorCode.invalidArgument,
-        message: 'getPage sets the limit itself. Remove limit().',
+        message: 'getPage sets the limit itself. Remove yours.',
       );
     }
     return _fire._reader.getPage(
@@ -210,9 +221,10 @@ base class FireQuery<T extends Object, F extends TypedFields> {
       for (final order in _orders) {
         query = order._applyTo(query);
       }
+      query = _Bound.applyAll(_orders, query);
       if (_limit case final limit?) {
         if (limit < 1) throw AssertionError('The limit is $limit.');
-        query = query.limit(limit);
+        query = _isLimitToLast ? query.limitToLast(limit) : query.limit(limit);
       }
       return query;
       // The SDK checks most combinations with asserts.

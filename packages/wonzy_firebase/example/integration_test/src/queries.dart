@@ -95,6 +95,84 @@ void testQueries(FirebaseFirestore Function() db) {
     expect((await things.getList()).ids, ['a', 'b']);
   });
 
+  test('bounds of a sorted list', () async {
+    final things = newCollection(newFire(db()));
+    for (var i = 0; i < 6; i++) {
+      (await things.set('$i', {'n': i ~/ 2, 'name': 'name$i'})).okay;
+    }
+    Future<List<Object?>> idsOf(List<FireOrder Function(DocFields f)> orders) =>
+        orders
+            .fold<FireQuery<Fields, DocFields>>(things, (q, o) => q.orderBy(o))
+            .getList()
+            .then((result) => result.ids);
+
+    expect(await idsOf([(f) => f['n'].ascending(startAt: 1)]), [
+      '2',
+      '3',
+      '4',
+      '5',
+    ]);
+    expect(await idsOf([(f) => f['n'].ascending(startAfter: 1)]), ['4', '5']);
+    expect(await idsOf([(f) => f['n'].descending(startAt: 1, endBefore: 0)]), [
+      '3',
+      '2',
+    ]);
+    // One position in the list, not one bound for each field.
+    expect(
+      await idsOf([
+        (f) => f['n'].ascending(startAt: 1, endAt: 2),
+        (f) => f['name'].descending(startAt: 'name2', endAt: 'name5'),
+      ]),
+      ['2', '5'],
+    );
+    expect(
+      (await things
+              .orderBy((f) => f['name'].ascending(endBefore: 'name5'))
+              .limitToLast(2)
+              .getList())
+          .ids,
+      ['3', '4'],
+    );
+
+    // Every page stays inside the bounds.
+    final sorted = things.orderBy(
+      (f) => f['n'].ascending(startAt: 1, endBefore: 2),
+    );
+    final first = (await sorted.getPage(limit: 1)).okay;
+    final second = (await sorted.getPage(limit: 1, after: first.next)).okay;
+    expect([...first.items, ...second.items].map((doc) => doc['id']), [
+      '2',
+      '3',
+    ]);
+    expect(second.next, isNull);
+  });
+
+  test('aggregates', () async {
+    final things = newCollection(newFire(db()));
+    (await things.set('a', {
+      'n': 1,
+      'deep': {'side-length': 1.5},
+    })).okay;
+    (await things.set('b', {'n': 2})).okay;
+    (await things.set('c', {'n': 'text'})).okay;
+    (await things.set('d', {'n': null})).okay;
+    (await things.set('e', {'other': 1})).okay;
+
+    expect((await things.count()).okay, 5);
+    expect((await things.limit(2).count()).okay, 2);
+    expect((await things.sum((f) => f['n'].asNumber)).okay, 3.0);
+    expect((await things.average((f) => f['n'].asNumber)).okay, 1.5);
+    expect((await things.sum((f) => f['deep.side-length'].asNumber)).okay, 1.5);
+
+    final none = things.where((f) => f['n'].isGreaterThan(5));
+    expect((await none.count()).okay, 0);
+    expect((await none.sum((f) => f['n'].asNumber)).okay, 0.0);
+    expect((await none.average((f) => f['n'].asNumber)).okay, isNull);
+    // Documents, but no number.
+    expect((await things.sum((f) => f['x'].asNumber)).okay, 0.0);
+    expect((await things.average((f) => f['x'].asNumber)).okay, isNull);
+  });
+
   test('composite filters', () async {
     final things = newCollection(newFire(db()));
     for (var i = 0; i < 6; i++) {

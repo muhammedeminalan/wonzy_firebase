@@ -7,6 +7,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `&` and `|` join filters, in any depth.
+- `count`, `sum` and `average` on the server.
+- Bounds of a sorted query: `ascending` and `descending` take `startAt`,
+  `startAfter`, `endAt` and `endBefore`.
+- `limitToLast`.
 
 ## 0.2.0 (Unreleased)
 
