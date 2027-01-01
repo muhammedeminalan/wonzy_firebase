@@ -20,6 +20,7 @@ void main() {
     'invalid-checksum': StorageErrorCode.corrupted,
     'download-size-exceeded': StorageErrorCode.tooLarge,
     'canceled': StorageErrorCode.cancelled,
+    'unimplemented': StorageErrorCode.unsupported,
     'unknown': StorageErrorCode.unknown,
     'UNKNOWN': StorageErrorCode.unknown,
   };

@@ -53,7 +53,8 @@ StorageErrorCode storageErrorCodeOf(String code) => switch (code) {
   'project-not-found' => StorageErrorCode.bucketNotFound,
   'quota-exceeded' => StorageErrorCode.quotaExceeded,
   'invalid-checksum' || 'server-file-wrong-size' => StorageErrorCode.corrupted,
-  'unsupported-environment' => StorageErrorCode.unsupported,
+  // The first one is for a list on Windows.
+  'unimplemented' || 'unsupported-environment' => StorageErrorCode.unsupported,
   // 'app-deleted', 'internal-error', 'no-download-url', 'unknown', 'UNKNOWN'
   // and whatever a later SDK adds.
   _ => StorageErrorCode.unknown,
