@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -55,16 +56,39 @@ void main() {
       expect((await upload.result).dataOrNull, _path);
     });
 
-    for (final path in ['', '/', 'a/', '//a', 'a//b', 'gs://other/a']) {
-      test('the path "$path" fails before the SDK is called', () async {
-        final upload = WonzyStorage(
-          sdk,
-        ).uploadBytes(path, _bytes, contentType: 'image/jpeg');
+    for (final path in [
+      '',
+      '/',
+      'a/',
+      '//a',
+      'a//b',
+      'gs://other/a',
+      '.',
+      '..',
+      '/..',
+      'a\nb',
+      'a\rb',
+    ]) {
+      test(
+        'the path ${jsonEncode(path)} fails before the SDK is called',
+        () async {
+          final upload = WonzyStorage(
+            sdk,
+          ).uploadBytes(path, _bytes, contentType: 'image/jpeg');
 
-        expect(upload.state, isA<StorageUploadFailed>());
-        final result = await upload.result;
-        expect(result.errorOrNull?.code, StorageErrorCode.invalidArgument);
-        expect(sdk.references, isEmpty);
+          expect(upload.state, isA<StorageUploadFailed>());
+          final result = await upload.result;
+          expect(result.errorOrNull?.code, StorageErrorCode.invalidArgument);
+          expect(sdk.references, isEmpty);
+        },
+      );
+    }
+
+    for (final path in ['.hidden', '...', 'a/..', 'a b/ç.jpg']) {
+      test('the path "$path" is fine', () {
+        WonzyStorage(sdk).uploadBytes(path, _bytes, contentType: 'image/jpeg');
+
+        expect(sdk.references.keys, [path]);
       });
     }
 

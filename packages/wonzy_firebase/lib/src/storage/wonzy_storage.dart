@@ -21,8 +21,8 @@ import 'package:wonzy_firebase/src/storage/storage_upload.dart';
 /// ```
 ///
 /// No call throws: a failure is a [StorageError]. A path is the full path of a
-/// file in the bucket, such as `users/u1/avatar.jpg`. An empty one, one that
-/// ends with `/` and one with `//` in it fail with
+/// file in the bucket, such as `users/u1/avatar.jpg`. An empty one, `.`, `..`,
+/// one that ends with `/` and one with `//` or a line break in it fail with
 /// [StorageErrorCode.invalidArgument].
 ///
 /// There are no timeouts and no retries here, because the SDK has its own.
@@ -123,7 +123,15 @@ final class WonzyStorage {
   static String? _filePath(String path) {
     final full = path.startsWith('/') ? path.substring(1) : path;
     final isValid =
-        full.isNotEmpty && !full.endsWith('/') && !path.contains('//');
+        full.isNotEmpty &&
+        full != '.' &&
+        full != '..' &&
+        !full.endsWith('/') &&
+        !path.contains(_forbidden);
     return isValid ? full : null;
   }
+
+  // Cloud Storage allows no line breaks in a name:
+  // https://cloud.google.com/storage/docs/objects#naming
+  static final _forbidden = RegExp(r'//|[\r\n]');
 }
