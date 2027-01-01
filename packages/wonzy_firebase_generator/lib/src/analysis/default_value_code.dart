@@ -1,4 +1,3 @@
-import 'package:analyzer/dart/analysis/features.dart';
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/token.dart';
 
@@ -10,22 +9,11 @@ String defaultValueCode(
   String code, {
   required String className,
   required Set<String> staticNames,
-  required FeatureSet features,
 }) {
-  const start = 'final _ = ';
-  final unit = parseString(
-    content: '$start$code;',
-    featureSet: features,
-    throwIfDiagnostics: false,
-  ).unit;
   final output = StringBuffer();
-  var written = start.length;
+  var written = 0;
   final brackets = <TokenType>[];
-  for (
-    Token? token = unit.beginToken;
-    token != null && !token.isEof;
-    token = token.next
-  ) {
+  for (final (token, offset) in _tokensOf(code)) {
     if (_opening.contains(token.type)) brackets.add(token.type);
     if (_closing.contains(token.type)) brackets.removeLast();
     if (!staticNames.contains(token.lexeme)) continue;
@@ -34,12 +22,29 @@ String defaultValueCode(
     final isInterpolated =
         token.previous?.type == TokenType.STRING_INTERPOLATION_IDENTIFIER;
     output
-      ..write('$start$code'.substring(written, token.offset))
+      ..write(code.substring(written, offset))
       ..write(isInterpolated ? '{$name}' : name);
-    written = token.end;
+    written = offset + token.length;
   }
-  output.write('$start$code'.substring(written));
+  output.write(code.substring(written));
   return output.toString();
+}
+
+/// The tokens of the expression [code], with their place in it.
+Iterable<(Token, int)> _tokensOf(String code) sync* {
+  const start = 'final _ = ';
+  final unit = parseString(
+    content: '$start$code;',
+    throwIfDiagnostics: false,
+  ).unit;
+  for (
+    Token? token = unit.beginToken;
+    token != null && !token.isEof;
+    token = token.next
+  ) {
+    final offset = token.offset - start.length;
+    if (offset >= 0 && offset < code.length) yield (token, offset);
+  }
 }
 
 /// Whether [token] names a member of something else, or a named argument.

@@ -1,4 +1,3 @@
-import 'package:analyzer/dart/analysis/features.dart';
 import 'package:test/test.dart';
 import 'package:wonzy_firebase_generator/src/analysis/default_value_code.dart';
 
@@ -32,7 +31,6 @@ void main() {
           code,
           className: 'Level',
           staticNames: const {'low', 'empty'},
-          features: FeatureSet.latestLanguageVersion(),
         ),
         expected,
       );

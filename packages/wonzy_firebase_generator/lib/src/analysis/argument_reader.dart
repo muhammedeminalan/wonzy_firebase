@@ -132,7 +132,6 @@ final class ArgumentReader {
         for (final method in _class.methods)
           if (method.isStatic) ?method.name,
       },
-      features: _class.library.featureSet,
     );
   }
 }
