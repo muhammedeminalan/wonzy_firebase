@@ -64,7 +64,7 @@ enum DatabaseErrorCode {
 }
 
 /// A failed Realtime Database call. Switch on [code].
-final class DatabaseError implements FireError, Exception {
+final class DatabaseError extends FireError implements Exception {
   /// Creates an error, for example to return a failure from a fake in a test.
   const DatabaseError(
     this.code, {

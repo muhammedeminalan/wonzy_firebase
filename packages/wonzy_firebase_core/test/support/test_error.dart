@@ -1,7 +1,7 @@
 import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// The smallest [FireError], for tests of code that works with any error.
-final class TestError implements FireError {
+final class TestError extends FireError {
   const TestError(this.message);
 
   @override

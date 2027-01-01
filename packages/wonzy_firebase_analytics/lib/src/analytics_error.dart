@@ -36,7 +36,7 @@ enum AnalyticsErrorCode {
 /// This package puts no value into it that was logged, and no name that breaks
 /// the rules: both can be made of data of a user. So it can go to a crash
 /// reporting service as it is.
-final class AnalyticsError implements FireError {
+final class AnalyticsError extends FireError {
   /// Creates an error, for example to return a failure from a fake in a test.
   const AnalyticsError(this.code, {this.message, this.cause, this.stackTrace});
 
