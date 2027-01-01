@@ -31,13 +31,11 @@ SoftDeleteCollectionRef<Club> clubsOf(WonzyFire fire) =>
       toMap: (club) => {'name': club.name, 'members': club.members},
     );
 
-/// Only compiled: without an app there is no instance.
 void create() {
   final fire = WonzyFire(FirebaseFirestore.instance);
   final clubs = clubsOf(fire);
 }
 
-/// Only compiled, as above.
 void createWithReports(
   void Function(FirestoreError error, StackTrace? stackTrace) report,
 ) {
@@ -63,6 +61,15 @@ void main() {
 
   Future<Club?> saved() async => (await clubs.get(clubId)).dataOrNull;
 
+  test('the code that needs an app gets as far as asking for it', () {
+    final noApp = throwsA(
+      isA<FirebaseException>().having((error) => error.code, 'code', 'no-app'),
+    );
+
+    expect(create, noApp);
+    expect(() => createWithReports((_, _) {}), noApp);
+  });
+
   test('quick start', () async {
     await expectLater(() async {
       final added = await clubs.add(const Club(name: 'Chess'));
@@ -76,7 +83,9 @@ void main() {
           print('That did not work: ${error.code.name}');
       }
     }, prints('Go\n'));
-    expect((await clubs.getList()).dataOrNull, hasLength(2));
+    final saved = (await clubs.getList()).dataOrNull!;
+    expect(saved, hasLength(2));
+    expect(saved.map((club) => club.id), contains(clubId));
   });
 
   test('queries, pages and streams', () async {
