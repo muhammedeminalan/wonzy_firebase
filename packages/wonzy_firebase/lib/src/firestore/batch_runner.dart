@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase/src/firestore/fire_call.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
 import 'package:wonzy_firebase/src/firestore/write_receipt.dart';
@@ -51,10 +52,19 @@ final class BatchRunner {
         ),
       );
     }
-    return _guard.write(() {
-      final sent = batch.commit();
-      scope.paths.forEach(_onWrite);
-      return sent.whenComplete(() => scope.paths.forEach(_onWrite));
-    });
+    return _guard.observe(
+      FireOperation.batch,
+      null,
+      () => _guard.write(() {
+        final sent = batch.commit();
+        scope.paths.forEach(_onWrite);
+        return sent.whenComplete(() => scope.paths.forEach(_onWrite));
+      }),
+      (receipt) => (
+        documentCount: scope.paths.length,
+        reads: 0,
+        isLocal: !receipt.isConfirmed,
+      ),
+    );
   }
 }

@@ -259,7 +259,7 @@ void main() {
     final posts = CollectionRef<Club>(
       fire,
       path: 'clubs/{clubId}/posts/{postId}/likes',
-      ids: {'clubId': 'a', 'postId': '{x}'},
+      ids: const {'clubId': 'a', 'postId': '{x}'},
       fromDoc: Club.fromDoc,
       toMap: (club) => club.toMap(),
     );

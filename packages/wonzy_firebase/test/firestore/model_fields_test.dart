@@ -146,6 +146,64 @@ void main() {
     );
   });
 
+  test('a set of plain values is sent as a list', () {
+    final numbers = ListFieldRef<int, Set<int>>(const ['numbers']);
+
+    expect('${numbers.set({1, 2})}', 'numbers: [1, 2]');
+    expect('${numbers.isEqualTo({1, 2})}', 'numbers isEqualTo [1, 2]');
+  });
+
+  group('a rule', () {
+    const name = FieldRef<String?>([
+      'address',
+      'name',
+    ], rules: FieldRules(maxLength: 2));
+    final tags = ListFieldRef<String, List<String>>(
+      const ['tags'],
+      rules: const FieldRules(
+        maxLength: 1,
+        items: FieldRules(isNotEmpty: true),
+      ),
+    );
+
+    Future<FirestoreError?> change(FieldChange change) async {
+      await db.doc('things/a').set({'tags': <String>[]});
+      return (await things.update('a', (_) => [change])).errorOrNull;
+    }
+
+    // Functions, because the fake SDK has to exist before a change does.
+    final broken = <String, FieldChange Function()>{
+      'The field "address.name" must have a length of at most 2.': () =>
+          name.set('secret'),
+      'The field "tags" must have a length of at most 1.': () =>
+          tags.set(['a', 'b']),
+      'The field "tags[1]" must not be empty.': () =>
+          tags.arrayUnion(['a', '']),
+    };
+    for (final MapEntry(key: message, value: changed) in broken.entries) {
+      test('is checked before anything is sent: $message', () async {
+        final error = await change(changed());
+
+        expect(error?.code, FirestoreErrorCode.invalidArgument);
+        expect(error?.message, message);
+        expect((await db.doc('things/a').get()).data(), {'tags': <String>[]});
+      });
+    }
+
+    test('is not checked where the result is not known', () async {
+      expect(await change(name.set('ab')), isNull);
+      expect(await change(name.set(null)), isNull);
+      expect(await change(name.delete()), isNull);
+      expect(await change(tags.arrayUnion(['a', 'b'])), isNull);
+      expect(await change(tags.arrayRemove([''])), isNull);
+    });
+
+    test('does not keep a filter from finding old documents', () {
+      expect('${name.isEqualTo('abc')}', 'address.name isEqualTo abc');
+      expect('${tags.contains('')}', 'tags contains ');
+    });
+  });
+
   test('a nullable list has no item null', () async {
     final field = ListFieldRef<int?, List<int?>?>(const [
       'tags',

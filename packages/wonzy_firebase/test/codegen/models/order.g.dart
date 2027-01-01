@@ -47,7 +47,7 @@ Map<String, Object?> _$OrderToMap(Order $model) => {
   'lines': $model.lines
       .map(($value) => OrderLineFireModel($value).toFireMap())
       .toList(),
-  'status': EnumName($model.status).name,
+  'status': FireValueReader.nameOf($model.status),
   'shipTo': switch ($model.shipTo) {
     final $value? => ShippingAddressFireModel($value).toFireMap(),
     null => null,
@@ -78,7 +78,7 @@ final class OrderFields extends TypedFields {
 
   /// [Order.status]
   FieldRef<OrderStatus> get status =>
-      FieldRef(const ['status'], encode: ($value) => EnumName($value).name);
+      const FieldRef(['status'], encode: FireValueReader.nameOf);
 
   /// [Order.shipTo]
   ShippingAddressFieldRef<ShippingAddress?> get shipTo =>

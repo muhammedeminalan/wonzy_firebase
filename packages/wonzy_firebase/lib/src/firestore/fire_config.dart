@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/core/retry_policy.dart';
+import 'package:wonzy_firebase/src/firestore/fire_call.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 import 'package:wonzy_firebase/src/firestore/meta_fields.dart';
 
@@ -29,6 +30,7 @@ final class FireConfig {
     this.pageSize = 20,
     this.pageProbe = PageProbe.lookahead,
     this.onUnexpectedError,
+    this.observer,
   });
 
   /// The names of the fields that are written automatically.
@@ -64,6 +66,9 @@ final class FireConfig {
   /// Called for every error with [FirestoreError.isUnexpected], for example to
   /// send it to a crash reporting service. Whatever it throws is ignored.
   final void Function(FirestoreError error)? onUnexpectedError;
+
+  /// Called after every call of the SDK, for example to count reads.
+  final FireObserver? observer;
 }
 
 /// Throws an [ArgumentError] when [config] cannot work.

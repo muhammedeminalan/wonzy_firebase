@@ -2,7 +2,47 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 0.1.0-dev (Unreleased)
+## 0.3.0 (Unreleased)
+
+### Added
+
+- `&` and `|` join filters, in any depth.
+- `count`, `sum` and `average` on the server.
+- Bounds of a sorted query: `ascending` and `descending` take `startAt`,
+  `startAfter`, `endAt` and `endBefore`.
+- `limitToLast`.
+- `updateAll`, `softDeleteAll`, `restoreAll` and `hardDeleteAll` write to every
+  document of a query. A failure says how many documents were written before it.
+- `ReadPolicy` for `get` and `getList`: server first, server only, cache first
+  or cache only.
+- Equal reads at the same time share one read of the server.
+- `FireQuery.watchPages`: a list that hears about changes and grows page by
+  page, with one listener.
+- `FireBuilder`: a widget for a query that can be written in `build`. Queries,
+  filters and orders with the same conditions are equal.
+- `collectionGroup()`: the documents of every collection with one name.
+- `FireConfig.observer` hears about every call of the SDK: operation, path
+  without ids, duration, documents, estimated reads, cache or server.
+- `@Min`, `@Max`, `@MaxLength` and `@NotEmpty` for the fields of a model. A write that
+  breaks one sends nothing and fails with `invalidArgument`. Only Security Rules protect
+  the data.
+- Guides: soft delete, offline writes, costs and errors.
+
+### Changed
+
+- `get(id, refresh: true)` is now `get(id, policy: ReadPolicy.serverOnly)`, and
+  fails offline instead of returning what the cache has.
+
+## 0.2.0 (Unreleased)
+
+### Added
+
+- `@FireCollection`, `@FireModel`, `@FireId` and `@FireField` describe models for
+  `wonzy_firebase_generator`, which writes `fire.clubs`, typed filters and typed updates.
+- `ListFieldRef`, `MapFieldRef`, and changes that fit the type of the field: `increment`,
+  `arrayUnion`, `arrayRemove` and `serverTimestamp`.
+
+## 0.1.0 (Unreleased)
 
 ### Added
 
@@ -18,3 +58,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Batches of up to 500 writes, and transactions that read before they write and can be stopped with a reason.
 - `WonzyFire`, with `CollectionRef` and `SoftDeleteCollectionRef` for models written by hand: reads, queries, pages, streams and writes.
 - A memory cache for single documents, with a time limit and a size limit per collection.
+- An example app, and tests that run against the Firestore emulator.

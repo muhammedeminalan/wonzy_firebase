@@ -41,7 +41,12 @@ import 'package:meta/meta_meta.dart';
 /// is read but never written: `createdAt` and `updatedAt` in every collection,
 /// `isDeleted`, `deletedAt` and `deletedBy` only with [softDelete]. Without it
 /// they are fields like any other. Declare the times nullable, because a fresh
-/// document has no server time yet.
+/// document has no server time yet. Another type, such as an `int createdAt`,
+/// is a build error, also when `FireConfig` gives the field of the package
+/// another name: the generator does not know that.
+///
+/// The names `ClubFields`, `ClubCollection` and `ClubWonzyFire` are generated
+/// for a class `Club`, so nothing else in its library can have them.
 @immutable
 @Target({TargetKind.classType})
 final class FireCollection {
@@ -149,4 +154,96 @@ final class FireField {
   /// The constructor must be able to leave it out: it needs a default value or
   /// a type that can be `null`. Anything else is a build error.
   final bool ignore;
+}
+
+/// The smallest number that a field may get. [value] itself is allowed.
+///
+/// ```dart
+/// @Min(1)
+/// @Max(5)
+/// final int stars;
+///
+/// @NotEmpty()
+/// @MaxLength(40)
+/// final String name;
+/// ```
+///
+/// Like [Max], [MaxLength] and [NotEmpty] it is a rule for writes. A write that
+/// breaks it sends nothing and fails with `FirestoreErrorCode.invalidArgument`.
+/// The message names the field and the limit, but never the value.
+///
+/// This helps the user of your app, who gets an answer at once and offline. It
+/// does not protect the data: anybody can write to Firestore without your app.
+/// Only Security Rules do that, so repeat every rule there.
+///
+/// Check the input in your form too. A write that gets here with a wrong value
+/// counts as a bug, and `FireConfig.onUnexpectedError` hears of it.
+///
+/// Checked are:
+///
+/// - a whole document, with every model in it, also in lists and maps
+/// - the new value of a field in an update: `c.stars.set(3)`
+/// - the models that `arrayUnion` adds to a list
+///
+/// Not checked are changes whose result only the server knows: a number after
+/// `increment`, and the length of a list after `arrayUnion` or `arrayRemove`.
+///
+/// `null` breaks no rule. Neither do reads and filters: a document that is
+/// older than a rule can still be read and found. Changing its other fields
+/// with an update works too, but writing it as a whole fails until the value is
+/// right.
+@immutable
+@Target({TargetKind.field, TargetKind.parameter})
+final class Min {
+  /// Allows [value] and everything above it, for an `int`, `double` or `num`.
+  const Min(this.value);
+
+  /// The smallest number that is allowed.
+  final num value;
+}
+
+/// The largest number that a field may get. [value] itself is allowed.
+///
+/// See [Min] for when it is checked.
+@immutable
+@Target({TargetKind.field, TargetKind.parameter})
+final class Max {
+  /// Allows [value] and everything below it, for an `int`, `double` or `num`.
+  const Max(this.value);
+
+  /// The largest number that is allowed.
+  final num value;
+}
+
+/// The largest length of a `String`, a `List`, a `Set` or a `Map`.
+///
+/// The length of a text is its [String.length], which counts UTF-16 code units:
+/// an emoji has two or more. `size()` counted the same in Security Rules when
+/// this was tried with the Firestore emulator. The reference of the rules only
+/// says "characters".
+///
+/// On a list it limits the number of items, not the length of each.
+///
+/// See [Min] for when it is checked.
+@immutable
+@Target({TargetKind.field, TargetKind.parameter})
+final class MaxLength {
+  /// Allows a length of up to [value], which is at least 1.
+  const MaxLength(this.value);
+
+  /// The largest length that is allowed.
+  final int value;
+}
+
+/// A `String`, `List`, `Set` or `Map` that may not be empty.
+///
+/// A text of spaces is not empty. `null` is allowed when the type of the field
+/// is nullable.
+///
+/// See [Min] for when it is checked.
+@immutable
+@Target({TargetKind.field, TargetKind.parameter})
+final class NotEmpty {
+  /// Needs at least one character, item or entry.
+  const NotEmpty();
 }
