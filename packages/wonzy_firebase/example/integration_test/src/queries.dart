@@ -96,7 +96,7 @@ void testQueries(FirebaseFirestore Function() db) {
   });
 
   test('writes to every document of a query', () async {
-    final fire = newFire(db(), writeTimeout: slowWrite);
+    final fire = newFire(db());
     final things = newCollection(fire);
     for (var part = 0; part < 3; part++) {
       final receipt = await fire.runBatch((batch) {
@@ -144,7 +144,7 @@ void testQueries(FirebaseFirestore Function() db) {
     expect((await things.limit(3).hardDeleteAll()).okay.count, 3);
     expect((await things.onlyDeleted().hardDeleteAll()).okay.count, 90);
     expect((await things.includeDeleted().count()).okay, 1107);
-  }, timeout: slowTest);
+  });
 
   test('bounds of a sorted list', () async {
     final things = newCollection(newFire(db()));
