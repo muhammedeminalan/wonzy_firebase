@@ -5,13 +5,6 @@ import '../support/analysis.dart';
 /// Used as the types of fields.
 const _types = '''
 enum Color { red, green }
-enum City {
-  ankara('Ankara');
-  const City(this.name);
-  final String name;
-}
-mixin Named { String get name => 'x'; }
-enum Team with Named { red }
 enum Setting<T> { dark<bool>(), size<int>() }
 enum Range<T extends num> { low<int>() }
 
@@ -72,8 +65,6 @@ void main() {
     'DocumentReference<Object?>': 'reference',
     'DocumentReference': 'reference',
     'Color': 'enum Color',
-    'City': 'enum City with a name',
-    'Team': 'enum Team with a name',
     'Setting<dynamic>': 'enum Setting',
     'Setting<Object?>': 'enum Setting',
     'Range<num>': 'enum Range',

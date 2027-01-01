@@ -58,15 +58,17 @@ Map<String, Object?> _$EverythingToMap(Everything model) => {
   'point': model.point,
   'bytes': model.bytes,
   'reference': model.reference,
-  'color': model.color.name,
+  'color': EnumName(model.color).name,
   'city': EnumName(model.city).name,
   'place': model.place.toFireMap(),
   'texts': model.texts,
   'numbers': model.numbers.toList(),
   'scores': model.scores,
-  'colors': model.colors.map((value) => value.name).toList(),
+  'colors': model.colors.map((value) => EnumName(value).name).toList(),
   'cities': model.cities.map((value) => EnumName(value).name).toList(),
-  'palette': model.palette.map((key, value) => MapEntry(key, value.name)),
+  'palette': model.palette.map(
+    (key, value) => MapEntry(key, EnumName(value).name),
+  ),
   'places': model.places.map((value) => value.toFireMap()).toList(),
   'deep': model.deep.map(
     (key, value) => MapEntry(
@@ -159,7 +161,10 @@ Map<String, Object?> _$NothingToMap(Nothing model) => {
   'point': model.point,
   'bytes': model.bytes,
   'reference': model.reference,
-  'color': model.color?.name,
+  'color': switch (model.color) {
+    final value? => EnumName(value).name,
+    null => null,
+  },
   'city': switch (model.city) {
     final value? => EnumName(value).name,
     null => null,
@@ -168,7 +173,14 @@ Map<String, Object?> _$NothingToMap(Nothing model) => {
   'texts': model.texts,
   'numbers': model.numbers?.toList(),
   'scores': model.scores,
-  'colors': model.colors?.map((value) => value?.name).toList(),
+  'colors': model.colors
+      ?.map(
+        (value) => switch (value) {
+          final value? => EnumName(value).name,
+          null => null,
+        },
+      )
+      .toList(),
   'cities': model.cities
       ?.map(
         (value) => switch (value) {
@@ -177,7 +189,12 @@ Map<String, Object?> _$NothingToMap(Nothing model) => {
         },
       )
       .toList(),
-  'palette': model.palette?.map((key, value) => MapEntry(key, value?.name)),
+  'palette': model.palette?.map(
+    (key, value) => MapEntry(key, switch (value) {
+      final value? => EnumName(value).name,
+      null => null,
+    }),
+  ),
   'places': model.places?.map((value) => value?.toFireMap()).toList(),
 };
 

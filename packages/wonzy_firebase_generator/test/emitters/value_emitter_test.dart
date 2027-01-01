@@ -3,7 +3,7 @@ import 'package:wonzy_firebase_generator/src/emitters/value_emitter.dart';
 import 'package:wonzy_firebase_generator/src/specs.dart';
 
 const _string = ScalarTypeSpec(ScalarKind.string, isNullable: false);
-const _color = EnumTypeSpec('Color', hidesName: false, isNullable: false);
+const _color = EnumTypeSpec('Color', isNullable: false);
 
 void main() {
   test('every scalar has its own reader and is stored as it is', () {
@@ -54,11 +54,14 @@ void main() {
 
     expect(emitWrite(strings, 'x'), 'x');
     expect(emitWrite(const MapTypeSpec(strings, isNullable: false), 'x'), 'x');
-    expect(emitWrite(colors, 'x'), 'x.map((value) => value.name).toList()');
+    expect(
+      emitWrite(colors, 'x'),
+      'x.map((value) => EnumName(value).name).toList()',
+    );
     expect(
       emitWrite(const MapTypeSpec(colors, isNullable: true), 'x'),
       'x?.map((key, value) => MapEntry(key, '
-      'value.map((value) => value.name).toList()))',
+      'value.map((value) => EnumName(value).name).toList()))',
     );
   });
 
@@ -69,7 +72,7 @@ void main() {
     );
     expect(
       emitWrite(const SetTypeSpec(_color, isNullable: true), 'x'),
-      'x?.map((value) => value.name).toList()',
+      'x?.map((value) => EnumName(value).name).toList()',
     );
   });
 

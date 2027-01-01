@@ -48,7 +48,6 @@ final class TypeReader {
         MapTypeSpec(_read(value, whole), isNullable: isNullable),
       InterfaceType(:final EnumElement element) => EnumTypeSpec(
         _codeForEnum(element, type),
-        hidesName: _hasOwnName(element),
         isNullable: isNullable,
       ),
       InterfaceType(:final ClassElement element)
@@ -130,11 +129,6 @@ final class TypeReader {
 
 bool _isNullable(DartType type) =>
     type.nullabilitySuffix == NullabilitySuffix.question;
-
-/// `EnumName.name` is an extension getter: a member of the enum wins over it.
-bool _hasOwnName(EnumElement element) =>
-    element.getGetter('name') != null ||
-    element.getInheritedMember(Name(null, 'name')) != null;
 
 /// The SDK declares its types in both, which is no part of its API.
 const _firestorePackages = {

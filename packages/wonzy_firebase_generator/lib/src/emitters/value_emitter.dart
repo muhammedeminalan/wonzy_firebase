@@ -53,7 +53,7 @@ String emitWrite(TypeSpec type, String value) {
   final access = type.isNullable ? '$value?' : value;
   return switch (type) {
     _ when _isStoredAsIs(type) => value,
-    EnumTypeSpec(hidesName: false) => '$access.name',
+    // `x.name` may be a member of the enum or of an extension of the user.
     EnumTypeSpec(isNullable: false) => 'EnumName($value).name',
     EnumTypeSpec() =>
       'switch ($value) { final value? => EnumName(value).name, null => null }',

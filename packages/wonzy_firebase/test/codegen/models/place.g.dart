@@ -20,7 +20,7 @@ Place _$PlaceFromMap(Map<String, Object?> map, [FireValueReader? place]) {
 
 Map<String, Object?> _$PlaceToMap(Place model) => {
   'city': model.city,
-  'zone': model.zone.name,
+  'zone': EnumName(model.zone).name,
 };
 
 /// Stores [Place] inside of a document.

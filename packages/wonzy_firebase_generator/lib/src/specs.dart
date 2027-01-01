@@ -178,18 +178,10 @@ final class ScalarTypeSpec extends TypeSpec {
 /// An enum, stored by the name of its value.
 final class EnumTypeSpec extends TypeSpec {
   /// Describes an enum.
-  const EnumTypeSpec(
-    this.code, {
-    required this.hidesName,
-    required super.isNullable,
-  });
+  const EnumTypeSpec(this.code, {required super.isNullable});
 
   /// The enum as the library of the model writes it, with an import prefix.
   final String code;
-
-  /// Whether the enum has a member `name` of its own, which is not the name
-  /// of the value.
-  final bool hidesName;
 }
 
 /// A `List`.

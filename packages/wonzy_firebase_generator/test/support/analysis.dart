@@ -58,8 +58,7 @@ Matcher throwsInvalid({
 String describe(TypeSpec type) {
   final name = switch (type) {
     ScalarTypeSpec(:final kind) => kind.name,
-    EnumTypeSpec(:final code, :final hidesName) =>
-      hidesName ? 'enum $code with a name' : 'enum $code',
+    EnumTypeSpec(:final code) => 'enum $code',
     ListTypeSpec(:final item) => 'List<${describe(item)}>',
     SetTypeSpec(:final item) => 'Set<${describe(item)}>',
     MapTypeSpec(:final value) => 'Map<${describe(value)}>',
