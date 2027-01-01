@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:test/test.dart';
 import 'package:wonzy_firebase_generator/src/specs.dart';
@@ -13,11 +15,16 @@ List<String> _arguments(ModelSpec model) => [
   for (final argument in model.arguments) describeArgument(argument),
 ];
 
-/// `class Club(final String name);` needs a later SDK than this package.
-bool get _hasPrimaryConstructors => parseString(
-  content: 'class A(final int a);',
-  throwIfDiagnostics: false,
-).errors.isEmpty;
+/// `class Club(final String name);` needs Dart 3.13. Both the SDK and the
+/// analyzer that run this test may be older.
+bool get _hasPrimaryConstructors {
+  final minorVersion = int.parse(Platform.version.split('.')[1]);
+  final parsed = parseString(
+    content: 'class A(final int a);',
+    throwIfDiagnostics: false,
+  );
+  return minorVersion >= 13 && parsed.errors.isEmpty;
+}
 
 void main() {
   group('the constructor', () {
