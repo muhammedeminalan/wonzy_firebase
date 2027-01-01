@@ -96,8 +96,7 @@ void testQueries(FirebaseFirestore Function() db) {
   });
 
   test('writes to every document of a query', () async {
-    // The emulator needs a while for a full batch.
-    final fire = newFire(db(), writeTimeout: const Duration(seconds: 30));
+    final fire = newFire(db());
     final things = newCollection(fire);
     for (var part = 0; part < 3; part++) {
       final receipt = await fire.runBatch((batch) {
