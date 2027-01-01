@@ -69,7 +69,12 @@ service cloud.firestore {
     ),
   };
   for (final MapEntry(key: name, value: (before, after)) in unusual.entries) {
-    test('keeps $name', () => expect(_rewrite(before), after));
+    test('keeps $name, and changes nothing the second time', () {
+      expect(_rewrite(before), after);
+
+      final block = RulesSource.parse(latin1.encode(after)).blocks.single;
+      expect(block.contains(_function), isTrue);
+    });
   }
 
   test('bytes that are no UTF-8 and a byte order mark stay', () {
