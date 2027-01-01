@@ -37,6 +37,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `get(id, refresh: true)` is now `get(id, policy: ReadPolicy.serverOnly)`, and
   fails offline instead of returning what the cache has.
 
+## 0.2.0 (Unreleased)
+
+### Added
+
+- `@FireCollection`, `@FireModel`, `@FireId` and `@FireField` describe models for
+  `wonzy_firebase_generator`, which writes `fire.clubs`, typed filters and typed updates.
+- `ListFieldRef`, `MapFieldRef`, and changes that fit the type of the field: `increment`,
+  `arrayUnion`, `arrayRemove` and `serverTimestamp`.
+
 ## 0.1.0 (Unreleased)
 
 ### Added

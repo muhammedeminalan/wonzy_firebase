@@ -1,13 +1,15 @@
 # wonzy_firebase
 
 Cloud Firestore for Flutter with typed results, soft delete, pages and writes that know
-about being offline. No exceptions to catch, no generator needed.
+about being offline. No exceptions to catch. Collections are generated from your classes, or
+written by hand.
 
 ```dart
 final result = await clubs.softDelete(clubId, actorId: userId);
 ```
 
 - **Typed results.** Every call returns a success or a failure with a code to switch on.
+- **Typed fields.** `c.memberCount.isGreaterThan('10')` does not compile.
 - **Honest offline behaviour.** A queued write is not called saved. A document that is not in
   the cache is not called missing.
 - **Soft delete.** Who and when are written, queries hide the document, `restore` brings it
@@ -27,10 +29,57 @@ Add the package. Your app also needs `firebase_core` and a Firebase project, as 
 the [Firebase documentation](https://firebase.google.com/docs/flutter/setup).
 
 ```sh
-flutter pub add wonzy_firebase cloud_firestore firebase_core
+flutter pub add wonzy_firebase cloud_firestore firebase_core \
+  dev:wonzy_firebase_generator dev:build_runner
 ```
 
-Describe a collection once. Any model works, also one with `json_serializable` or `freezed`:
+Annotate a class. It can use `json_serializable` or `freezed` too:
+
+```dart
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+
+part 'club.g.dart';
+
+@FireCollection('clubs', softDelete: true)
+class Club {
+  const Club({required this.id, required this.name, required this.memberCount});
+
+  @FireId()
+  final String id;
+  final String name;
+  final int memberCount;
+}
+```
+
+Generate the collection, and use it:
+
+```sh
+dart run build_runner build
+```
+
+```dart
+final fire = WonzyFire(FirebaseFirestore.instance);
+```
+
+```dart
+final page = await fire.clubs
+    .where((c) => c.name.isEqualTo('Chess'))
+    .orderBy((c) => c.memberCount.descending())
+    .getPage(limit: 20);
+
+await fire.clubs.update(id, (c) => [c.memberCount.increment(1)]);
+await fire.clubs.softDelete(id, actorId: uid);
+```
+
+The
+[generator](https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase_generator)
+says which types a field can have, and how subcollections work.
+
+## Without the generator
+
+Describe a collection by hand. Any model works. The fields have no types then: what is
+`c.memberCount` with the generator is `f['memberCount']` without it. The rest of this page is
+written that way, and everything in it works with both.
 
 ```dart
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -60,8 +109,6 @@ SoftDeleteCollectionRef<Club> clubsOf(WonzyFire fire) => SoftDeleteCollectionRef
   toMap: (club) => club.toMap(),
 );
 ```
-
-Then use it:
 
 ```dart
 final fire = WonzyFire(FirebaseFirestore.instance);
@@ -267,7 +314,7 @@ has more packages, and what they do better.
 | Soft delete | Yes | No | No |
 | Tells queued from confirmed writes | Yes | No | No |
 | Works without code generation | Yes | Yes | No |
-| Typed field names | Planned | No | Yes |
+| Typed field names | Yes, with the generator | No | Yes |
 | Aggregates, OR filters | Yes | Yes | Yes |
 | Live list that grows page by page | Yes | No | No |
 | Tells how many documents a call reads | Yes | No | No |
@@ -279,6 +326,7 @@ has more packages, and what they do better.
 | Flutter | 3.38.1 or later |
 | Dart | 3.10 or later |
 | `cloud_firestore` | 6.10.0 up to, not including, 8.0.0 |
+| `wonzy_firebase_generator` | The same minor version as `wonzy_firebase` |
 
 Recent versions of `cloud_firestore` need a newer Flutter than this. Pub picks the newest one
 that fits your SDK.

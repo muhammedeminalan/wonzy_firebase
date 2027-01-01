@@ -1,5 +1,5 @@
 // The code of README.md, compiled and run. The last test fails when the README
-// has a block that is not in this file.
+// has a block that is not in this file or in the test of the generated code.
 //
 // The code prints and names things that it does not use, as examples do.
 // ignore_for_file: avoid_print, unused_local_variable
@@ -240,6 +240,13 @@ void main() {
   });
 
   test('every block of the README is in this file', () {
-    expectSnippets('README.md', source: 'test/readme_test.dart');
+    expectSnippets(
+      'README.md',
+      sources: [
+        'test/readme_test.dart',
+        'test/codegen/design/club.dart',
+        'test/codegen/design/design_test.dart',
+      ],
+    );
   });
 }
