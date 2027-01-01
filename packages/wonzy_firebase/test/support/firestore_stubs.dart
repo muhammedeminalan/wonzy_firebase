@@ -18,12 +18,17 @@ typedef Json = Map<String, Object?>;
 FirebaseException sdkError(String code, [String? message]) =>
     FirebaseException(plugin: 'cloud_firestore', code: code, message: message);
 
-/// A collection that returns the same [document] for every id.
+/// A collection that returns the same [document] for every id, and is read as
+/// [query] is.
 final class StubCollection implements CollectionReference<Json> {
-  StubCollection(this.document);
+  StubCollection(this.document, {this.query});
 
   final StubDocument document;
+  final StubQuery? query;
   final ids = <String?>[];
+
+  @override
+  Future<QuerySnapshot<Json>> get([GetOptions? options]) => query!.get(options);
 
   @override
   String get path => 'clubs';

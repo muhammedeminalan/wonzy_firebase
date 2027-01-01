@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/firestore.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
@@ -227,25 +228,6 @@ void main() {
         return read.future;
       }
 
-      fire = WonzyFire(
-        StubFirestore(
-          onCollection: () => StubCollection(
-            StubDocument(
-              onGet: (_) async {
-                await wait();
-                return StubSnapshot({'name': 'Chess'});
-              },
-              onWrite: (_) async {},
-            ),
-          ),
-        ),
-      );
-      clubs = CollectionRef<String>(
-        fire,
-        path: 'clubs',
-        fromDoc: name,
-        toMap: (_) => {},
-      );
       query = StubQuery(
         onGet: (_) async {
           await wait();
@@ -253,6 +235,24 @@ void main() {
             StubSnapshot({'name': 'Chess'}),
           ]);
         },
+      );
+      // One object, as equal collections of the SDK are equal.
+      final collection = StubCollection(
+        StubDocument(
+          onGet: (_) async {
+            await wait();
+            return StubSnapshot({'name': 'Chess'});
+          },
+          onWrite: (_) async {},
+        ),
+        query: query,
+      );
+      fire = WonzyFire(StubFirestore(onCollection: () => collection));
+      clubs = CollectionRef<String>(
+        fire,
+        path: 'clubs',
+        fromDoc: name,
+        toMap: (_) => {},
       );
     });
 
@@ -290,6 +290,30 @@ void main() {
       expect(second.dataOrNull, ['Chess']);
     });
 
+    test('another document or query has its own answer', () async {
+      final db = FakeFirebaseFirestore();
+      await db.doc('clubs/a').set({'name': 'Chess'});
+      await db.doc('clubs/b').set({'name': 'Art'});
+      final clubs = CollectionRef<String>(
+        WonzyFire(db),
+        path: 'clubs',
+        fromDoc: name,
+        toMap: (_) => {},
+      );
+
+      final documents = await Future.wait([clubs.get('a'), clubs.get('b')]);
+      expect(documents.map((r) => r.dataOrNull), ['Chess', 'Art']);
+
+      final lists = await Future.wait([
+        clubs.where((f) => f['name'].isEqualTo('Chess')).getList(),
+        clubs.where((f) => f['name'].isEqualTo('Art')).getList(),
+      ]);
+      expect(lists.map((r) => r.dataOrNull), [
+        ['Chess'],
+        ['Art'],
+      ]);
+    });
+
     test('serverOnly does not wait for a read that is running', () async {
       unawaited(clubs.get('a', policy: ReadPolicy.serverOnly));
       unawaited(clubs.get('a', policy: ReadPolicy.serverOnly));
@@ -317,12 +341,15 @@ void main() {
 
     test('a read after a write does not join one from before', () async {
       unawaited(clubs.get('a'));
+      unawaited(clubs.getList());
       await pumpEventQueue();
+      expect(reads, hasLength(2));
       await clubs.update('a', (f) => [f['name'].set('Art')]);
       unawaited(clubs.get('a'));
+      unawaited(clubs.getList());
       await pumpEventQueue();
 
-      expect(reads, hasLength(2));
+      expect(reads, hasLength(4));
       await answerAll();
     });
 
