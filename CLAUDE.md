@@ -61,7 +61,7 @@ packages/
       src/{annotations,core,firestore,auth,storage,testing}/
     example/  test/
   wonzy_firebase_generator/   # dev dependency, pure Dart
-    lib/{builder.dart,src/}  bin/  test/
+    lib/{wonzy_firebase_generator.dart,src/}  bin/  test/
 ```
 
 - `src/firestore`, `src/auth` and `src/storage` import only `src/core`, never each other.
