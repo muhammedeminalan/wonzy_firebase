@@ -66,8 +66,12 @@ class Club {
       final models = await specsOf('''
 @FireModel()
 class Club {
-  const Club(this.name, {bool check = true});
+  Club(this.name, {bool check = true, bool log = true, bool fast = true}) {
+    if (fast) this.fast = fast;
+  }
   final String name;
+  void log() {}
+  set fast(bool value) {}
 }
 ''');
 

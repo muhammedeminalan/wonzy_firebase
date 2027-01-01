@@ -29,6 +29,7 @@ final class ArgumentReader {
       final label = parameter.isNamed ? name : null;
       final field = _fields[name];
       if (field == null && name != _idField?.name) {
+        _checkNothingIsLost(parameter);
         if (parameter.isRequired) {
           arguments.add(_fixedArgument(parameter, label));
         } else if (parameter.isPositional) {
@@ -58,6 +59,21 @@ final class ArgumentReader {
         fix: 'Add `this.${property.name}` to the constructor, or $ignoreHint.',
       );
     }
+  }
+
+  /// A parameter that is left out may be the only place for a value that the
+  /// class has under the same name, such as `super.nick`.
+  void _checkNothingIsLost(FormalParameterElement parameter) {
+    final name = parameter.displayName;
+    if (_properties.any((property) => property.name == name)) return;
+    final member = _class.getInterfaceMember(Name(_class.library.uri, name));
+    if (member is! GetterElement) return;
+    throw invalid(
+      parameter,
+      '${_class.name}.$name is not a field of ${_class.name}, so what the '
+      'constructor gets for it would not be stored.',
+      fix: 'Declare `$name` as a field, or give the parameter another name.',
+    );
   }
 
   FieldArgument _fieldArgument(

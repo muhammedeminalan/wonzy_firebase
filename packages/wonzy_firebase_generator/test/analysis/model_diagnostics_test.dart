@@ -247,6 +247,49 @@ const zero = Default(0);
     );
   });
 
+  const lost = {
+    'a getter that hides an inherited field': '''
+class Base { const Base({this.nick}); final String? nick; }
+@FireModel()
+class Club extends Base {
+  const Club(this.name, {super.nick});
+  final String name;
+  @override
+  String? get nick => super.nick?.trim();
+}
+''',
+    'a getter of a private field': '''
+@FireModel()
+class Club {
+  const Club(this.name, {String? nick}) : _nick = nick;
+  final String name;
+  @FireField(ignore: true)
+  final String? _nick;
+  String? get nick => _nick;
+}
+''',
+    'a getter of a parent, for a required parameter': '''
+abstract class Base { String? get nick => null; }
+@FireModel()
+class Club extends Base {
+  Club(this.name, String? nick);
+  final String name;
+}
+''',
+  };
+  for (final MapEntry(key: label, value: declarations) in lost.entries) {
+    test('a parameter with the name of $label', () async {
+      await expectInvalid(
+        declarations,
+        problem:
+            'Club.nick is not a field of Club, so what the constructor gets '
+            'for it would not be stored.',
+        fix: 'Declare `nick` as a field, or give the parameter another name.',
+        element: 'nick',
+      );
+    });
+  }
+
   test('an ignored field that the constructor needs', () async {
     await expectInvalid(
       '''
