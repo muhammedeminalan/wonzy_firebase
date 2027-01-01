@@ -1,5 +1,7 @@
 # What it costs
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/cost.tr.md)
+
 Firestore bills every document that is read, written or deleted. Reads are where apps waste
 money, mostly without knowing it.
 

@@ -1,5 +1,7 @@
 # Errors
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/errors.tr.md)
+
 No call throws when something goes wrong that an app has to live with. It returns a
 `FireFailure` with a `FirestoreError`. What still throws is a mistake in the code, such as a
 negative timeout: an `ArgumentError` or a `StateError`.

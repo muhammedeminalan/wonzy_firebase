@@ -1,5 +1,7 @@
 # Files
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/files.tr.md)
+
 ```dart
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:wonzy_firebase/storage.dart';

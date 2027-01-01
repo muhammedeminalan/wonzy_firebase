@@ -1,5 +1,7 @@
 # Messages in the background
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_messaging/doc/background-handler.tr.md)
+
 Most apps do not need this. A message with a `notification` is shown by the system, and
 `watchOpened` has it after a tap. Write a handler only to work with a message while the app is not
 visible, for example to store something.

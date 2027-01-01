@@ -1,5 +1,7 @@
 # Call a function
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/functions.tr.md)
+
 ```dart
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:wonzy_firebase/functions.dart';
