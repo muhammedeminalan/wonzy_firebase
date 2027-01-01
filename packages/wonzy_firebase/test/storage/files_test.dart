@@ -48,6 +48,14 @@ void main() {
       expect('$info', 'StorageFileInfo($_path, 1234 bytes, image/jpeg)');
     });
 
+    test('has the path without a slash at the start', () async {
+      sdk.at(_path).onGetMetadata = () async => StubFullMetadata({'size': 1});
+
+      final info = (await storage.metadata('/$_path')).dataOrNull;
+
+      expect(info?.path, _path);
+    });
+
     test('works for a file that only has a size', () async {
       sdk.at(_path).onGetMetadata = () async => StubFullMetadata({'size': 0});
 
