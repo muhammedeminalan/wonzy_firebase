@@ -19,7 +19,7 @@ final result = await clubs.softDelete(clubId, actorId: userId);
 - **Everything else you need:** batches, transactions, streams, aggregates, OR filters, writes
   to a whole query, a memory cache and a widget.
 
-This is an early version: the API can change before 1.0. The
+The API is stable. The
 [roadmap](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/docs/roadmap.md) says
 what comes next.
 
@@ -443,9 +443,7 @@ Firebase only.
 
 ## Versions
 
-The package follows [semantic versioning](https://semver.org). 0.8 is what 1.0.0 will be, unless
-the first apps in production show that something has to change. From 1.0.0 on, a minor version can
-add
+The package follows [semantic versioning](https://semver.org). A minor version can add
 
 - values to an enum and cases to a sealed class whose comment says so: end a `switch` over them
   with `_`,

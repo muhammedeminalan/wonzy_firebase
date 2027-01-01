@@ -1,6 +1,6 @@
 name: wonzy_firebase_core
 description: The result and error types that the wonzy_firebase packages share. Pure Dart, without any Firebase plugin.
-version: 0.1.0
+version: 1.0.0
 repository: https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase_core
 issue_tracker: https://github.com/muhammedeminalan/wonzy_firebase/issues
 topics:

@@ -2,6 +2,10 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 1.0.0 (Unreleased)
+
+Generates for `wonzy_firebase` 1.0.0. Nothing else changed.
+
 ## 0.8.0 (Unreleased)
 
 ### Added

@@ -1,6 +1,6 @@
 name: wonzy_firebase_database
 description: Firebase Realtime Database with typed results, streams with errors as events, pages, and writes that tell confirmed from queued.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase_database
 issue_tracker: https://github.com/muhammedeminalan/wonzy_firebase/issues
 topics:
@@ -26,7 +26,7 @@ dependencies:
     sdk: flutter
   # Flutter depends on it too, so it adds nothing to an app.
   meta: ^1.16.0
-  wonzy_firebase_core: ^0.1.0
+  wonzy_firebase_core: ^1.0.0
 
 dev_dependencies:
   fake_async: ^1.3.3

@@ -1,6 +1,6 @@
 name: wonzy_firebase
 description: Cloud Firestore with typed results instead of exceptions, soft delete, pagination, a memory cache, and writes that tell confirmed from queued.
-version: 0.8.0
+version: 1.0.0
 repository: https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase
 issue_tracker: https://github.com/muhammedeminalan/wonzy_firebase/issues
 topics:
@@ -41,7 +41,7 @@ dependencies:
   # Flutter depends on it too, so it adds nothing to an app.
   meta: ^1.16.0
   # Also the base of the companion packages, see docs/adr/0006 in the repository.
-  wonzy_firebase_core: ^0.1.0
+  wonzy_firebase_core: ^1.0.0
 
 dev_dependencies:
   # Lets a test answer in the place of the native SDK, with the Dart part of the plugin.
