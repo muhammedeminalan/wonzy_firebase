@@ -81,7 +81,11 @@ void main() {
   });
 
   test('a model of another import keeps its prefix', () {
-    const address = ModelTypeSpec('a.Address', isNullable: false);
+    const address = ModelTypeSpec(
+      'a.Address',
+      hasRules: false,
+      isNullable: false,
+    );
 
     expect(
       emitRead(address, 'field', isNullable: false),

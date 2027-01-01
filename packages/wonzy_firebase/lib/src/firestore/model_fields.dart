@@ -7,17 +7,20 @@ part of 'wonzy_fire.dart';
 base class ListFieldRef<E, V extends Iterable<E>?> extends FieldRef<V> {
   /// Creates a reference. [encodeItem] converts one item, as `encode` of
   /// [FieldRef.new] does for a whole value. It is not called for `null`.
-  ListFieldRef(super.segments, {Object? Function(E item)? encodeItem})
-    : _encodeItem = encodeItem,
-      super(
-        // A set becomes a list, which is what Firestore stores.
-        encode: (items) => items
-            ?.map(
-              (item) =>
-                  item == null || encodeItem == null ? item : encodeItem(item),
-            )
-            .toList(),
-      );
+  ListFieldRef(
+    super.segments, {
+    Object? Function(E item)? encodeItem,
+    super.rules,
+  }) : _encodeItem = encodeItem,
+       super(
+         // A set becomes a list, which is what Firestore stores.
+         encode: (items) => items
+             ?.map(
+               (item) =>
+                   item == null || encodeItem == null ? item : encodeItem(item),
+             )
+             .toList(),
+       );
 
   final Object? Function(E item)? _encodeItem;
 
@@ -40,10 +43,17 @@ extension ListFieldChanges<E> on ListFieldRef<E, Iterable<E>?> {
   /// Adds the [items] that the list does not contain yet.
   ///
   /// The server adds them, so no change of somebody else is lost.
-  FieldChange arrayUnion(Iterable<E> items) => FieldChange._(
-    this,
-    FieldValue.arrayUnion(items.map(_storedItem).toList()),
-  );
+  ///
+  /// The rules of a model in [items] are checked. How long the list becomes is
+  /// not known, so its `@MaxLength` is not.
+  FieldChange arrayUnion(Iterable<E> items) {
+    final stored = items.map(_storedItem).toList();
+    return FieldChange._(
+      this,
+      FieldValue.arrayUnion(stored),
+      _rules?.problemOfItems(stored, '$this'),
+    );
+  }
 
   /// Removes the [items] from the list, every time they occur.
   FieldChange arrayRemove(Iterable<E> items) => FieldChange._(
@@ -53,6 +63,8 @@ extension ListFieldChanges<E> on ListFieldRef<E, Iterable<E>?> {
 }
 
 /// Changes of a field that holds an [int].
+///
+/// The result is not known, so `@Min` and `@Max` are not checked.
 extension IntFieldChanges on FieldRef<int?> {
   /// Adds [by] to the number. A missing field and `null` count as 0.
   ///
@@ -62,6 +74,8 @@ extension IntFieldChanges on FieldRef<int?> {
 }
 
 /// Changes of a field that holds a [double] or a [num].
+///
+/// The result is not known, so `@Min` and `@Max` are not checked.
 extension NumberFieldChanges on FieldRef<num?> {
   /// Adds [by] to the number. A missing field and `null` count as 0.
   ///
@@ -97,7 +111,7 @@ extension TimeFieldChanges on FieldRef<DateTime?> {
 /// then the time in another update.
 abstract base class MapFieldRef<V> extends FieldRef<V> {
   /// Lets generated code extend this class.
-  const MapFieldRef(super.segments, {super.encode});
+  const MapFieldRef(super.segments, {super.encode, super.rules});
 
   /// The path of the field [name] in this map.
   @protected
