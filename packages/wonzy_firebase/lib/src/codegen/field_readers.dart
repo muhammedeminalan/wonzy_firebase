@@ -124,6 +124,12 @@ final class FireValueReader {
     _ => _fail('a DocumentReference'),
   };
 
+  /// What is stored for [value], and [asEnum] reads. `null` stays `null`.
+  ///
+  /// An enum, or an extension in the library of a model, can have a `name` of
+  /// its own, which is not the one that is stored.
+  static String? nameOf(Enum? value) => value?.name;
+
   /// The value of [values] whose name is stored.
   E asEnum<E extends Enum>(List<E> values) {
     final name = asString();

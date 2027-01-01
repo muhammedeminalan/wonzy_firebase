@@ -222,6 +222,7 @@ void main() {
       expect(error.code, FirestoreErrorCode.permissionDenied);
       expect(error.writtenCount, 500);
       expect(error.cause, isNotNull);
+      expect(error.stackTrace, isNotNull);
       expect('$error', contains('written: 500'));
     });
 
@@ -241,32 +242,38 @@ void main() {
       expect(db.batches, hasLength(2));
     });
 
+    /// Writes three batches, whose [answers] do not come in time.
+    BulkReceipt queue(FakeAsync async, List<Completer<void>> answers) {
+      late StubFirestore db;
+      unawaited(
+        stubWith(
+          3000,
+          onCommit: (batch) => answers[batch].future,
+        ).then((value) => db = value),
+      );
+      async.flushMicrotasks();
+
+      BulkReceipt? receipt;
+      unawaited(
+        thingsOf(
+          db,
+        ).hardDeleteAll().then((result) => receipt = result.dataOrNull),
+      );
+      async.elapse(const FireConfig().writeTimeout);
+
+      expect(db.batches, hasLength(3));
+      return receipt!;
+    }
+
     test('a queued one sends the others to the queue at once', () {
       fakeAsync((async) {
-        late StubFirestore db;
         final answers = [for (var i = 0; i < 3; i++) Completer<void>()];
-        unawaited(
-          stubWith(
-            3000,
-            onCommit: (batch) => answers[batch].future,
-          ).then((value) => db = value),
-        );
-        async.flushMicrotasks();
-
-        BulkReceipt? receipt;
-        unawaited(
-          thingsOf(
-            db,
-          ).hardDeleteAll().then((result) => receipt = result.dataOrNull),
-        );
-        async.elapse(const FireConfig().writeTimeout);
-
-        expect(db.batches, hasLength(3));
-        expect(receipt?.status, WriteStatus.queued);
-        expect(receipt?.count, 1500);
+        final receipt = queue(async, answers);
+        expect(receipt.status, WriteStatus.queued);
+        expect(receipt.count, 1500);
 
         FirestoreResult<void>? settled;
-        unawaited(receipt!.settled.then((result) => settled = result));
+        unawaited(receipt.settled.then((result) => settled = result));
         answers[0].complete();
         answers[1].completeError(sdkError('permission-denied'));
         async.flushMicrotasks();
@@ -276,6 +283,26 @@ void main() {
 
         expect(settled?.errorOrNull?.code, FirestoreErrorCode.permissionDenied);
         expect(settled?.errorOrNull?.writtenCount, 1000);
+      });
+    });
+
+    test('the first failure is the answer, however late it comes', () {
+      fakeAsync((async) {
+        final answers = [for (var i = 0; i < 3; i++) Completer<void>()];
+        FirestoreResult<void>? settled;
+        unawaited(
+          queue(async, answers).settled.then((result) => settled = result),
+        );
+        async.elapse(const Duration(days: 1));
+        answers[0].complete();
+        answers[1].completeError(sdkError('not-found'));
+        async.flushMicrotasks();
+        expect(settled, isNull);
+
+        answers[2].completeError(sdkError('permission-denied'));
+        async.flushMicrotasks();
+        expect(settled?.errorOrNull?.code, FirestoreErrorCode.notFound);
+        expect(settled?.errorOrNull?.writtenCount, 500);
       });
     });
   });

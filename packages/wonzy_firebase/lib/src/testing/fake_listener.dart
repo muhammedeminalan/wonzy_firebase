@@ -27,6 +27,10 @@ final class _Listener<S extends Object> {
   int _connection = 0;
   bool _hasServerAnswer = false;
 
+  /// Whether the server was asked and could not be reached. The stream goes on
+  /// with the cache then.
+  bool isUnreachable = false;
+
   void reset() {
     _last = null;
     _connection++;
@@ -41,6 +45,7 @@ final class _Listener<S extends Object> {
 
   /// Tells what the cache knows, and then what the server has.
   Future<void> connect() async {
+    isUnreachable = false;
     update();
     if (!_db._isOnline) return;
     final connection = ++_connection;
@@ -48,6 +53,10 @@ final class _Listener<S extends Object> {
       await _ask();
     } on Object catch (error, stackTrace) {
       if (connection != _connection) return;
+      if (_isUnavailable(error)) {
+        isUnreachable = true;
+        return update();
+      }
       _db._listeners.remove(this);
       _controller.addError(error, stackTrace);
       return;
@@ -63,7 +72,11 @@ final class _Listener<S extends Object> {
     final isNew = switch (_last) {
       final last? => _isNews(last, snapshot),
       // Online, the answer of the server will follow.
-      null => _hasServerAnswer || !_db._isOnline || _isKnown(snapshot),
+      null =>
+        _hasServerAnswer ||
+            !_db._isOnline ||
+            isUnreachable ||
+            _isKnown(snapshot),
     };
     if (!isNew) return;
     _last = snapshot;

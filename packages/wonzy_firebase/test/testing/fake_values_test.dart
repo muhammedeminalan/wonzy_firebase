@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wonzy_firebase/src/firestore/fire_doc.dart' show Json;
 import 'package:wonzy_firebase/src/testing/fake_values.dart';
 import 'package:wonzy_firebase/testing.dart';
 
@@ -62,6 +63,38 @@ void main() {
     }
   });
 
+  test('a list can have maps with lists', () {
+    const value = [
+      {
+        'a': [1],
+      },
+    ];
+    expect(encodeValue(value, time: time), value);
+  });
+
+  test('deleting below something that is no map changes nothing', () {
+    Json delete(Json fields) =>
+        writePath(fields, ['a', 'b', 'c'], (_) => deletedField);
+    expect(delete({'n': 1}), {'n': 1});
+    expect(delete({'a': 1}), {'a': 1});
+    expect(
+      delete({
+        'a': {
+          'b': {'c': 1},
+        },
+      }),
+      {
+        'a': {'b': <String, Object?>{}},
+      },
+    );
+  });
+
+  test('a vector with fewer numbers comes first', () {
+    const short = VectorValue([9]);
+    const long = VectorValue([1, 2]);
+    expect(compareValues(short, long), isNegative);
+  });
+
   test('a whole number equals the same double, as in Firestore', () {
     expect(isSame(1, 1.0), isTrue);
     expect(isSame(1, 1.5), isFalse);
@@ -71,13 +104,13 @@ void main() {
     final list = [DateTime.utc(2027)];
     final stored = encodeFields({
       'list': list,
-      'map': {1: true},
+      'map': {'a': true},
     }, time: time);
     list.clear();
 
     expect(stored, {
       'list': [Timestamp.fromDate(DateTime.utc(2027))],
-      'map': {'1': true},
+      'map': {'a': true},
     });
   });
 
@@ -88,6 +121,14 @@ void main() {
         [1],
       ],
       [FieldValue.serverTimestamp()],
+      [
+        {'at': FieldValue.serverTimestamp()},
+      ],
+      FieldValue.arrayUnion([
+        [1],
+      ]),
+      FieldValue.arrayUnion([FieldValue.serverTimestamp()]),
+      {1: 'a number as the key'},
       FieldValue.delete(),
       {'deep': #symbol},
     ]) {

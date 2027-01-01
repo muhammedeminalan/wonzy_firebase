@@ -130,6 +130,12 @@ void main() {
       expect(_field('ankara').asEnum(_City.values), _City.ankara);
     });
 
+    test('are stored by the name of the value', () {
+      expect(FireValueReader.nameOf(_Color.green), 'green');
+      expect(FireValueReader.nameOf(_City.ankara), 'ankara');
+      expect(FireValueReader.nameOf(null), isNull);
+    });
+
     test('fail for an unknown name without repeating it', () {
       expect(
         () => _field('secret').asEnum(_Color.values),
