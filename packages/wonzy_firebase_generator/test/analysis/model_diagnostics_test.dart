@@ -174,23 +174,27 @@ class Club { const Club(this._name); final String _name; }
     );
   });
 
-  test('a field without a constructor parameter', () async {
-    await expectInvalid(
-      '''
+  for (final code in [
+    'Club(this.name, {int start = 1}) : level = start; final int level;',
+    'Club(this.name); int level = 1;',
+  ]) {
+    test('a field without a constructor parameter in "$code"', () async {
+      await expectInvalid(
+        '''
 @FireModel()
 class Club {
-  Club(this.name);
+  $code
   final String name;
-  int level = 1;
 }
 ''',
-      problem: 'Club.level has no constructor parameter with the same name.',
-      fix:
-          'Add `this.level` to the constructor, or exclude the field with '
-          '@FireField(ignore: true).',
-      element: 'level',
-    );
-  });
+        problem: 'Club.level has no constructor parameter with the same name.',
+        fix:
+            'Add `this.level` to the constructor, or exclude the field with '
+            '@FireField(ignore: true).',
+        element: 'level',
+      );
+    });
+  }
 
   test('a field with a fixed value', () async {
     await expectInvalid(

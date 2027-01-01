@@ -24,9 +24,13 @@ class DocumentReference<T extends Object?> {}
 ''',
 };
 
-/// The annotation of freezed that says what a missing value becomes.
+/// Annotations of freezed. `Default` says what a missing value becomes.
 const freezedSources = {
   'freezed_annotation|lib/freezed_annotation.dart': '''
+class Assert {
+  const Assert(this.condition);
+  final String condition;
+}
 class Default {
   const Default(this.defaultValue);
   final Object? defaultValue;

@@ -105,7 +105,7 @@ abstract class Club with _$Club {
 @FireModel()
 abstract class Club with _$Club {
   const factory Club({
-    @Default(3) int level,
+    @Assert('level > 0') @Default(3) int level,
     @Default([]) List<String> tags,
     @f.Default({'a': [1]}) Map<String, List<int>>? scores,
     @Default(Club.first) String name,
