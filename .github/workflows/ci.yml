@@ -106,10 +106,30 @@ jobs:
               '"::notice title=\($name)::\(.scores.grantedPoints)/\(.scores.maxPoints) points"' "$report"
           done
 
+  emulator:
+    name: Firestore emulator
+    # cloud_firestore has no implementation for Linux. The one for macOS is the SDK of
+    # iOS, with a cache on disk, so offline behaviour is real too.
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Test
+        working-directory: packages/wonzy_firebase/example
+        run: |
+          flutter pub get
+          npx --yes firebase-tools@14.5.1 emulators:exec \
+            --project demo-wonzy-firebase --only firestore \
+            "flutter test integration_test/all_test.dart -d macos"
+
   # The only required check. Add new jobs to `needs`.
   ci-ok:
     if: always()
-    needs: [messages, check, lowest-dependencies, package-score]
+    needs: [messages, check, lowest-dependencies, package-score, emulator]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
