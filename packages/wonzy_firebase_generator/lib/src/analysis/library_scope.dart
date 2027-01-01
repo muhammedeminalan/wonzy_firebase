@@ -29,4 +29,26 @@ final class LibraryScope {
     }
     return null;
   }
+
+  /// Whether the library can use [name], which is generated next to
+  /// [element] and does not exist yet.
+  ///
+  /// It cannot when every import of [element] filters names with `show`.
+  bool seesNextTo(Element element, String name) {
+    if (element.library == library) return true;
+    return _fragment.libraryImports.any((import) {
+      bool lets(String? name) => import.combinators.every(
+        (combinator) => switch (combinator) {
+          ShowElementCombinator(:final shownNames) => shownNames.contains(name),
+          HideElementCombinator(:final hiddenNames) => !hiddenNames.contains(
+            name,
+          ),
+        },
+      );
+      final exported = import.importedLibrary?.exportNamespace;
+      return exported?.get2(element.name ?? '') == element &&
+          lets(element.name) &&
+          lets(name);
+    });
+  }
 }

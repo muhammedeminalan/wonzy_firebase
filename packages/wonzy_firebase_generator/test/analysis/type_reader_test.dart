@@ -22,6 +22,18 @@ class Address {
 class Plain {}
 ''';
 
+const _place = {
+  'app|lib/place.dart': '''
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+@FireModel()
+class Place {
+  const Place(this.name);
+  final String name;
+}
+''',
+  'app|lib/places.dart': "export 'place.dart';",
+};
+
 /// The spec of a field with the type [type].
 Future<String> _read(
   String type, {
@@ -198,6 +210,31 @@ class Place {
             'class that another generator writes cannot be the type of a '
             'field.',
       );
+    });
+
+    test('a model whose import hides the generated code', () async {
+      Future<void> expectHidden(String import) => expectUnsupported(
+        'Place',
+        problem:
+            'Club.value needs `PlaceFireModel`, which the import of `Place` '
+            'hides.',
+        fix: 'Add `PlaceFireModel` to its `show`.',
+        imports: import,
+        others: _place,
+      );
+
+      await expectHidden("import 'place.dart' show Place;");
+      await expectHidden("import 'place.dart' hide PlaceFireModel;");
+      for (final import in [
+        "import 'place.dart' show Place, PlaceFireModel;",
+        "import 'place.dart' hide Other;",
+        "import 'place.dart' show Place; import 'places.dart';",
+      ]) {
+        expect(
+          await _read('Place', imports: import, others: _place),
+          'model Place',
+        );
+      }
     });
 
     test('a type that the library does not import', () async {

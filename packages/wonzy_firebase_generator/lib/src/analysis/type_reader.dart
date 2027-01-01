@@ -53,7 +53,7 @@ final class TypeReader {
       ),
       InterfaceType(:final ClassElement element)
           when FireAnnotation.model.valueOn(element) != null =>
-        ModelTypeSpec(_codeFor(element), isNullable: isNullable),
+        ModelTypeSpec(_codeForModel(element), isNullable: isNullable),
       _ => throw _unsupported(type, whole),
     };
   }
@@ -79,6 +79,17 @@ final class TypeReader {
       this.element,
       '$fieldName needs `${element.name}`, which its library does not import.',
       fix: 'Import ${element.library.uri}.',
+    );
+  }
+
+  String _codeForModel(ClassElement element) {
+    final code = _codeFor(element);
+    final converter = converterOf(element.displayName);
+    if (_scope.seesNextTo(element, converter)) return code;
+    throw invalid(
+      this.element,
+      '$fieldName needs `$converter`, which the import of `$code` hides.',
+      fix: 'Add `$converter` to its `show`.',
     );
   }
 
