@@ -220,6 +220,9 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   /// Without a change, with two changes of one field, or with a change of a
   /// field that is written automatically, it fails with
   /// [FirestoreErrorCode.invalidArgument] and sends nothing.
+  ///
+  /// A change inside of a map that is `null` or missing creates an incomplete
+  /// map, see [MapFieldRef].
   Future<FirestoreResult<WriteReceipt>> update(
     String id,
     List<FieldChange> Function(F fields) changes,
