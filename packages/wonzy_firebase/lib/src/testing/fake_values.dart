@@ -99,22 +99,25 @@ Object? applyFieldValue(
   final dynamic delegate = FieldValuePlatform.getDelegate(value);
   final type = (delegate.type as Enum).name;
   final Object? operand = delegate.value;
-  List<Object?> items() =>
-      _encodeItems(operand! as Iterable<Object?>, time: time);
+  // Not only when they are needed: a wrong one has to fail right away, and not
+  // when the queue is sent.
+  final items = operand is Iterable
+      ? _encodeItems(operand, time: time)
+      : const <Object?>[];
   final list = before is List<Object?> ? before : const <Object?>[];
   return switch (type) {
     'serverTimestamp' => time,
     'delete' => deletedField,
     'incrementInteger' ||
     'incrementDouble' => (before is num ? before : 0) + (operand! as num),
-    'arrayUnion' => items().fold<List<Object?>>(
+    'arrayUnion' => items.fold<List<Object?>>(
       [...list],
       (all, item) =>
           all.any((other) => isSame(other, item)) ? all : [...all, item],
     ),
     'arrayRemove' => [
       for (final item in list)
-        if (!items().any((other) => isSame(other, item))) item,
+        if (!items.any((other) => isSame(other, item))) item,
     ],
     _ => throw UnimplementedError('FakeFirestore does not support $type.'),
   };

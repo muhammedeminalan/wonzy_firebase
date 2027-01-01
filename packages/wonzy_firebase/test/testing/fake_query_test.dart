@@ -177,6 +177,20 @@ void main() {
     await expectLater(sorted.startAfterDocument(docs.first).get(), completes);
   });
 
+  test('a query that Firestore refuses fails everywhere', () async {
+    final query = db.collection('things').limitToLast(1);
+    final fails = throwsA(
+      isA<FirebaseException>().having(
+        (e) => e.code,
+        'code',
+        'invalid-argument',
+      ),
+    );
+    await expectLater(query.get(const GetOptions(source: Source.cache)), fails);
+    await expectLater(query.count().get(), fails);
+    expect(query.snapshots(), emitsError(isA<FirebaseException>()));
+  });
+
   test('limits and bounds', () async {
     await save({
       for (final (i, id) in 'abcde'.split('').indexed) id: {'n': i},

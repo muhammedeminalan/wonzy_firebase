@@ -57,7 +57,8 @@ expect(result.errorOrNull?.code, FirestoreErrorCode.permissionDenied);
 
 Choose a code that is final, such as `permissionDenied`, to see a write fail. With one that can
 pass, such as `unavailable`, the SDK keeps the write and tries again. So does the fake: the result
-is a queued write. It is sent with the next write, or by `enableNetwork()`.
+is a queued write. It is sent with the next write, or by `enableNetwork()`. A read with
+`unavailable` uses the cache, as it does offline.
 
 The call waits when you return a future. So you can look at the screen while it loads, and a
 future that never completes is a server that does not answer.
@@ -101,6 +102,9 @@ testWidgets('the screen hears about a new club', (tester) async {
 - Whether an index is missing. Only a real project says so, with a link that creates it.
 - Whether a document is too large (1 MB), or a field has a name that Firestore reserves, such as
   `__name__`.
+- Whether a `DocumentReference` works in `arrayUnion`, `arrayRemove`, or a filter that is joined
+  with `&` or `|`. There the SDK only takes its own references, so the fake fails with `unknown`.
+  Everywhere else a reference works.
 - Which code a query fails with when Firestore does not allow its filters together. Here it is
   always `invalidArgument`. The SDK and the server also use `failedPrecondition` and `unknown`.
 - What the SDK of one platform does differently from the others.

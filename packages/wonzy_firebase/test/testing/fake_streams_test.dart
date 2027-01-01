@@ -122,6 +122,25 @@ void main() {
     expect(heard.last.metadata.isFromCache, isFalse);
   });
 
+  test('go on with the cache while there is no server', () async {
+    db.onRequest = (_) => FirestoreErrorCode.unavailable;
+    final events = <(int, bool)>[];
+    final things = db.collection('things');
+    final listener = things
+        .snapshots(includeMetadataChanges: true)
+        .listen(
+          (event) => events.add((event.size, event.metadata.isFromCache)),
+        );
+    addTearDown(listener.cancel);
+    await pumpEventQueue();
+    expect(events, [(0, true)]);
+
+    db.onRequest = null;
+    await db.enableNetwork();
+    await pumpEventQueue();
+    expect(events.last, (0, false));
+  });
+
   test('end for good with an error', () async {
     db.onRequest = (_) => FirestoreErrorCode.permissionDenied;
     final errors = <Object>[];
