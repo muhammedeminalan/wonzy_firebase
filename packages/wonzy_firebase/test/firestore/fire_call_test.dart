@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/firestore.dart';
@@ -22,13 +23,16 @@ void main() {
 
   WonzyFire fireWith(FirebaseFirestore db) => WonzyFire(
     db,
-    config: FireConfig(
-      readTimeout: const Duration(milliseconds: 50),
-      writeTimeout: const Duration(milliseconds: 50),
-      retry: RetryPolicy.none,
-      observer: calls.add,
-    ),
+    config: FireConfig(retry: RetryPolicy.none, observer: calls.add),
   );
+
+  /// Returns when the real clock has moved on, and says how far. Durations are
+  /// measured with it, also inside [fakeAsync].
+  Duration passTime() {
+    final time = Stopwatch()..start();
+    while (time.elapsed == Duration.zero) {}
+    return time.elapsed;
+  }
 
   SoftDeleteCollectionRef<String> postsOf(WonzyFire fire, {FireCache? cache}) =>
       SoftDeleteCollectionRef<String>(
@@ -219,17 +223,23 @@ void main() {
       ]);
     });
 
-    test('a queued write is local', () async {
+    test('a queued write is local', () {
+      late Duration passed;
       final clubs = clubsOf(
-        StubDocument(onWrite: (_) => Completer<void>().future),
+        StubDocument(
+          onWrite: (_) {
+            passed = passTime();
+            return Completer<void>().future;
+          },
+        ),
       );
-      await clubs.hardDelete('a');
+      fakeAsync((async) {
+        unawaited(clubs.hardDelete('a'));
+        async.elapse(const FireConfig().writeTimeout);
+      });
 
       expect(told(), ['hardDelete, clubs/{id}, 1 documents, 0 reads, local)']);
-      expect(
-        calls.single.duration,
-        greaterThanOrEqualTo(const Duration(milliseconds: 45)),
-      );
+      expect(calls.single.duration, greaterThanOrEqualTo(passed));
     });
 
     test('equal reads at the same time are one call', () async {
