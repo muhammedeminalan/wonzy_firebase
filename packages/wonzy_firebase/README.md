@@ -1,5 +1,7 @@
 # wonzy_firebase
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.tr.md)
+
 Cloud Firestore for Flutter with typed results, soft delete, pages and writes that know
 about being offline. No exceptions to catch. Collections are generated from your classes, or
 written by hand.
@@ -460,6 +462,71 @@ add
   models is taken by then, the generator says so.
 
 What is marked `@experimental` can change in a minor version.
+
+## Türkçe
+
+Flutter için Cloud Firestore: exception yerine tipli sonuçlar, soft delete, sayfalama ve kuyruktaki yazmayı
+onaylanmış yazmadan ayıran bir API. Auth, Storage, Functions ve Remote Config de pakette. Koleksiyonlar
+sınıflarınızdan üretilir ya da elle yazılır.
+
+Bu bölüm kısa bir özet. **[Türkçe sayfanın tamamı](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.tr.md)**
+sorguları, yazmaları, hataları, sınırları ve bütün rehberleri anlatıyor.
+
+Paketi ekleyin. Uygulamanızın ayrıca bir
+[Firebase projesine](https://firebase.google.com/docs/flutter/setup) ihtiyacı var:
+
+```sh
+flutter pub add wonzy_firebase cloud_firestore firebase_core \
+  dev:wonzy_firebase_generator dev:build_runner
+```
+
+Bir sınıfa annotation ekleyin:
+
+```dart
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+
+part 'club.g.dart';
+
+@FireCollection('clubs', softDelete: true)
+class Club {
+  const Club({required this.id, required this.name, required this.memberCount});
+
+  @FireId()
+  final String id;
+  final String name;
+  final int memberCount;
+}
+```
+
+Koleksiyonu üretin:
+
+```sh
+dart run build_runner build
+```
+
+Ve kullanın:
+
+```dart
+final fire = WonzyFire(FirebaseFirestore.instance);
+```
+
+```dart
+final page = await fire.clubs
+    .where((c) => c.name.isEqualTo('Chess'))
+    .orderBy((c) => c.memberCount.descending())
+    .getPage(limit: 20);
+
+final updated = await fire.clubs.update(
+  id,
+  (c) => [c.memberCount.increment(1)],
+);
+if (updated.isSuccess) print('One more member.');
+
+final deleted = await fire.clubs.softDelete(id, actorId: uid);
+if (deleted.isSuccess) print('Deleted. restore() brings it back.');
+```
+
+Hiçbir çağrı exception fırlatmaz: her sonuç ya `FireSuccess` ya da kodu olan bir `FireFailure`'dır.
 
 ## License
 

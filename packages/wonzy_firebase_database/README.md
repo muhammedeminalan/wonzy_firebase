@@ -1,5 +1,7 @@
 # wonzy_firebase_database
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_database/README.tr.md)
+
 Firebase Realtime Database for Flutter with typed results, pages and writes that know about being
 offline. No exceptions to catch.
 
@@ -285,6 +287,60 @@ web and Windows comes from the source of the SDKs, and is tested with stubs only
 ## Compatibility
 
 Flutter 3.38.1 and later, `firebase_database` 12.5.0 up to 13.x, `firebase_core` 4.14.0 up to 5.x.
+
+## Türkçe
+
+Flutter için Firebase Realtime Database: tipli sonuçlar, iki yönde sayfalama ve kuyruktaki yazmayı onaylanmış
+yazmadan ayıran bir API. Yakalamanız gereken exception yok.
+
+Bu bölüm kısa bir özet.
+**[Türkçe sayfanın tamamı](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_database/README.tr.md)**
+stream'leri, yazmaları, sorguları, presence'ı, hataları ve sınırları anlatıyor.
+
+Paketi ekleyin. Uygulamanızın ayrıca
+[Realtime Database'i olan bir Firebase projesine](https://firebase.google.com/docs/database/flutter/start)
+ihtiyacı var:
+
+```sh
+flutter pub add wonzy_firebase_database firebase_database firebase_core
+```
+
+Bir listenin nerede olduğunu ve bir child'ın (alt düğüm) nasıl modele dönüştüğünü söyleyin:
+
+```dart
+import 'package:firebase_database/firebase_database.dart';
+import 'package:wonzy_firebase_database/wonzy_firebase_database.dart';
+```
+
+```dart
+final db = WonzyDatabase(FirebaseDatabase.instance);
+
+final messages = DatabaseListRef<Message>(
+  db,
+  path: 'rooms/{roomId}/messages',
+  keys: {'roomId': roomId},
+  fromNode: (node) => Message(
+    author: node.fields['author']! as String,
+    text: node.fields['text']! as String,
+  ),
+  toValue: (message) => {
+    'author': message.author,
+    'text': message.text,
+    'sentAt': ServerValue.timestamp,
+  },
+);
+```
+
+Sonra okuyun ve yazın:
+
+```dart
+switch (await messages.getPage(isDescending: true)) {
+  case FireSuccess(:final data):
+    print('${data.items.length} messages, more: ${data.hasMore}');
+  case FireFailure(:final error):
+    print('That did not work: ${error.code}');
+}
+```
 
 ## License
 

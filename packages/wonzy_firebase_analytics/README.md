@@ -1,5 +1,7 @@
 # wonzy_firebase_analytics
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_analytics/README.tr.md)
+
 Firebase Analytics for Flutter with events that are declared once, and that tell you when something
 is wrong with them. Analytics itself does not: an event with a name that is too long is gone, and a
 text of 101 characters disappears from its event, without an exception and without a hint in your
@@ -217,6 +219,50 @@ more about each of them.
 `analytics.nativeAnalytics` is the instance of the SDK. Use it for a shop, which sends lists of
 items, or to delete the data of a device with `resetAnalyticsData`. Its calls are not checked, and
 they can throw.
+
+## Türkçe
+
+Flutter için Firebase Analytics: event'ler bir kez tanımlanır. Analytics'in sessizce atacağı bir event'i,
+parametreyi ya da user property'yi bu paket size söyler.
+
+**Analytics, siz tek satır kod yazmadan, uygulama açılır açılmaz veri toplamaya başlar.** Bunu nasıl
+kapatacağınızı, hataları ve sınırları
+**[Türkçe sayfanın tamamı](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_analytics/README.tr.md)**
+anlatıyor. Bu bölüm kısa bir özet.
+
+```sh
+flutter pub add wonzy_firebase_analytics firebase_analytics firebase_core
+```
+
+```dart
+import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:wonzy_firebase_analytics/wonzy_firebase_analytics.dart';
+```
+
+Her event'i bir kez tanımlayın:
+
+```dart
+const searchOpened = AnalyticsEvent('search_opened');
+
+final class ClubJoined extends AnalyticsEvent {
+  ClubJoined({required String kind, required int members})
+    : super('club_joined', {'kind': kind, 'members': members});
+}
+```
+
+Tek bir `WonzyAnalytics` oluşturun ve her yerde onu kullanın:
+
+```dart
+final analytics = WonzyAnalytics(
+  FirebaseAnalytics.instance,
+  onUnexpectedError: (error) => report(error, error.stackTrace),
+);
+```
+
+```dart
+analytics.log(searchOpened);
+analytics.log(ClubJoined(kind: 'chess', members: 12));
+```
 
 ## License
 
