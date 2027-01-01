@@ -1,3 +1,7 @@
+// One lint below only looks at versions such as 0.8.0 and 1.0.0, so its ignores
+// are not needed in a patch.
+// ignore_for_file: unnecessary_ignore
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:wonzy_firebase/wonzy_firebase.dart';
 

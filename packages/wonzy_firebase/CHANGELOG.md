@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 0.8.0 is the first version on pub.dev. The ones below it were steps in the repository.
 
+## 0.8.1 (Unreleased)
+
+### Added
+
+- The documentation in Turkish: `README.tr.md`, a Turkish version of every guide in `doc/`, and a
+  short part in the README. The code is the same as in 0.8.0.
+
 ## 0.8.0 (2027-01-01)
 
 ### Added
