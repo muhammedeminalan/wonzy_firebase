@@ -20,7 +20,7 @@ Object? _short<T>(FirestoreResult<T> result) =>
 
 void main() {
   const guard = FirestoreGuard(FireConfig(retry: RetryPolicy.none));
-  const watcher = FirestoreWatcher(guard, FirestoreReader(guard));
+  final watcher = FirestoreWatcher(guard, FirestoreReader(guard));
   const unavailable = FirestoreErrorCode.unavailable;
   const patience = FirestoreWatcher.patience;
 

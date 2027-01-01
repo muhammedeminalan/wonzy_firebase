@@ -7,6 +7,10 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:wonzy_firebase/firestore.dart';
+import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
+import 'package:wonzy_firebase/src/firestore/fire_doc.dart' show docFrom;
+import 'package:wonzy_firebase/src/firestore/firestore_reader.dart';
 
 typedef Json = Map<String, Object?>;
 
@@ -448,5 +452,21 @@ final class StubTransaction implements Transaction {
   Transaction delete(DocumentReference<Object?> documentReference) {
     writes.add((documentReference.path, null));
     return this;
+  }
+}
+
+/// Reads a document as a collection does.
+extension ReadModel on FirestoreReader {
+  Future<FirestoreResult<T?>> getDocument<T extends Object>(
+    CollectionReference<Json> collection,
+    String id,
+    FromDoc<T> fromDoc, {
+    DeletedFilter? filter,
+    ReadPolicy policy = ReadPolicy.serverFirst,
+  }) async {
+    final result = await getSnapshot(collection, id, policy: policy);
+    return result.flatMap<T?>(
+      (snapshot) => parseDocument(docFrom(snapshot), fromDoc, filter: filter),
+    );
   }
 }

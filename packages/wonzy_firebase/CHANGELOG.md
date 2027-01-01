@@ -13,6 +13,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `limitToLast`.
 - `updateAll`, `softDeleteAll`, `restoreAll` and `hardDeleteAll` write to every
   document of a query. A failure says how many documents were written before it.
+- `ReadPolicy` for `get` and `getList`: server first, server only, cache first
+  or cache only.
+- Equal reads at the same time share one read of the server.
+
+### Changed
+
+- `get(id, refresh: true)` is now `get(id, policy: ReadPolicy.serverOnly)`, and
+  fails offline instead of returning what the cache has.
 
 ## 0.2.0 (Unreleased)
 

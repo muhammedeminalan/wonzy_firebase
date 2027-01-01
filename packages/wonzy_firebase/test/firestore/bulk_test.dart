@@ -293,8 +293,8 @@ void main() {
       },
     );
 
-    final result = await const FirestoreReader(
-      FirestoreGuard(FireConfig()),
+    final result = await FirestoreReader(
+      const FirestoreGuard(FireConfig()),
     ).references(query, isLimited: false);
 
     expect(query.calls, ['limit 500', 'after 499', 'limit 500']);

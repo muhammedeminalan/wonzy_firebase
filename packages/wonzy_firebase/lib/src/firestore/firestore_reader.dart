@@ -2,12 +2,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' as sdk;
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/core/page_result.dart';
+import 'package:wonzy_firebase/src/core/shared_calls.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/document_id.dart';
 import 'package:wonzy_firebase/src/firestore/fire_config.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
+import 'package:wonzy_firebase/src/firestore/read_policy.dart';
 
 /// Turns a document into a model. Whatever it throws becomes a
 /// [FirestoreErrorCode.parse] error with the path of the document.
@@ -28,9 +30,24 @@ final class DocumentCursor extends PageCursor {
 /// Reads documents and turns them into models.
 final class FirestoreReader {
   /// Creates a reader that runs its calls through a guard.
-  const FirestoreReader(this._guard);
+  FirestoreReader(this._guard);
 
   final FirestoreGuard _guard;
+
+  /// By path.
+  final _documents =
+      SharedCalls<String, FirestoreResult<DocumentSnapshot<Json>>>();
+  final _queries =
+      SharedCalls<Query<Json>, FirestoreResult<QuerySnapshot<Json>>>();
+
+  /// Makes sure that later reads do not wait for one that is running now.
+  ///
+  /// Call it after every write, whose result a running read may not have, and
+  /// when the user changes.
+  void forgetRunning() {
+    _documents.clear();
+    _queries.clear();
+  }
 
   /// The server, or the cache when the device is offline.
   ///
@@ -51,36 +68,73 @@ final class FirestoreReader {
     serverTimestampBehavior: ServerTimestampBehavior.estimate,
   );
 
-  /// Reads the document [id] of [collection]. `null` when it does not exist or
-  /// [filter] does not let it pass.
-  Future<FirestoreResult<T?>> getDocument<T extends Object>(
-    CollectionReference<Json> collection,
-    String id,
-    FromDoc<T> fromDoc, {
-    DeletedFilter? filter,
-  }) async {
-    final result = await getSnapshot(collection, id);
-    return result.flatMap<T?>(
-      (snapshot) => parseDocument(docFrom(snapshot), fromDoc, filter: filter),
-    );
-  }
-
   /// Reads the document [id] of [collection] as it is.
   Future<FirestoreResult<DocumentSnapshot<Json>>> getSnapshot(
     CollectionReference<Json> collection,
-    String id,
-  ) => _guard.read(
-    () async {
-      final snapshot = await documentAt(collection, id).get(serverOrCache);
-      if (!snapshot.exists && snapshot.metadata.isFromCache) {
-        throw notInCache('The document is not in the local cache.');
-      }
-      return snapshot;
-    },
-    // The SDK throws when the cache does not know the document. One that does
-    // not exist here is known to be missing.
-    cache: () => documentAt(collection, id).get(cacheOnly),
-  );
+    String id, {
+    ReadPolicy policy = ReadPolicy.serverFirst,
+  }) {
+    final DocumentReference<Json> ref;
+    try {
+      ref = documentAt(collection, id);
+    } on FirestoreError catch (error, stackTrace) {
+      return Future.value(_guard.failure(error, stackTrace));
+    }
+    return _read(
+      policy,
+      _documents,
+      ref.path,
+      ref.get,
+      isUnknown: (snapshot) =>
+          !snapshot.exists && snapshot.metadata.isFromCache,
+      // So a document that does not exist there is known to be missing.
+      cacheThrows: true,
+      unknown: 'The document is not in the local cache.',
+    );
+  }
+
+  /// Reads with [policy]. Calls for the same [key] share a read of the server.
+  ///
+  /// [isUnknown] says whether a snapshot only looks like an answer. With
+  /// [cacheThrows], the SDK fails instead when it is asked for the cache only.
+  Future<FirestoreResult<S>> _read<K, S>(
+    ReadPolicy policy,
+    SharedCalls<K, FirestoreResult<S>> shared,
+    K key,
+    Future<S> Function(GetOptions options) get, {
+    required bool Function(S snapshot) isUnknown,
+    required String unknown,
+    bool cacheThrows = false,
+  }) async {
+    Future<S> fromCache() async {
+      final snapshot = await get(cacheOnly);
+      return !cacheThrows && isUnknown(snapshot)
+          ? throw notInCache(unknown)
+          : snapshot;
+    }
+
+    switch (policy) {
+      case ReadPolicy.serverOnly:
+        // Not shared: a read that is running may be older than what the caller
+        // wants to see.
+        return _guard.read(() => get(_serverOnly));
+      case ReadPolicy.cacheFirst || ReadPolicy.cacheOnly:
+        final cached = await _guard.once(fromCache);
+        final isAnswer = switch (cached.errorOrNull?.code) {
+          FirestoreErrorCode.unavailable || FirestoreErrorCode.timeout => false,
+          _ => true,
+        };
+        if (isAnswer || policy == ReadPolicy.cacheOnly) return cached;
+      case ReadPolicy.serverFirst:
+    }
+    return shared.join(
+      key,
+      () => _guard.read(() async {
+        final snapshot = await get(serverOrCache);
+        return isUnknown(snapshot) ? throw notInCache(unknown) : snapshot;
+      }, cache: fromCache),
+    );
+  }
 
   /// Turns [doc] into a model. `null` when there is none or [filter] does not
   /// let it pass.
@@ -95,9 +149,10 @@ final class FirestoreReader {
   /// Reads every document of [query].
   Future<FirestoreResult<List<T>>> getList<T>(
     Query<Json> query,
-    FromDoc<T> fromDoc,
-  ) async {
-    final result = await _getSnapshot(query);
+    FromDoc<T> fromDoc, {
+    ReadPolicy policy = ReadPolicy.serverFirst,
+  }) async {
+    final result = await _getSnapshot(query, policy);
     return result.flatMap(
       (snapshot) => parseAll(snapshot.docs.map(docFrom).nonNulls, fromDoc),
     );
@@ -199,19 +254,16 @@ final class FirestoreReader {
   }
 
   Future<FirestoreResult<QuerySnapshot<Json>>> _getSnapshot(
-    Query<Json> query,
-  ) => _guard.read(
-    () async {
-      final snapshot = await query.get(serverOrCache);
-      if (snapshot.docs.isEmpty && snapshot.metadata.isFromCache) {
-        throw notInCache('The local cache has no document for the query.');
-      }
-      return snapshot;
-    },
-    cache: () async {
-      final snapshot = await query.get(cacheOnly);
-      return snapshot.docs.isEmpty ? null : snapshot;
-    },
+    Query<Json> query, [
+    ReadPolicy policy = ReadPolicy.serverFirst,
+  ]) => _read(
+    policy,
+    _queries,
+    query,
+    query.get,
+    isUnknown: (snapshot) =>
+        snapshot.docs.isEmpty && snapshot.metadata.isFromCache,
+    unknown: 'The local cache has no document for the query.',
   );
 
   FirestoreResult<T> _invalid<T>(String message) => _guard.failure(

@@ -56,6 +56,50 @@ void testOffline(FirebaseFirestore Function() db) {
     });
   });
 
+  test('the policy of a read decides who answers', () async {
+    final things = newCollection(newFire(db()));
+    (await things.set('a', {'n': 1})).okay;
+    (await things.get('a')).okay;
+
+    Future<List<Object?>> outcomes(ReadPolicy policy) async => [
+      for (final result in <FirestoreResult<Object?>>[
+        await things.get('a', policy: policy),
+        await things.getList(policy: policy),
+        await things.get('unknown', policy: policy),
+      ])
+        result.errorOrNull?.code ?? (result.dataOrNull == null ? 'null' : 'ok'),
+    ];
+    const unavailable = FirestoreErrorCode.unavailable;
+
+    await _offline(db(), () async {
+      expect(await outcomes(ReadPolicy.serverFirst), ['ok', 'ok', unavailable]);
+      expect(await outcomes(ReadPolicy.cacheFirst), ['ok', 'ok', unavailable]);
+      expect(await outcomes(ReadPolicy.cacheOnly), ['ok', 'ok', unavailable]);
+      expect(
+        await outcomes(ReadPolicy.serverOnly),
+        List.filled(3, unavailable),
+      );
+    });
+
+    expect(await outcomes(ReadPolicy.cacheOnly), ['ok', 'ok', unavailable]);
+    expect(await outcomes(ReadPolicy.cacheFirst), ['ok', 'ok', 'null']);
+    // The cache has learned that the document does not exist.
+    expect(await outcomes(ReadPolicy.cacheOnly), ['ok', 'ok', 'null']);
+    expect(await outcomes(ReadPolicy.serverOnly), ['ok', 'ok', 'null']);
+  });
+
+  test('equal queries are equal for the SDK, so they share a read', () {
+    final things = newCollection(newFire(db()));
+    FireQuery<Fields, DocFields> query(int n) => things
+        .where((f) => f['n'].isGreaterThan(n) | f['tags'].containsAny(['a']))
+        .orderBy((f) => f['n'].descending(startAt: 9))
+        .limit(3);
+
+    expect(query(1).nativeQuery, query(1).nativeQuery);
+    expect(query(1).nativeQuery.hashCode, query(1).nativeQuery.hashCode);
+    expect(query(1).nativeQuery, isNot(query(2).nativeQuery));
+  });
+
   test('a write is queued, visible at once, and confirmed later', () async {
     final fire = newFire(db());
     final things = newCollection(fire);
