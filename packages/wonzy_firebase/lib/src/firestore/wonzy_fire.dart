@@ -19,6 +19,7 @@ import 'package:wonzy_firebase/src/firestore/write_payloads.dart';
 import 'package:wonzy_firebase/src/firestore/write_receipt.dart';
 
 part 'fields.dart';
+part 'fire_query.dart';
 
 /// Keeps documents in memory, so that reading one again costs nothing.
 ///

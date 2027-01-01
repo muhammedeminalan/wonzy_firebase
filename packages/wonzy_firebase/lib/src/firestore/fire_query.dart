@@ -1,0 +1,163 @@
+part of 'wonzy_fire.dart';
+
+/// Documents that match some conditions, as models of type [T].
+///
+/// Immutable: every method returns a new query.
+base class FireQuery<T extends Object, F extends TypedFields> {
+  const FireQuery._(
+    this._fire,
+    this._base,
+    this._fields,
+    this._fromDoc, {
+    List<FireFilter> filters = const [],
+    List<FireOrder> orders = const [],
+    int? limit,
+  }) : _filters = filters,
+       _orders = orders,
+       _limit = limit;
+
+  final WonzyFire _fire;
+
+  /// Makes the query without the conditions of the caller.
+  ///
+  /// It is called every time, because fake_cloud_firestore lets all queries of
+  /// one reference share their sort order.
+  final Query<Json> Function() _base;
+  final F _fields;
+  final T Function(FireDoc doc) _fromDoc;
+  final List<FireFilter> _filters;
+  final List<FireOrder> _orders;
+  final int? _limit;
+
+  /// Keeps documents that fulfil [filter], and every filter before it.
+  ///
+  /// ```dart
+  /// fire.clubs.where((c) => c.memberCount.isGreaterThan(10))
+  /// ```
+  ///
+  /// Filters on several fields can need an index. The query then fails with
+  /// [FirestoreErrorCode.failedPrecondition], and the message has a link that
+  /// creates it.
+  FireQuery<T, F> where(FireFilter Function(F fields) filter) =>
+      _copy(filters: [..._filters, filter(_fields)]);
+
+  /// Sorts by [order]. A further call sorts documents that are equal so far.
+  ///
+  /// Documents without the field are left out.
+  FireQuery<T, F> orderBy(FireOrder Function(F fields) order) =>
+      _copy(orders: [..._orders, order(_fields)]);
+
+  /// Returns [count] documents at most. Replaces an earlier limit.
+  FireQuery<T, F> limit(int count) => _copy(limit: count);
+
+  FireQuery<T, F> _copy({
+    List<FireFilter>? filters,
+    List<FireOrder>? orders,
+    int? limit,
+  }) => FireQuery._(
+    _fire,
+    _base,
+    _fields,
+    _fromDoc,
+    filters: filters ?? _filters,
+    orders: orders ?? _orders,
+    limit: limit ?? _limit,
+  );
+
+  /// Reads every document that matches. Costs a read for each, and at least
+  /// one.
+  ///
+  /// Offline it returns what the local cache has, which can be incomplete.
+  /// Without any match there, it fails with [FirestoreErrorCode.unavailable],
+  /// because nobody knows whether the server has one.
+  ///
+  /// One document that does not fit the model fails the whole list with
+  /// [FirestoreErrorCode.parse] and its path.
+  Future<FirestoreResult<List<T>>> getList() =>
+      _withNative((query) => _fire._reader.getList(query, _fromDoc));
+
+  /// Reads a part of the documents.
+  ///
+  /// [limit] is the size of the page, by default [FireConfig.pageSize]. For the
+  /// next page, call the same query with [PageResult.next] as [after].
+  /// Documents with equal sort values are neither lost nor repeated.
+  ///
+  /// Only the first page can come from the local cache. A later one fails with
+  /// [FirestoreErrorCode.unavailable] when the device is offline.
+  ///
+  /// Costs a read for each document, and with [PageProbe.lookahead] one more on
+  /// every page but the last. Cannot be combined with [FireQuery.limit].
+  Future<FirestoreResult<PageResult<T>>> getPage({
+    int? limit,
+    PageCursor? after,
+  }) => _withNative((query) {
+    if (_limit != null) {
+      throw const FirestoreError(
+        FirestoreErrorCode.invalidArgument,
+        message: 'getPage sets the limit itself. Remove limit().',
+      );
+    }
+    return _fire._reader.getPage(
+      query,
+      _fromDoc,
+      limit: limit ?? _fire.config.pageSize,
+      probe: _fire.config.pageProbe,
+      after: after,
+    );
+  });
+
+  /// Returns the documents that match now, and again after every change.
+  ///
+  /// A failure is an event and does not end the stream. Offline, the first
+  /// event has what the local cache knows, or is
+  /// [FirestoreErrorCode.unavailable].
+  ///
+  /// Costs a read for each document at the start and for each change. Nothing
+  /// is read before somebody listens, and every listener counts.
+  Stream<FirestoreResult<List<T>>> watchList() {
+    try {
+      return _fire._watcher.watchList(nativeQuery, _fromDoc);
+    } on Object catch (error, stackTrace) {
+      return Stream.value(_fire._guard.failure(error, stackTrace));
+    }
+  }
+
+  /// The query of the SDK, for everything that this package does not cover.
+  ///
+  /// It has every condition, also the one that hides soft deleted documents.
+  /// Throws a [FirestoreError] when a condition cannot be right.
+  Query<Map<String, Object?>> get nativeQuery {
+    try {
+      var query = _base();
+      for (final filter in _filters) {
+        query = filter._applyTo(query);
+      }
+      for (final order in _orders) {
+        query = order._applyTo(query);
+      }
+      if (_limit case final limit?) {
+        if (limit < 1) throw AssertionError('The limit is $limit.');
+        query = query.limit(limit);
+      }
+      return query;
+      // The SDK checks most combinations with asserts.
+      // ignore: avoid_catching_errors
+    } on AssertionError catch (error) {
+      throw FirestoreError(
+        FirestoreErrorCode.invalidArgument,
+        message: '${error.message}',
+        cause: error,
+      );
+    }
+  }
+
+  Future<FirestoreResult<R>> _withNative<R>(
+    Future<FirestoreResult<R>> Function(Query<Json> query) read,
+  ) async {
+    try {
+      return await read(nativeQuery);
+    } on Object catch (error, stackTrace) {
+      return _fire._guard.failure(error, stackTrace);
+    }
+  }
+}
