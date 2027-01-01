@@ -9,6 +9,7 @@ Thank you for helping. Issues and pull requests are in English.
    git config core.hooksPath .githooks
    flutter pub get
    ```
+   `flutter pub get` works once `pubspec.yaml` exists (WF-03).
    You need Flutter, Node.js for the git hooks, and Java for the Firestore emulator.
 3. Branch from `main`: `feat/<issue>-<slug>` or `fix/<issue>-<slug>`.
 4. Make small commits with one change each, in
