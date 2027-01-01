@@ -1,0 +1,137 @@
+import 'package:wonzy_firebase/src/core/fire_error.dart';
+import 'package:wonzy_firebase/src/core/fire_result.dart';
+
+/// The outcome of a Firestore call.
+typedef FirestoreResult<T> = FireResult<T, FirestoreError>;
+
+/// Why a Firestore call failed.
+enum FirestoreErrorCode {
+  /// Security Rules rejected the call.
+  permissionDenied,
+
+  /// Nobody is signed in, or the session has ended.
+  unauthenticated,
+
+  /// The document to change does not exist.
+  ///
+  /// A read of a missing document is a success with `null` instead.
+  notFound,
+
+  /// The document to create exists already.
+  alreadyExists,
+
+  /// A transaction lost against other writes too many times.
+  aborted,
+
+  /// The server cannot be reached and the local cache has no answer.
+  unavailable,
+
+  /// The call itself is wrong, for example an id that contains `/`.
+  invalidArgument,
+
+  /// The database is not ready for the call. For a query this usually means a
+  /// missing index: the message has a link that creates it.
+  failedPrecondition,
+
+  /// A quota is used up.
+  resourceExhausted,
+
+  /// The call was cancelled.
+  cancelled,
+
+  /// Any other error of the SDK. Look at [FirestoreError.cause].
+  unknown,
+
+  /// The server did not answer in time and the local cache has no answer.
+  ///
+  /// Only this package returns it. Plain writes never do: a late write is
+  /// queued. A transaction with this code may still be applied afterwards, so
+  /// read the document before you run it again.
+  timeout,
+
+  /// A document does not fit the model. [FirestoreError.path] says which one.
+  ///
+  /// Only this package returns it.
+  parse,
+
+  /// The body of a transaction threw a [TransactionAbort].
+  ///
+  /// Only this package returns it.
+  abortedByCaller,
+}
+
+/// A failed Firestore call. Switch on [code].
+final class FirestoreError implements FireError {
+  /// Creates an error, for example to return a failure from a fake in a test.
+  const FirestoreError(
+    this.code, {
+    this.message,
+    this.path,
+    this.reason,
+    this.cause,
+    this.stackTrace,
+  });
+
+  /// What went wrong.
+  final FirestoreErrorCode code;
+
+  @override
+  final String? message;
+
+  /// The document that caused the error, when it is known.
+  final String? path;
+
+  /// The object given to [TransactionAbort], for
+  /// [FirestoreErrorCode.abortedByCaller] only.
+  final Object? reason;
+
+  @override
+  final Object? cause;
+
+  @override
+  final StackTrace? stackTrace;
+
+  @override
+  bool get isUnexpected => switch (code) {
+    FirestoreErrorCode.invalidArgument ||
+    FirestoreErrorCode.failedPrecondition ||
+    FirestoreErrorCode.resourceExhausted ||
+    FirestoreErrorCode.unknown ||
+    FirestoreErrorCode.parse => true,
+    FirestoreErrorCode.permissionDenied ||
+    FirestoreErrorCode.unauthenticated ||
+    FirestoreErrorCode.notFound ||
+    FirestoreErrorCode.alreadyExists ||
+    FirestoreErrorCode.aborted ||
+    FirestoreErrorCode.unavailable ||
+    FirestoreErrorCode.cancelled ||
+    FirestoreErrorCode.timeout ||
+    FirestoreErrorCode.abortedByCaller => false,
+  };
+
+  @override
+  String toString() {
+    final parts = [
+      code.name,
+      if (path != null) 'path: $path',
+      if (reason != null) 'reason: $reason',
+      if (message != null) 'message: $message',
+    ];
+    return 'FirestoreError(${parts.join(', ')})';
+  }
+}
+
+/// Throw this in the body of a transaction to stop it without writing.
+///
+/// The transaction then fails with [FirestoreErrorCode.abortedByCaller], and
+/// [FirestoreError.reason] is the same object as [reason].
+final class TransactionAbort implements Exception {
+  /// Stops the transaction because of [reason].
+  const TransactionAbort(this.reason);
+
+  /// Why the caller stopped, usually a value of an enum in the app.
+  final Object reason;
+
+  @override
+  String toString() => 'TransactionAbort($reason)';
+}
