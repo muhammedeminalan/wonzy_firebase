@@ -13,6 +13,7 @@ final class ModelSpec {
     required this.idField,
     required List<FieldSpec> fields,
     required List<ArgumentSpec> arguments,
+    this.usesDeprecated = false,
   }) : fields = List.unmodifiable(fields),
        arguments = List.unmodifiable(arguments);
 
@@ -30,6 +31,9 @@ final class ModelSpec {
 
   /// What the unnamed constructor is called with, in its own order.
   final List<ArgumentSpec> arguments;
+
+  /// Whether generated code has to use something that is deprecated.
+  final bool usesDeprecated;
 }
 
 /// What `@FireCollection` says.
@@ -178,18 +182,10 @@ final class ScalarTypeSpec extends TypeSpec {
 /// An enum, stored by the name of its value.
 final class EnumTypeSpec extends TypeSpec {
   /// Describes an enum.
-  const EnumTypeSpec(
-    this.code, {
-    required this.hidesName,
-    required super.isNullable,
-  });
+  const EnumTypeSpec(this.code, {required super.isNullable});
 
   /// The enum as the library of the model writes it, with an import prefix.
   final String code;
-
-  /// Whether the enum has a member `name` of its own, which is not the name
-  /// of the value.
-  final bool hidesName;
 }
 
 /// A `List`.

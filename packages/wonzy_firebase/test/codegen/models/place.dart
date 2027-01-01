@@ -13,4 +13,7 @@ class Place {
 
   final String city;
   final Zone zone;
+
+  /// Hides the method that is generated.
+  Map<String, Object?> toFireMap() => {'city': city.toUpperCase()};
 }

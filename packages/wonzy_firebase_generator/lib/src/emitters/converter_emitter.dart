@@ -17,8 +17,8 @@ String _fromDoc(ModelSpec model) {
   final ModelSpec(:name) = model;
   return '''
 @wonzyCodegenV1
-$name _\$${name}FromDoc(FireDoc doc) {
-  ${_create(model, 'doc.data')}
+$name _\$${name}FromDoc(FireDoc \$doc) {
+  ${_create(model, r'$doc.data')}
 }''';
 }
 
@@ -26,15 +26,15 @@ String _fromMap(ModelSpec model) {
   final ModelSpec(:name) = model;
   return '''
 @wonzyCodegenV1
-$name _\$${name}FromMap(Map<String, Object?> map, [FireValueReader? place]) {
-  ${_create(model, 'map, place')}
+$name _\$${name}FromMap(Map<String, Object?> \$map, [FireValueReader? \$place]) {
+  ${_create(model, r'$map, $place')}
 }''';
 }
 
 String _create(ModelSpec model, String source) {
   final fields = model.fields.isEmpty
       ? ''
-      : "final fields = FireMapReader('${model.name}', $source);";
+      : 'final \$fields = FireMapReader(${dartString(model.name)}, $source);';
   final arguments = model.arguments.map((argument) {
     final label = argument.label == null ? '' : '${argument.label}: ';
     return '$label${_argument(argument)}';
@@ -45,11 +45,11 @@ String _create(ModelSpec model, String source) {
 String _argument(ArgumentSpec argument) {
   switch (argument) {
     case IdArgument():
-      return 'doc.id';
+      return r'$doc.id';
     case FixedArgument(:final code):
       return code;
     case FieldArgument(:final field, :final isNullable, :final defaultCode):
-      final reader = 'fields[${dartString(field.storedName)}]';
+      final reader = '\$fields[${dartString(field.storedName)}]';
       return defaultCode == null
           ? emitRead(field.type, reader, isNullable: isNullable)
           : emitReadOrDefault(
@@ -64,10 +64,10 @@ String _argument(ArgumentSpec argument) {
 String _toMap(ModelSpec model) {
   final ModelSpec(:name, :fields) = model;
   final entries = fields.map((field) {
-    final value = emitWrite(field.type, 'model.${field.name}');
+    final value = emitWrite(field.type, '\$model.${field.name}');
     return '${dartString(field.storedName)}: $value';
   });
-  return 'Map<String, Object?> _\$${name}ToMap($name model) => '
+  return 'Map<String, Object?> _\$${name}ToMap($name \$model) => '
       '{${entries.join(', ')}};';
 }
 
@@ -76,9 +76,10 @@ String _toMap(ModelSpec model) {
 String _converter(ModelSpec model) {
   final ModelSpec(:name) = model;
   return '''
-/// Stores [$name] inside of a document.
+/// Stores the model inside of a document.
 extension ${converterOf(name)} on $name {
-  /// Reads the [map] that [toFireMap] wrote.
+  /// Reads the [map] that [toFireMap] wrote. Every time in it is a [DateTime],
+  /// not a `Timestamp` of the SDK.
   ///
   /// Throws a [FormatException] with the name of a field that does not fit.
   static $name fromFireMap(

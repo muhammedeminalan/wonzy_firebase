@@ -33,8 +33,14 @@ import 'package:meta/meta_meta.dart';
 /// missing field is fine when its parameter has a default value or accepts
 /// `null`, so give a new field one of both while old documents exist.
 ///
-/// A field with a name of `MetaFields`, such as `createdAt`, is read but never
-/// written: the package sets it itself. Declare it nullable, because a fresh
+/// Firestore stores a [DateTime] as a moment, without its time zone, and it is
+/// read in UTC. A local time is therefore not `==` to what comes back: compare
+/// with [DateTime.isAtSameMomentAs], or show it with [DateTime.toLocal].
+///
+/// The package sets the fields of `MetaFields` itself. A field with such a name
+/// is read but never written: `createdAt` and `updatedAt` in every collection,
+/// `isDeleted`, `deletedAt` and `deletedBy` only with [softDelete]. Without it
+/// they are fields like any other. Declare the times nullable, because a fresh
 /// document has no server time yet.
 @immutable
 @Target({TargetKind.classType})

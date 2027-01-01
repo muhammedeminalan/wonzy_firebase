@@ -5,13 +5,8 @@ import '../support/analysis.dart';
 /// Used as the types of fields.
 const _types = '''
 enum Color { red, green }
-enum City {
-  ankara('Ankara');
-  const City(this.name);
-  final String name;
-}
-mixin Named { String get name => 'x'; }
-enum Team with Named { red }
+enum Setting<T> { dark<bool>(), size<int>() }
+enum Range<T extends num> { low<int>() }
 
 @FireModel()
 class Address {
@@ -31,7 +26,18 @@ class Place {
   final String name;
 }
 ''',
-  'app|lib/places.dart': "export 'place.dart';",
+  'app|lib/places.dart': "export 'place.dart' hide Other;",
+  'app|lib/some.dart': "export 'place.dart' show Place;",
+  'app|lib/other.dart': '''
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+@FireModel()
+class Place {
+  const Place(this.size);
+  final int size;
+}
+''',
+  'app|lib/others.dart': "export 'others.dart'; export 'other.dart';",
+  'app|lib/plain.dart': 'class Place {}',
 };
 
 /// The spec of a field with the type [type].
@@ -70,8 +76,9 @@ void main() {
     'DocumentReference<Object?>': 'reference',
     'DocumentReference': 'reference',
     'Color': 'enum Color',
-    'City': 'enum City with a name',
-    'Team': 'enum Team with a name',
+    'Setting<dynamic>': 'enum Setting',
+    'Setting<Object?>': 'enum Setting',
+    'Range<num>': 'enum Range',
     'Address': 'model Address',
     'List<String>': 'List<string>',
     'Set<Color>': 'Set<enum Color>',
@@ -131,6 +138,52 @@ class Place {
     );
   });
 
+  group('a model is taken from an import that shows its generated code:', () {
+    const names = {
+      "import 'place.dart' show Place, PlaceFireModel;": 'Place',
+      "import 'place.dart' hide Other;": 'Place',
+      "import 'place.dart' show Place; import 'places.dart';": 'Place',
+      "import 'place.dart' show Place; import 'places.dart' as o;": 'o.Place',
+      "import 'place.dart' as a show Place; import 'place.dart' as b;":
+          'b.Place',
+      "import 'place.dart'; import 'others.dart' as o;": 'Place',
+      "import 'place.dart'; import 'others.dart' hide Place, PlaceFireModel;":
+          'Place',
+      "import 'place.dart'; import 'plain.dart' hide Place;": 'Place',
+    };
+    for (final MapEntry(key: import, value: code) in names.entries) {
+      test(import, () async {
+        expect(
+          // An alias has the same type under every import.
+          await _read(
+            'Near',
+            imports: "$import import 'near.dart';",
+            others: {
+              ..._place,
+              'app|lib/near.dart': "import 'place.dart'; typedef Near = Place;",
+            },
+          ),
+          'model $code',
+        );
+      });
+    }
+  });
+
+  test('a model hides one of the same name that its library exports', () async {
+    expect(
+      await _read(
+        'Place',
+        imports: "import 'own.dart';",
+        others: {
+          ..._place,
+          'app|lib/own.dart':
+              "export 'place.dart'; ${_place['app|lib/other.dart']}",
+        },
+      ),
+      'model Place',
+    );
+  });
+
   group('a build error names the field for', () {
     Future<void> expectUnsupported(
       String type, {
@@ -157,6 +210,12 @@ class Place {
       '(int, int)': '`(int, int)`',
       'void Function()': '`void Function()`',
       'DocumentReference<Plain>': '`DocumentReference<Plain>`',
+      'DocumentReference<Map<String, Object>>':
+          '`DocumentReference<Map<String, Object>>`',
+      'DocumentReference<Map<String, String?>>':
+          '`DocumentReference<Map<String, String?>>`',
+      'DocumentReference<Map<int, Object?>>':
+          '`DocumentReference<Map<int, Object?>>`',
       'Map<int, String>': '`Map<int, String>`',
       'Map<String?, String>': '`Map<String?, String>`',
       'List<RegExp>': '`RegExp` in `List<RegExp>`',
@@ -183,6 +242,55 @@ class Place {
       );
     });
 
+    test('a class of the package, used in its tests', () async {
+      await expectLater(
+        specsOfLibrary(
+          '''
+import 'package:app/plain.dart';
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+@FireModel()
+class Club { const Club(this.value); final Plain value; }
+''',
+          others: {'app|lib/plain.dart': 'class Plain {}'},
+          path: 'app|test/club.dart',
+        ),
+        throwsInvalid(
+          problem: 'Club.value has the unsupported type `Plain`.',
+          fix:
+              'Annotate `Plain` with @FireModel(), or exclude the field with '
+              '@FireField(ignore: true).',
+          element: 'value',
+        ),
+      );
+    });
+
+    for (final name in ['GeoPoint', 'DocumentReference<Object?>', 'DateTime']) {
+      test('a class $name of somebody else', () async {
+        final declaration = name.replaceFirst('<Object?>', '<T>');
+        Future<void> expectPlain(String library, {required String fix}) =>
+            expectUnsupported(
+              'o.$name',
+              problem: 'Club.value has the unsupported type `$name`.',
+              fix: '$fix, or exclude the field with @FireField(ignore: true).',
+              imports: "import '$library' as o;",
+              others: {
+                'app|lib/own.dart': 'class $declaration {}',
+                'other|lib/other.dart': 'class $declaration {}',
+              },
+            );
+        final className = name.replaceFirst('<Object?>', '');
+
+        await expectPlain(
+          'own.dart',
+          fix: 'Annotate `$className` with @FireModel()',
+        );
+        await expectPlain(
+          'package:other/other.dart',
+          fix: 'Use a supported type',
+        );
+      });
+    }
+
     for (final type in [
       'List<List<int>>',
       'List<Set<int>?>',
@@ -201,6 +309,18 @@ class Place {
       });
     }
 
+    test('an enum with type arguments that its values do not have', () async {
+      await expectUnsupported(
+        'List<Setting<bool>>',
+        problem:
+            'Club.value has the type `Setting<bool>`, but `Setting.values` is '
+            'a `List<Setting<dynamic>>`.',
+        fix:
+            'Use the type `Setting<dynamic>`, or exclude the field with '
+            '@FireField(ignore: true).',
+      );
+    });
+
     test('a type that does not exist', () async {
       await expectUnsupported(
         'List<Missing>',
@@ -212,29 +332,36 @@ class Place {
       );
     });
 
-    test('a model whose import hides the generated code', () async {
-      Future<void> expectHidden(String import) => expectUnsupported(
+    for (final import in [
+      "import 'place.dart' show Place;",
+      "import 'place.dart' hide PlaceFireModel;",
+      "import 'some.dart';",
+    ]) {
+      test('a model whose generated code is hidden by "$import"', () async {
+        await expectUnsupported(
+          'Place',
+          problem:
+              'Club.value needs `PlaceFireModel`, but the import of `Place` '
+              'hides it.',
+          fix:
+              'Add `PlaceFireModel` to the `show` of the import, or of the '
+              'export.',
+          imports: import,
+          others: _place,
+        );
+      });
+    }
+
+    test('a model whose generated code has the name of another', () async {
+      await expectUnsupported(
         'Place',
         problem:
-            'Club.value needs `PlaceFireModel`, which the import of `Place` '
-            'hides.',
-        fix: 'Add `PlaceFireModel` to its `show`.',
-        imports: import,
+            'Club.value needs `PlaceFireModel`, which is generated in '
+            'package:app/other.dart and in package:app/place.dart.',
+        fix: 'Import one of them with a prefix, or hide its `PlaceFireModel`.',
+        imports: "import 'place.dart'; import 'others.dart' hide Place;",
         others: _place,
       );
-
-      await expectHidden("import 'place.dart' show Place;");
-      await expectHidden("import 'place.dart' hide PlaceFireModel;");
-      for (final import in [
-        "import 'place.dart' show Place, PlaceFireModel;",
-        "import 'place.dart' hide Other;",
-        "import 'place.dart' show Place; import 'places.dart';",
-      ]) {
-        expect(
-          await _read('Place', imports: import, others: _place),
-          'model Place',
-        );
-      }
     });
 
     test('a type that the library does not import', () async {

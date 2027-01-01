@@ -47,8 +47,7 @@ final class TypeReader {
           when key.isDartCoreString && !_isNullable(key) =>
         MapTypeSpec(_read(value, whole), isNullable: isNullable),
       InterfaceType(:final EnumElement element) => EnumTypeSpec(
-        _codeFor(element),
-        hidesName: _hasOwnName(element),
+        _codeForEnum(element, type),
         isNullable: isNullable,
       ),
       InterfaceType(:final ClassElement element)
@@ -72,9 +71,11 @@ final class TypeReader {
     );
   }
 
-  String _codeFor(InterfaceElement element) {
-    final code = _scope.codeFor(element);
-    if (code != null) return code;
+  String _codeFor(InterfaceElement element) => _namesOf(element).first.code;
+
+  List<ScopedName> _namesOf(InterfaceElement element) {
+    final names = _scope.namesOf(element).toList();
+    if (names.isNotEmpty) return names;
     throw invalid(
       this.element,
       '$fieldName needs `${element.name}`, which its library does not import.',
@@ -82,24 +83,58 @@ final class TypeReader {
     );
   }
 
+  /// The name of a model whose generated code can be used under that name too.
   String _codeForModel(ClassElement element) {
-    final code = _codeFor(element);
+    final names = _namesOf(element);
     final converter = converterOf(element.displayName);
-    if (_scope.seesNextTo(element, converter)) return code;
+    for (final name in names) {
+      if (name.librariesOf(converter).singleOrNull == element.library) {
+        return name.code;
+      }
+    }
+    final libraries = names.first.librariesOf(converter);
+    if (!libraries.contains(element.library)) {
+      throw invalid(
+        this.element,
+        '$fieldName needs `$converter`, but the import of '
+        '`${names.first.code}` hides it.',
+        fix: 'Add `$converter` to the `show` of the import, or of the export.',
+      );
+    }
+    final uris = libraries.map((library) => '${library.uri}').toList()..sort();
     throw invalid(
       this.element,
-      '$fieldName needs `$converter`, which the import of `$code` hides.',
-      fix: 'Add `$converter` to its `show`.',
+      '$fieldName needs `$converter`, which is generated in '
+      '${uris.join(' and in ')}.',
+      fix: 'Import one of them with a prefix, or hide its `$converter`.',
+    );
+  }
+
+  /// `Setting.values` has one type, whatever the type arguments of a value are.
+  String _codeForEnum(EnumElement element, InterfaceType type) {
+    final code = _codeFor(element);
+    final types = element.library.typeSystem;
+    final item = types.instantiateInterfaceToBounds(
+      element: element,
+      nullabilitySuffix: NullabilitySuffix.none,
+    );
+    if (types.isSubtypeOf(item, type)) return code;
+    throw invalid(
+      this.element,
+      '$fieldName has the type `$type`, but `$code.values` is a '
+      '`List<$item>`.',
+      fix: 'Use the type `$item`, or $ignoreHint.',
     );
   }
 
   Exception _unsupported(DartType type, DartType whole) {
     final inside = type == whole ? '' : ' in `$whole`';
     final element = type.element;
+    // Nobody can annotate a class of somebody else.
     final canBeModel =
         element is ClassElement &&
         !element.library.isInSdk &&
-        !isInPackage(element, _firestorePackages);
+        packageOf(element) == packageOf(_scope.library);
     return invalid(
       this.element,
       '$fieldName has the unsupported type `$type`$inside.',
@@ -112,11 +147,6 @@ final class TypeReader {
 
 bool _isNullable(DartType type) =>
     type.nullabilitySuffix == NullabilitySuffix.question;
-
-/// `EnumName.name` is an extension getter: a member of the enum wins over it.
-bool _hasOwnName(EnumElement element) =>
-    element.getGetter('name') != null ||
-    element.getInheritedMember(Name(null, 'name')) != null;
 
 /// The SDK declares its types in both, which is no part of its API.
 const _firestorePackages = {

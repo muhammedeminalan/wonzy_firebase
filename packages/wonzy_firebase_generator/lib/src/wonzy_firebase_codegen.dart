@@ -13,6 +13,16 @@ final class WonzyFirebaseCodegen extends GeneratorForAnnotation<Never> {
   const WonzyFirebaseCodegen();
 
   @override
-  String generate(LibraryReader library, BuildStep buildStep) =>
-      readModels(library.element).map(emitConverters).join('\n\n');
+  String generate(LibraryReader library, BuildStep buildStep) {
+    final models = readModels(library.element);
+    return [
+      if (models.any((model) => model.usesDeprecated)) _deprecated,
+      ...models.map(emitConverters),
+    ].join('\n\n');
+  }
 }
+
+/// Who deprecates a field still has to read it from old documents.
+const _deprecated = '''
+// Something in the models is deprecated, and old documents still have it.
+// ignore_for_file: deprecated_member_use_from_same_package''';

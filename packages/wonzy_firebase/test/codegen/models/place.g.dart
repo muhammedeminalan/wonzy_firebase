@@ -7,25 +7,26 @@ part of 'place.dart';
 // **************************************************************************
 
 @wonzyCodegenV1
-Place _$PlaceFromMap(Map<String, Object?> map, [FireValueReader? place]) {
-  final fields = FireMapReader('Place', map, place);
+Place _$PlaceFromMap(Map<String, Object?> $map, [FireValueReader? $place]) {
+  final $fields = FireMapReader('Place', $map, $place);
   return Place(
-    city: fields['city'].asString(),
-    zone: fields['zone'].orDefault(
+    city: $fields['city'].asString(),
+    zone: $fields['zone'].orDefault(
       Zone.north,
-      (value) => value.asEnum(Zone.values),
+      ($value) => $value.asEnum(Zone.values),
     ),
   );
 }
 
-Map<String, Object?> _$PlaceToMap(Place model) => {
-  'city': model.city,
-  'zone': model.zone.name,
+Map<String, Object?> _$PlaceToMap(Place $model) => {
+  'city': $model.city,
+  'zone': EnumName($model.zone).name,
 };
 
-/// Stores [Place] inside of a document.
+/// Stores the model inside of a document.
 extension PlaceFireModel on Place {
-  /// Reads the [map] that [toFireMap] wrote.
+  /// Reads the [map] that [toFireMap] wrote. Every time in it is a [DateTime],
+  /// not a `Timestamp` of the SDK.
   ///
   /// Throws a [FormatException] with the name of a field that does not fit.
   static Place fromFireMap(
