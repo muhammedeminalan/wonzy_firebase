@@ -77,7 +77,8 @@ switch (await clubs.get(clubId)) {
 ```
 
 `CollectionRef` is the same without soft delete. `createdAt` and `updatedAt` are written for
-you; `MetaFields` renames them.
+you; `MetaFields` renames them. A collection below a document names the ids in its path:
+`path: 'clubs/{clubId}/posts', ids: {'clubId': clubId}`.
 
 ## Queries and pages
 
@@ -195,6 +196,8 @@ Firestore bills reads, so this matters:
 
 - Soft delete is a convention of your app. Firestore does not know it: your Security Rules
   have to enforce it, and other clients have to respect it.
+- A query that sorts a collection with soft delete needs an index, because it has a filter and
+  an order. The error message has a link that creates it.
 - A query does not find documents without the field `isDeleted`, such as those that were
   written before you used this package. Reading them by id works.
 - A queued write is lost when the app ends before it is sent and the SDK has no persistence.
