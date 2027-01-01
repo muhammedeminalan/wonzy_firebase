@@ -1,0 +1,10 @@
+# https://pub.dev/packages/build_config
+builders:
+  wonzy_firebase:
+    import: "package:wonzy_firebase_generator/wonzy_firebase_generator.dart"
+    builder_factories: ["wonzyFirebaseBuilder"]
+    build_extensions: {".dart": [".wonzy_firebase.g.part"]}
+    auto_apply: dependents
+    build_to: cache
+    # Joins the output with that of json_serializable and others in one .g.dart.
+    applies_builders: ["source_gen|combining_builder"]
