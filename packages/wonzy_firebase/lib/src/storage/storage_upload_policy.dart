@@ -16,12 +16,18 @@ import 'package:wonzy_firebase/src/storage/storage_error.dart';
 /// An upload that breaks it fails before anything is sent. This saves the time
 /// of the user, and protects nothing: whoever wants to can call the server
 /// without this class. Only Security Rules protect the bucket, so write the
-/// same limits there:
+/// same limits there. Join them with `&&` to the rule that says who may write:
 ///
 /// ```text
-/// allow create, update: if request.resource.size <= 5 * 1024 * 1024
-///     && request.resource.contentType in ['image/jpeg', 'image/png'];
+/// match /users/{uid}/{file} {
+///   allow create, update: if request.auth != null && request.auth.uid == uid
+///       && request.resource.size <= 5 * 1024 * 1024
+///       && request.resource.contentType in ['image/jpeg', 'image/png'];
+/// }
 /// ```
+///
+/// Never give the limits an `allow` of their own. One `allow` that says yes is
+/// enough, so it would let everybody write who keeps to the limits.
 @immutable
 final class StorageUploadPolicy {
   /// Creates a policy. [maxBytes] must be positive, and [allowedContentTypes]
