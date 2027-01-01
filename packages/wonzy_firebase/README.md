@@ -25,6 +25,23 @@ This is an early version: the API can change before 1.0. The
 [roadmap](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/docs/roadmap.md) says
 what comes next.
 
+**On this page:**
+[Quick start](#quick-start) ·
+[Without the generator](#without-the-generator) ·
+[Queries and pages](#queries-and-pages) ·
+[Writes](#writes) ·
+[Batches and transactions](#batches-and-transactions) ·
+[Errors](#errors) ·
+[Sign in](#sign-in) ·
+[Files](#files) ·
+[Functions](#functions) ·
+[Remote Config](#remote-config) ·
+[Guides](#guides) ·
+[Limits](#limits) ·
+[Compared with other packages](#compared-with-other-packages) ·
+[Compatibility](#compatibility) ·
+[Versions](#versions)
+
 ## Quick start
 
 Add the package. Your app also needs `firebase_core` and a Firebase project, as described in
@@ -373,6 +390,16 @@ shows enums, JSON and live updates.
 
 ## Guides
 
+Each call, setting and annotation, with an example and what it returns when it fails:
+
+- [Set up](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/setup.md):
+  every setting, the names of the fields, retries, the memory, the SDK below.
+- [Models and collections](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/models.md):
+  every annotation, a collection by hand, typed fields.
+- [Queries](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/queries.md):
+  one document, filters, sorting, pages, streams, a widget, sums.
+- [Writes](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/writes.md):
+  every change of a field, receipts, whole queries, batches, transactions.
 - [Soft delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.md):
   what is written, the trash, documents from before.
 - [Offline writes](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/offline-writes.md):

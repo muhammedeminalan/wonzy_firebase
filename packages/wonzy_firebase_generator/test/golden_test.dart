@@ -16,6 +16,7 @@ void main() {
   test('the output in wonzy_firebase is up to date', () async {
     const names = [
       'design/club',
+      'guides/club',
       'models/club',
       'models/club_post',
       'models/everything',

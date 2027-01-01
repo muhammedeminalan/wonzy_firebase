@@ -26,6 +26,23 @@ Bu erken bir sürüm: API 1.0'dan önce değişebilir. Sırada ne olduğunu
 [yol haritası](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/docs/roadmap.md) (İngilizce)
 anlatıyor.
 
+**Bu sayfada:**
+[Hızlı başlangıç](#hızlı-başlangıç) ·
+[Generator kullanmadan](#generator-kullanmadan) ·
+[Sorgular ve sayfalar](#sorgular-ve-sayfalar) ·
+[Yazma işlemleri](#yazma-işlemleri) ·
+[Batch ve transaction](#batch-ve-transaction) ·
+[Hatalar](#hatalar) ·
+[Kullanıcı girişi](#kullanıcı-girişi) ·
+[Dosyalar](#dosyalar) ·
+[Functions](#functions) ·
+[Remote Config](#remote-config) ·
+[Rehberler](#rehberler) ·
+[Sınırlar](#sınırlar) ·
+[Diğer paketlerle karşılaştırma](#diğer-paketlerle-karşılaştırma) ·
+[Uyumluluk](#uyumluluk) ·
+[Sürümler](#sürümler)
+
 ## Hızlı başlangıç
 
 Paketi ekleyin. Uygulamanızın ayrıca `firebase_core` paketine ve bir Firebase projesine ihtiyacı var.
@@ -377,6 +394,16 @@ varsayılan değer gelir. Enum, JSON ve canlı güncellemeler
 
 ## Rehberler
 
+Her çağrı, ayar ve annotation; bir örnekle ve başarısız olduğunda ne döndürdüğüyle:
+
+- [Kurulum ve ayarlar](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/setup.tr.md):
+  bütün ayarlar, alan adları, yeniden denemeler, bellek, alttaki SDK.
+- [Modeller ve koleksiyonlar](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/models.tr.md):
+  bütün annotation'lar, elle yazılan koleksiyon, tipli alanlar.
+- [Sorgular](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/queries.tr.md):
+  tek doküman, filtreler, sıralama, sayfalar, stream'ler, widget, toplamlar.
+- [Yazma](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/writes.tr.md):
+  bir alanın bütün değişiklikleri, receipt'ler, bütün sorgular, batch'ler, transaction'lar.
 - [Soft delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.tr.md):
   ne yazılır, çöp kutusu, eski dokümanlar.
 - [Çevrimdışı yazma](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/offline-writes.tr.md):
