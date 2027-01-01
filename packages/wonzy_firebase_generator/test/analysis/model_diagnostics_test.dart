@@ -1,0 +1,390 @@
+import 'package:test/test.dart';
+
+import '../support/analysis.dart';
+
+void main() {
+  test('an annotation on something that is no class', () async {
+    await expectInvalid(
+      '''
+@FireModel()
+enum Color { red }
+''',
+      problem: 'Color is not a class.',
+      fix: 'Use @FireCollection and @FireModel on classes only.',
+      element: 'Color',
+    );
+  });
+
+  test('both annotations on one class', () async {
+    await expectInvalid(
+      '''
+@FireCollection('clubs')
+@FireModel()
+class Club { const Club(this.name); final String name; }
+''',
+      problem: 'Club has both @FireCollection and @FireModel.',
+      fix:
+          'Keep one. A document that is copied into another one needs a class '
+          'of its own, because the copy has no document id.',
+      element: 'Club',
+    );
+  });
+
+  test('an annotation with an error', () async {
+    await expectInvalid(
+      '''
+@FireCollection(1)
+class Club { const Club(this.name); final String name; }
+''',
+      problem: 'The annotation @FireCollection on Club has an error.',
+      fix: 'Pass constant values of the types that it declares.',
+      element: 'Club',
+    );
+  });
+
+  for (final imports in [
+    "import 'package:wonzy_firebase/wonzy_firebase.dart' as w;",
+    "import 'package:wonzy_firebase/wonzy_firebase.dart' show FireModel;",
+  ]) {
+    test('the import "$imports"', () async {
+      final prefix = imports.contains(' as ') ? 'w.' : '';
+
+      await expectLater(
+        specsOfLibrary('''
+$imports
+@${prefix}FireModel()
+class Club { const Club(this.name); final String name; }
+'''),
+        throwsInvalid(
+          problem:
+              'The library of Club does not see `wonzyCodegenV1`, which '
+              'generated code needs.',
+          fix:
+              'Import package:wonzy_firebase/wonzy_firebase.dart without a '
+              'prefix and without `show`. Use the same minor version of '
+              'wonzy_firebase and wonzy_firebase_generator.',
+          element: 'Club',
+        ),
+      );
+    });
+  }
+
+  test('a path that is no collection', () async {
+    await expectInvalid(
+      '''
+@FireCollection('clubs/{clubId}')
+class Club { const Club(this.name); final String name; }
+''',
+      problem:
+          'The path `clubs/{clubId}` of Club belongs to a document: a '
+          'collection has an odd number of parts.',
+      fix: "Write a path such as 'clubs' or 'clubs/{clubId}/posts'.",
+      element: 'Club',
+    );
+  });
+
+  test('an accessor that is no name', () async {
+    await expectInvalid(
+      '''
+@FireCollection('clubs', accessor: 'my clubs')
+class Club { const Club(this.name); final String name; }
+''',
+      problem: 'The accessor `my clubs` of Club is not a public Dart name.',
+      fix: "Write a name such as accessor: 'clubPosts'.",
+      element: 'Club',
+    );
+  });
+
+  test('type parameters', () async {
+    await expectInvalid(
+      '''
+@FireModel()
+class Box<T> { const Box(this.value); final T value; }
+''',
+      problem:
+          'Box has type parameters, so the types of its fields are not known.',
+      fix: 'Remove them, or annotate a class without type parameters.',
+      element: 'Box',
+    );
+  });
+
+  test('a field of a superclass', () async {
+    await expectInvalid(
+      '''
+class Root { Root(this.name); final String name; }
+class Base extends Root { Base(super.name); }
+@FireModel()
+class Club extends Base { Club(super.name); }
+''',
+      problem: 'Club inherits the field `name` from Root.',
+      fix: 'Declare it in Club: inherited fields are not supported.',
+      element: 'Club',
+    );
+  });
+
+  test('a field of a mixin', () async {
+    await expectInvalid(
+      '''
+mixin Counted { int count = 0; }
+@FireModel()
+class Club with Counted { Club(this.name); final String name; }
+''',
+      problem: 'Club inherits the field `count` from Counted.',
+      fix: 'Declare it in Club: inherited fields are not supported.',
+      element: 'Club',
+    );
+  });
+
+  test('no unnamed constructor', () async {
+    await expectInvalid(
+      '''
+@FireModel()
+class Club { const Club.of(this.name); final String name; }
+''',
+      problem: 'Club has no unnamed constructor.',
+      fix: 'Add one with a parameter for every field.',
+      element: 'Club',
+    );
+  });
+
+  test('an abstract class', () async {
+    await expectInvalid(
+      '''
+@FireModel()
+abstract class Club { const Club(this.name); final String name; }
+''',
+      problem: 'Club is abstract, so generated code cannot create it.',
+      fix: 'Annotate a class that can be created.',
+      element: 'Club',
+    );
+  });
+
+  test('a private field', () async {
+    await expectInvalid(
+      '''
+@FireModel()
+class Club { const Club(this._name); final String _name; }
+''',
+      problem: 'Club._name is private.',
+      fix:
+          'Make it public, or exclude the field with '
+          '@FireField(ignore: true).',
+      element: '_name',
+    );
+  });
+
+  test('a field without a constructor parameter', () async {
+    await expectInvalid(
+      '''
+@FireModel()
+class Club {
+  Club(this.name);
+  final String name;
+  int level = 1;
+}
+''',
+      problem: 'Club.level has no constructor parameter with the same name.',
+      fix:
+          'Add `this.level` to the constructor, or exclude the field with '
+          '@FireField(ignore: true).',
+      element: 'level',
+    );
+  });
+
+  test('a required parameter without a field', () async {
+    await expectInvalid(
+      '''
+@FireModel()
+class Club {
+  const Club(this.name, int size);
+  final String name;
+}
+''',
+      problem:
+          'The constructor of Club needs `size`, but there is no field with '
+          'this name.',
+      fix: 'Name the parameter like its field, or make it optional.',
+      element: 'size',
+    );
+  });
+
+  test('a parameter with another type than its field', () async {
+    await expectInvalid(
+      '''
+@FireModel()
+class Club {
+  const Club(List<String> names) : names = '';
+  final String names;
+}
+''',
+      problem:
+          'Club.names has the type `String`, but its constructor parameter '
+          'has the type `List<String>`.',
+      fix: 'Use the same type for both.',
+      element: 'names',
+    );
+  });
+
+  test('an optional parameter without a default value', () async {
+    await expectInvalid(
+      r'''
+@FireModel()
+abstract class Club with _$Club {
+  const factory Club({@Default(1) int level}) = _Club;
+}
+''',
+      problem:
+          'Club.level is optional, but it has no default value in the '
+          'constructor.',
+      fix: 'Make it required or nullable, or give it a default value.',
+      element: 'level',
+    );
+  });
+
+  test('an ignored field that the constructor needs', () async {
+    await expectInvalid(
+      '''
+@FireModel()
+class Club {
+  const Club(this.name, this.pattern);
+  final String name;
+  @FireField(ignore: true)
+  final RegExp pattern;
+}
+''',
+      problem:
+          'Club.pattern is ignored, but the constructor cannot leave it '
+          'out.',
+      fix: 'Give the parameter a default value or a type that can be null.',
+      element: 'pattern',
+    );
+  });
+
+  test('two fields with the same stored name', () async {
+    await expectInvalid(
+      '''
+@FireModel()
+class Club {
+  const Club(this.name, this.title);
+  final String name;
+  @FireField(name: 'name')
+  final String title;
+}
+''',
+      problem: 'Club.name and Club.title are both stored as `name`.',
+      fix: 'Give one of them another name with @FireField(name: ...).',
+      element: 'title',
+    );
+  });
+
+  for (final name in ['', '__name__']) {
+    test('the stored name "$name"', () async {
+      await expectInvalid(
+        '''
+@FireModel()
+class Club {
+  const Club(this.title);
+  @FireField(name: '$name')
+  final String title;
+}
+''',
+        problem:
+            'Club.title has the stored name `$name`, which Firestore does not '
+            'allow.',
+        fix: 'Use a name that is not empty and not like `__name__`.',
+        element: 'title',
+      );
+    });
+  }
+
+  test('nothing to store', () async {
+    await expectInvalid(
+      '''
+@FireCollection('clubs')
+class Club { const Club(); }
+''',
+      problem: 'Club has no field that can be stored.',
+      fix: 'Add a field and a constructor parameter with the same name.',
+      element: 'Club',
+    );
+  });
+
+  group('the document id', () {
+    test('of a map', () async {
+      await expectInvalid(
+        '''
+@FireModel()
+class Club { const Club(this.slug); @FireId() final String slug; }
+''',
+        problem:
+            'Club.slug has @FireId(), but a map inside of a document has no '
+            'id.',
+        fix: 'Remove @FireId().',
+        element: 'slug',
+      );
+    });
+
+    test('that is no String', () async {
+      await expectInvalid(
+        '''
+@FireCollection('clubs')
+class Club { const Club(this.slug); @FireId() final int slug; }
+''',
+        problem: 'Club.slug has the type `int`, but a document id is a String.',
+        fix: 'Change the type to String.',
+        element: 'slug',
+      );
+    });
+
+    test('on two fields', () async {
+      await expectInvalid(
+        '''
+@FireCollection('clubs')
+class Club {
+  const Club(this.a, this.b);
+  @FireId()
+  final String a;
+  @FireId()
+  final String b;
+}
+''',
+        problem: 'Club has @FireId() on `a` and on `b`.',
+        fix: 'Keep one: a document has one id.',
+        element: 'b',
+      );
+    });
+
+    test('that is a field too', () async {
+      await expectInvalid(
+        '''
+@FireCollection('clubs')
+class Club {
+  const Club(this.slug);
+  @FireId()
+  @FireField(name: 'slug')
+  final String slug;
+}
+''',
+        problem: 'Club.slug has both @FireId() and @FireField().',
+        fix: 'Keep one: the document id is not a field of the document.',
+        element: 'slug',
+      );
+    });
+  });
+
+  test('an annotation on a field and on its parameter', () async {
+    await expectInvalid(
+      '''
+@FireModel()
+class Club {
+  const Club(@FireField(name: 'a') this.name);
+  @FireField(name: 'b')
+  final String name;
+}
+''',
+      problem: 'Club.name has @FireField twice.',
+      fix: 'Keep the one on the field and remove it from the parameter.',
+      element: 'name',
+    );
+  });
+}
