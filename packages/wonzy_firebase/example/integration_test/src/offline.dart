@@ -1,4 +1,15 @@
 import 'support.dart';
+import 'support.dart' as support;
+
+/// Gives up soon, because nobody answers without a network.
+WonzyFire newFire(
+  FirebaseFirestore db, {
+  Duration readTimeout = const Duration(seconds: 5),
+}) => support.newFire(
+  db,
+  readTimeout: readTimeout,
+  writeTimeout: const Duration(seconds: 2),
+);
 
 /// Turns the network off for [body] and always on again.
 Future<void> _offline(
