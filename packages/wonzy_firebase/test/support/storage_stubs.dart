@@ -1,0 +1,143 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// An error as the SDK throws it.
+FirebaseException storageException(String code, {String? message}) =>
+    FirebaseException(plugin: 'firebase_storage', code: code, message: message);
+
+/// Hands out one [StubReference] per path.
+final class StubStorage extends Fake implements FirebaseStorage {
+  /// The references that were asked for, by path.
+  final references = <String, StubReference>{};
+
+  /// Thrown by [ref], as the web does for a URL that it cannot parse.
+  Object? refError;
+
+  /// The only upload.
+  StubUpload get upload =>
+      references.values.expand((reference) => reference.uploads).single;
+
+  @override
+  Reference ref([String? path]) {
+    if (refError case final error?) Error.throwWithStackTrace(error, _stack);
+    return references.putIfAbsent(
+      path ?? '/',
+      () => StubReference(path ?? '/'),
+    );
+  }
+}
+
+final _stack = StackTrace.fromString('the stack of the SDK');
+
+/// A reference that records its uploads.
+final class StubReference extends Fake implements Reference {
+  StubReference(this.fullPath);
+
+  @override
+  final String fullPath;
+
+  /// The uploads, in the order of their start.
+  final uploads = <StubUpload>[];
+
+  @override
+  UploadTask putData(Uint8List data, [SettableMetadata? metadata]) =>
+      _start(StubUpload(data: data, metadata: metadata));
+
+  @override
+  UploadTask putFile(File file, [SettableMetadata? metadata]) =>
+      _start(StubUpload(file: file, metadata: metadata));
+
+  UploadTask _start(StubUpload upload) {
+    uploads.add(upload);
+    return _StubUploadTask(upload);
+  }
+}
+
+/// A snapshot of an upload.
+final class StubTaskSnapshot extends Fake implements TaskSnapshot {
+  StubTaskSnapshot(
+    this.state, {
+    this.bytesTransferred = 0,
+    this.totalBytes = 0,
+  });
+
+  @override
+  final TaskState state;
+
+  @override
+  final int bytesTransferred;
+
+  @override
+  final int totalBytes;
+}
+
+/// An upload that a test drives.
+///
+/// The stream behaves like `MethodChannelTask` in
+/// firebase_storage_platform_interface 6.1.1: a broadcast stream that sends
+/// every event at once, and is done after the outcome.
+final class StubUpload {
+  StubUpload({this.data, this.file, this.metadata});
+
+  /// What `putData` got.
+  final Uint8List? data;
+
+  /// What `putFile` got.
+  final File? file;
+
+  /// What both got.
+  final SettableMetadata? metadata;
+
+  final _events = StreamController<TaskSnapshot>.broadcast(sync: true);
+
+  /// Whether anybody still listens to the SDK.
+  bool get hasListener => _events.hasListener;
+
+  /// Sends progress.
+  void progress(int bytesTransferred, int totalBytes) => _events.add(
+    StubTaskSnapshot(
+      TaskState.running,
+      bytesTransferred: bytesTransferred,
+      totalBytes: totalBytes,
+    ),
+  );
+
+  /// Ends the upload well.
+  void succeed({int totalBytes = 0}) {
+    _events.add(
+      StubTaskSnapshot(
+        TaskState.success,
+        bytesTransferred: totalBytes,
+        totalBytes: totalBytes,
+      ),
+    );
+    end();
+  }
+
+  /// Ends the upload with an error of the stream.
+  void fail(Object error) {
+    sendError(error);
+    end();
+  }
+
+  /// Sends an error and leaves the stream open.
+  void sendError(Object error) => _events.addError(error, _stack);
+
+  /// Ends the stream.
+  void end() => unawaited(_events.close());
+}
+
+/// What the SDK returns. Not part of [StubUpload], because a task is a future
+/// and a test would await it by accident.
+final class _StubUploadTask extends Fake implements UploadTask {
+  _StubUploadTask(this._upload);
+
+  final StubUpload _upload;
+
+  @override
+  Stream<TaskSnapshot> get snapshotEvents => _upload._events.stream;
+}
