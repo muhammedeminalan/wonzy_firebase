@@ -4,13 +4,7 @@ The code generator for
 [`wonzy_firebase`](https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase).
 It writes typed Firestore collections, filters and updates from annotated Dart classes.
 
-> **In development.** It is not published on pub.dev. The
-> [roadmap](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/docs/roadmap.md)
-> plans the first version for 0.2.0.
-
 ## Install
-
-From version 0.2.0 on:
 
 ```sh
 flutter pub add wonzy_firebase dev:wonzy_firebase_generator dev:build_runner
@@ -71,8 +65,8 @@ compile.
 | `Address` with `@FireModel` | `address.toFireMap()`, `AddressFireModel.fromFireMap(map)` | The map that Firestore stores, and back |
 | | `AddressFieldRef` | The fields inside of the map: `c.address.city` |
 
-The code goes into the `.g.dart` part that other generators use too. Classes of `freezed` work,
-and so does `json_serializable` on the same class.
+The code goes into the `.g.dart` part that other generators use too. Classes of `freezed` with
+one variant work, and so does `json_serializable` on the same class.
 
 ## Models
 
@@ -83,10 +77,15 @@ and so does `json_serializable` on the same class.
   or a type that accepts `null` while old documents exist.
 - `createdAt` and `updatedAt` are read and never written by the model: the package sets them.
   With `softDelete: true` the same is true for `isDeleted`, `deletedAt` and `deletedBy`.
+  Another type, such as `int createdAt`, is a build error. The generator does not know the
+  names that `FireConfig` sets, so this is also true when you have renamed them.
 - `@FireField(name: 'member_count')` changes the stored name. It is one name, also with a dot
   in it.
 - `@FireField(ignore: true)` leaves a field out. Its parameter needs a default value or a type
   that accepts `null`.
+
+- A change inside of a map that is `null` or missing, such as `c.address.city.set('Ankara')`,
+  creates a map with only this field. Set the whole `address` first if the model needs more.
 
 ### Types
 
@@ -114,6 +113,45 @@ final posts = await fire.clubPosts(clubId: id).getList();
 ```
 
 Without `accessor` the last part of the path is the name, here `fire.posts(clubId: id)`.
+
+### Limits of a field
+
+```dart
+@NotEmpty()
+@MaxLength(40)
+final String name;
+
+@Min(1)
+@Max(5)
+final int? stars;
+```
+
+| Annotation | For | Allows |
+|---|---|---|
+| `@Min(1)`, `@Max(5)` | `int`, `double`, `num` | The limit itself too |
+| `@MaxLength(40)` | `String`, `List`, `Set`, `Map` | Up to 40 characters, items or entries |
+| `@NotEmpty()` | `String`, `List`, `Set`, `Map` | At least one. A text of spaces is not empty |
+
+A write that breaks a limit sends nothing. It fails with `FirestoreErrorCode.invalidArgument`,
+and the message names the field but not the value:
+`The field "Club.name" must have a length of at most 40.`
+
+> **This does not protect your data.** It helps the user of your app, who gets an answer at once
+> and offline. Anybody can write to Firestore without your app, so repeat every limit in your
+> Security Rules.
+
+- Checked are whole documents with every model in them, also in lists and maps, `set` in an
+  update, and the models that `arrayUnion` adds.
+- Not checked are changes whose result only the server knows: a number after `increment`, and
+  the length of a list after `arrayUnion` or `arrayRemove`.
+- `null` breaks no limit.
+- Documents that are older than a limit can be read, found and updated. Writing one as a whole
+  fails until its values are right.
+- A character is a UTF-16 code unit, as in `String.length`: an emoji has two or more. The
+  Firestore emulator counted the same for `size()` in Security Rules. Their reference only says
+  "characters".
+- Check the input in your form too. A wrong value that reaches a write counts as a bug, and
+  `FireConfig.onUnexpectedError` hears of it.
 
 ## Security Rules
 
@@ -177,11 +215,22 @@ These are build errors that name the field and suggest a fix:
 - any other type, such as `dynamic`, a record or a class without `@FireModel()`. There are no
   custom converters
 - a list directly inside of a list, which Firestore cannot store
-- a class with type parameters, with inherited fields or without an unnamed constructor
+- a class that is private, has type parameters, has inherited fields or has no unnamed
+  constructor
+- a class with several variants, such as a union of `freezed`, or a factory that redirects to a
+  subclass. Use one class with an enum
+- a name of the table above that exists in the library already, or that the type of a field
+  imports without a prefix, and a model called like a name that generated code needs, such as
+  `Map`, `Typed` or `Fire`
 - a field with the name of a member of the generated fields, such as `set` in a `@FireModel()`.
   Rename it in Dart and keep the stored name with `@FireField(name: 'set')`
+- a limit on a type that cannot have it, such as `@Min` on a `String`, or on a field that a
+  write does not contain, such as the document id
 - an accessor with the name of a member of `WonzyFire`, or of another collection in the same
   library
+
+An object of a subclass is stored with the fields of the annotated class only. The generator
+cannot see that a factory with a body, or your own code, creates one.
 
 The generator sees one library at a time. When two libraries have the same accessor, Dart
 reports an ambiguous extension member where both are imported and the name is used. Set

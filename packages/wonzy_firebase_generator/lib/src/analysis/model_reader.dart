@@ -5,6 +5,9 @@ import 'package:wonzy_firebase_generator/src/analysis/collection_reader.dart';
 import 'package:wonzy_firebase_generator/src/analysis/diagnostics.dart';
 import 'package:wonzy_firebase_generator/src/analysis/library_scope.dart';
 import 'package:wonzy_firebase_generator/src/analysis/model_property.dart';
+import 'package:wonzy_firebase_generator/src/analysis/name_checker.dart';
+import 'package:wonzy_firebase_generator/src/analysis/redirect_reader.dart';
+import 'package:wonzy_firebase_generator/src/analysis/rule_reader.dart';
 import 'package:wonzy_firebase_generator/src/analysis/type_reader.dart';
 import 'package:wonzy_firebase_generator/src/specs.dart';
 
@@ -44,18 +47,16 @@ ModelSpec? _readModel(Element element, LibraryElement library) {
           'of its own, because the copy has no document id.',
     );
   }
-  final scope = LibraryScope(library);
-  if (scope.lookup('wonzyCodegenV1') == null) {
+  if (name.startsWith('_')) {
     throw invalid(
       element,
-      'The library of $name does not see `wonzyCodegenV1`, which generated '
-      'code needs.',
-      fix:
-          'Import package:wonzy_firebase/wonzy_firebase.dart without a prefix '
-          'and without `show`. Use the same minor version of wonzy_firebase '
-          'and wonzy_firebase_generator.',
+      '$name is private, and so would be the classes that are generated for '
+      'it.',
+      fix: 'Make it public.',
     );
   }
+  final scope = LibraryScope(library);
+  checkNames(element, scope, isCollection: collection != null);
   return _ModelReader(
     element,
     scope,
@@ -70,6 +71,8 @@ final class _ModelReader {
   final LibraryScope _scope;
   final CollectionSpec? _collection;
 
+  late final Map<ConstructorElement, String> _redirects = redirectsOf(_class);
+
   String get _name => _class.displayName;
 
   ModelSpec read() {
@@ -77,6 +80,9 @@ final class _ModelReader {
     final constructor = _constructor();
     final properties = _properties(constructor);
     final idField = _idField(properties);
+    properties
+        .where((property) => property == idField || property.isIgnored)
+        .forEach(checkHasNoLimits);
     final fields = {
       for (final property in properties)
         if (property != idField && !property.isIgnored)
@@ -102,6 +108,7 @@ final class _ModelReader {
       idField: idField?.name,
       fields: fields.values.toList(),
       arguments: arguments,
+      hasRules: _collection == null && hasRules(_class),
       usesDeprecated: [
         _class,
         constructor,
@@ -154,7 +161,30 @@ final class _ModelReader {
         fix: 'Annotate a class that can be created.',
       );
     }
+    _checkVariants(constructor);
     return constructor;
+  }
+
+  /// A factory can return an object of another class, with fields that the
+  /// unnamed constructor knows nothing of.
+  ///
+  /// What a factory with a body creates is not known. It is taken for an object
+  /// of the class itself, if there can be one.
+  void _checkVariants(ConstructorElement unnamed) {
+    final variants = {
+      if (!_redirects.containsKey(unnamed) && _class.isConstructable) _name,
+      ..._redirects.values,
+    };
+    if (variants.length < 2) return;
+    final names = variants.map((name) => 'a `$name`').join(' or ');
+    throw invalid(
+      _class,
+      '$_name can be $names, but only the fields of its unnamed constructor '
+      'would be stored.',
+      fix:
+          'Use one class with the fields of all variants, and an enum that '
+          'tells which one it is.',
+    );
   }
 
   List<ModelProperty> _properties(ConstructorElement constructor) {
@@ -172,6 +202,9 @@ final class _ModelReader {
         if (!field.isStatic && _isDeclared(field) && !_hasOwnPlace(field))
           field.displayName,
     };
+    // freezed writes a field for every parameter of such a constructor.
+    final isFreezedFactory =
+        isFreezed(_class) && _redirects.containsKey(constructor);
     return [
       for (final MapEntry(key: name, value: field) in fields.entries)
         ModelProperty.read(
@@ -179,13 +212,22 @@ final class _ModelReader {
           className: _name,
           parameter: parameters[name],
         ),
-      // A factory without fields belongs to a class that freezed completes.
       for (final MapEntry(key: name, value: parameter) in parameters.entries)
         if (declaredByParameter.contains(name) ||
-            constructor.isFactory && !fields.containsKey(name))
+            constructor.isFactory &&
+                !fields.containsKey(name) &&
+                (isFreezedFactory || _isAbstract(name)))
           ModelProperty.read(parameter, className: _name, parameter: parameter),
     ];
   }
+
+  /// Whether the class has a getter [name] that the object of a factory
+  /// implements. Any other getter calculates its value.
+  bool _isAbstract(String name) =>
+      switch (_class.getInterfaceMember(Name(_class.library.uri, name))) {
+        final GetterElement getter => getter.isAbstract,
+        _ => false,
+      };
 
   /// The property with the document id: the one with `@FireId()`, or else a
   /// `String` named `id`.
@@ -246,10 +288,47 @@ final class _ModelReader {
       );
     }
     _checkMember(property);
-    return FieldSpec(
+    final type = TypeReader(_scope, element, fullName).read(property.type);
+    final field = FieldSpec(
       name: name,
       storedName: storedName ?? name,
-      type: TypeReader(_scope, element, fullName).read(property.type),
+      type: type,
+      limits: readLimits(property, type),
+    );
+    _checkMetaField(property, field);
+    return field;
+  }
+
+  /// The package writes some fields itself, and a document that the model
+  /// cannot read would be the result.
+  ///
+  /// `FireConfig` can rename them when the app runs, which is not known here.
+  void _checkMetaField(ModelProperty property, FieldSpec field) {
+    final collection = _collection;
+    if (collection == null) return;
+    final written = switch (field.storedName) {
+      'createdAt' || 'updatedAt' => (ScalarKind.dateTime, 'DateTime'),
+      'isDeleted' when collection.softDelete => (ScalarKind.boolean, 'bool'),
+      'deletedAt' when collection.softDelete => (
+        ScalarKind.dateTime,
+        'DateTime',
+      ),
+      'deletedBy' when collection.softDelete => (ScalarKind.string, 'String'),
+      _ => null,
+    };
+    if (written == null) return;
+    final (expected, type) = written;
+    if (field.type case ScalarTypeSpec(:final kind) when kind == expected) {
+      // The value of the model is not written, so it must not fail a write.
+      return checkHasNoLimits(property);
+    }
+    throw invalid(
+      property.element,
+      '${property.fullName} has the type `${property.type}`, but the package '
+      'writes a `$type` to `${field.storedName}` of every document.',
+      fix:
+          'Use `$type?`, or store the field under another name with '
+          '@FireField(name: ...).',
     );
   }
 

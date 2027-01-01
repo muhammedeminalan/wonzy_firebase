@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/wonzy_firebase.dart';
 
 import 'models/message.dart';
+import 'models/movie.dart';
+import 'models/movie_collection.dart' as c;
 import 'models/order.dart';
 import 'models/profile.dart';
 
@@ -180,5 +182,36 @@ void main() {
     });
     expect(message.seenBy, {'bob': _time, 'eve': null});
     expect(message.attachments.single.thumbnail, thumbnail);
+  });
+
+  test('a movie, whose factories create objects of one class', () async {
+    await fire.movies.set(
+      'a',
+      const Movie(
+        id: 'a',
+        title: 'Alien',
+        lead: Role('Ripley', salary: 9),
+        partOf: c.MovieCollection('Alien'),
+      ),
+    );
+    await fire.movies.set('b', const Movie.untitled(id: 'b'));
+    await fire.movies.update('b', (m) => [m.lead.set(const Role.extra())]);
+
+    expect(await stored('movies/a'), {
+      'title': 'Alien',
+      'lead': {'name': 'Ripley', 'salary': 9},
+      'partOf': {'title': 'Alien'},
+      'createdAt': isNotNull,
+      'updatedAt': isNotNull,
+    });
+    final found = await fire.movies
+        .orderBy((m) => m.title.ascending())
+        .getList();
+    final [alien, untitled] = found.dataOrNull!;
+    expect((alien.id, alien.title), ('a', 'Alien'));
+    expect((alien.lead?.name, alien.lead?.salary), ('Ripley', 9));
+    expect(alien.partOf?.title, 'Alien');
+    expect((untitled.id, untitled.title), ('b', 'Untitled'));
+    expect((untitled.lead?.name, untitled.lead?.salary), ('Extra', 1));
   });
 }

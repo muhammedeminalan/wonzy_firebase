@@ -309,6 +309,47 @@ $declaration
       });
     }
 
+    test('models called Set and List', () async {
+      expect(
+        await problemsOf({
+          clubPath: clubLibrary('''
+@FireCollection('sets')
+class Set {
+  const Set(this.id, this.repetitions);
+  final String id;
+  final int repetitions;
+}
+@FireCollection('lists')
+class List {
+  const List(this.id, this.titles);
+  final String id;
+  final Map<String, String> titles;
+}
+'''),
+        }),
+        isEmpty,
+      );
+    });
+
+    test('a library that imports a class with the name of its own', () async {
+      expect(
+        await problemsOf({
+          clubPath: clubLibrary('''
+@FireCollection('clubs')
+class Club { const Club(this.name); final String name; }
+''', imports: "import 'other.dart';"),
+          'app|lib/other.dart': '''
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+part 'other.g.dart';
+class ClubFields {}
+@FireModel()
+class Place { const Place(this.city); final String city; }
+''',
+        }),
+        isEmpty,
+      );
+    });
+
     test('a model with a dollar sign in its name', () async {
       const declarations = r'''
 @FireCollection('clubs')

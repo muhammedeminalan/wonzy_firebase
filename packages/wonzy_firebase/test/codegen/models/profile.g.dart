@@ -32,7 +32,7 @@ Map<String, Object?> _$ProfileToMap(Profile $model) => {
   'display_name': $model.displayName,
   'birthday': $model.birthday,
   'photo_url': $model.photoUrl,
-  'interests': $model.interests.map(($value) => EnumName($value).name).toList(),
+  'interests': $model.interests.map(FireValueReader.nameOf).toList(),
   'home': $model.home,
   'settings': ProfileSettingsFireModel($model.settings).toFireMap(),
   'createdAt': $model.createdAt,
@@ -54,9 +54,8 @@ final class ProfileFields extends TypedFields {
   FieldRef<String?> get photoUrl => const FieldRef(['photo_url']);
 
   /// [Profile.interests]
-  ListFieldRef<Interest, Set<Interest>> get interests => ListFieldRef(const [
-    'interests',
-  ], encodeItem: ($value) => EnumName($value).name);
+  ListFieldRef<Interest, Set<Interest>> get interests =>
+      ListFieldRef(const ['interests'], encodeItem: FireValueReader.nameOf);
 
   /// [Profile.home]
   FieldRef<GeoPoint?> get home => const FieldRef(['home']);

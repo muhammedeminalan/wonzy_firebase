@@ -43,7 +43,7 @@ Message _$MessageFromDoc(FireDoc $doc) {
 Map<String, Object?> _$MessageToMap(Message $model) => {
   'author': MessageAuthorFireModel($model.author).toFireMap(),
   'text': $model.text,
-  'kind': EnumName($model.kind).name,
+  'kind': FireValueReader.nameOf($model.kind),
   'attachments': $model.attachments
       .map(($value) => AttachmentFireModel($value).toFireMap())
       .toList(),
@@ -67,7 +67,7 @@ final class MessageFields extends TypedFields {
 
   /// [Message.kind]
   FieldRef<MessageKind> get kind =>
-      FieldRef(const ['kind'], encode: ($value) => EnumName($value).name);
+      const FieldRef(['kind'], encode: FireValueReader.nameOf);
 
   /// [Message.attachments]
   ListFieldRef<Attachment, List<Attachment>> get attachments => ListFieldRef(
