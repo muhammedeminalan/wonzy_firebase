@@ -59,7 +59,7 @@ enum FirestoreErrorCode {
 }
 
 /// A failed Firestore call. Switch on [code].
-final class FirestoreError implements FireError {
+final class FirestoreError implements FireError, Exception {
   /// Creates an error, for example to return a failure from a fake in a test.
   const FirestoreError(
     this.code, {
