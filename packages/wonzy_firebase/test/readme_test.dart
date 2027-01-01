@@ -247,6 +247,7 @@ void main() {
         'test/auth/guide_test.dart',
         'test/storage/guide_test.dart',
         'test/functions/guide_test.dart',
+        'test/remote_config/guide_test.dart',
         'test/codegen/design/club.dart',
         'test/codegen/design/design_test.dart',
       ],

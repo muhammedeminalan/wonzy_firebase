@@ -337,6 +337,28 @@ explains errors, time limits and what the plugin adds to an Android app.
 
 `cloud_functions` comes with this package too.
 
+## Remote Config
+
+```dart
+import 'package:wonzy_firebase/remote_config.dart';
+```
+
+```dart
+final config = WonzyRemoteConfig(FirebaseRemoteConfig.instance);
+```
+
+```dart
+const maxMembers = RemoteInt('max_members', defaultValue: 30);
+
+final limit = config.value(maxMembers);
+```
+
+A parameter has its type and its default in one place, and a wrong value in the console gives the
+default. [Remote Config](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/remote-config.md)
+shows enums, JSON and live updates.
+
+`firebase_remote_config` comes with this package too.
+
 ## Guides
 
 - [Soft delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.md):
@@ -355,6 +377,8 @@ explains errors, time limits and what the plugin adds to an Android app.
   uploads, limits, URLs, lists.
 - [Functions](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/functions.md):
   typed calls, errors of your own, time limits, App Check.
+- [Remote Config](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/remote-config.md):
+  typed parameters, when new values arrive, live updates.
 - [From `cloud_firestore`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-cloud-firestore.md)
   and [from `cloud_firestore_odm`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-odm.md):
   move an app that you have.
@@ -400,6 +424,7 @@ has more packages, and what they do better.
 | `firebase_auth` | 6.6.1 up to, not including, 8.0.0 |
 | `firebase_storage` | 13.6.0 up to, not including, 15.0.0 |
 | `cloud_functions` | 6.5.0 up to, not including, 8.0.0 |
+| `firebase_remote_config` | 6.7.0 up to, not including, 8.0.0 |
 | `wonzy_firebase_generator` | The same minor version as `wonzy_firebase` |
 
 Recent versions of `cloud_firestore` need a newer Flutter than this. Pub picks the newest one
