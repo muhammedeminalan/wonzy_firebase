@@ -30,7 +30,26 @@ enum FirestoreErrorCode {
   invalidArgument,
 
   /// The database is not ready for the call. For a query this usually means a
-  /// missing index: the message has a link that creates it.
+  /// missing index.
+  ///
+  /// The message has a link that creates it. It takes some minutes until the
+  /// index is ready. Put it into `firestore.indexes.json` too, so that other
+  /// Firebase projects get it with `firebase deploy --only firestore:indexes`.
+  ///
+  /// These queries need one:
+  ///
+  /// - Filters and orders on several fields, such as
+  ///   `where((c) => c.city.isEqualTo('Izmir')).orderBy((c) => c.name...)`.
+  ///   Filters with `isEqualTo` only do not. In a collection with soft delete,
+  ///   the field `isDeleted` is always one of them.
+  /// - `sum` and `average` with any filter: on the fields of the filter and the
+  ///   field that they add up. In a collection with soft delete that is always
+  ///   the case.
+  /// - Every filter and order of a collection group, also on a single field.
+  ///   The index has the scope "collection group".
+  ///
+  /// The emulator does not need any, so try new queries with a real project
+  /// before you publish the app.
   failedPrecondition,
 
   /// A quota is used up.
@@ -68,6 +87,7 @@ final class FirestoreError implements FireError, Exception {
     this.message,
     this.path,
     this.reason,
+    this.writtenCount,
     this.cause,
     this.stackTrace,
   });
@@ -84,6 +104,15 @@ final class FirestoreError implements FireError, Exception {
   /// The object given to [TransactionAbort], for
   /// [FirestoreErrorCode.abortedByCaller] only.
   final Object? reason;
+
+  /// How many documents a write to all documents of a query had changed before
+  /// it failed. `null` for everything else.
+  ///
+  /// These changes stay, and nothing tells which documents have them. Run the
+  /// call again when it does no harm to change a document twice, as with `set`,
+  /// or when its filter leaves out what is done. An `increment` would be added
+  /// twice.
+  final int? writtenCount;
 
   @override
   final Object? cause;
@@ -115,6 +144,7 @@ final class FirestoreError implements FireError, Exception {
       code.name,
       if (path != null) 'path: $path',
       if (reason != null) 'reason: $reason',
+      if (writtenCount != null) 'written: $writtenCount',
       if (message != null) 'message: $message',
     ];
     return 'FirestoreError(${parts.join(', ')})';
