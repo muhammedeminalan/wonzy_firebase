@@ -2,6 +2,14 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.3.0 (Unreleased)
+
+### Added
+
+- `@Min`, `@Max`, `@MaxLength` and `@NotEmpty` on a field. A write that breaks one sends
+  nothing and fails with `FirestoreErrorCode.invalidArgument`, and the message names the field
+  but not the value. This helps the user of an app. Only Security Rules protect the data.
+
 ## 0.2.0 (Unreleased)
 
 ### Added

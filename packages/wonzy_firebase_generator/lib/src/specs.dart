@@ -13,6 +13,7 @@ final class ModelSpec {
     required this.idField,
     required List<FieldSpec> fields,
     required List<ArgumentSpec> arguments,
+    required this.hasRules,
     this.usesDeprecated = false,
   }) : fields = List.unmodifiable(fields),
        arguments = List.unmodifiable(arguments);
@@ -31,6 +32,10 @@ final class ModelSpec {
 
   /// What the unnamed constructor is called with, in its own order.
   final List<ArgumentSpec> arguments;
+
+  /// Whether another model has to ask this one for rules. See
+  /// [ModelTypeSpec.hasRules].
+  final bool hasRules;
 
   /// Whether generated code has to use something that is deprecated.
   final bool usesDeprecated;
@@ -75,6 +80,7 @@ final class FieldSpec {
     required this.name,
     required this.storedName,
     required this.type,
+    this.limits = const LimitsSpec(),
   });
 
   /// The name in Dart.
@@ -85,6 +91,33 @@ final class FieldSpec {
 
   /// The type of the field.
   final TypeSpec type;
+
+  /// What a write of the field may contain.
+  final LimitsSpec limits;
+}
+
+/// What the annotations `@Min`, `@Max`, `@MaxLength` and `@NotEmpty` of a field
+/// say.
+final class LimitsSpec {
+  /// Describes limits that fit the type of the field.
+  const LimitsSpec({
+    this.min,
+    this.max,
+    this.maxLength,
+    this.isNotEmpty = false,
+  });
+
+  /// The smallest number.
+  final num? min;
+
+  /// The largest number.
+  final num? max;
+
+  /// The largest length of a text, a list, a set or a map.
+  final int? maxLength;
+
+  /// Whether the length has to be at least 1.
+  final bool isNotEmpty;
 }
 
 /// One argument of the constructor call that creates a model.
@@ -232,10 +265,17 @@ final class MapTypeSpec extends TypeSpec {
 /// Another class with `@FireModel()`.
 final class ModelTypeSpec extends TypeSpec {
   /// Describes a nested model.
-  const ModelTypeSpec(this.code, {required super.isNullable});
+  const ModelTypeSpec(
+    this.code, {
+    required this.hasRules,
+    required super.isNullable,
+  });
 
   /// The class as the library of the model writes it, with an import prefix.
   final String code;
+
+  /// Whether the class, or a model inside of it, has a field with a limit.
+  final bool hasRules;
 }
 
 /// The names that are generated at the top of the library of a model called
@@ -258,6 +298,7 @@ Set<String> generatedNamesOf(String model, {required bool isCollection}) => {
 const runtimeNames = {
   'wonzyCodegenV1',
   'FieldRef',
+  'FieldRules',
   'FireDoc',
   'FireMapReader',
   'FireValueReader',

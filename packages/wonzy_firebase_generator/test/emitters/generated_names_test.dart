@@ -31,8 +31,10 @@ class Club {
 }
 @FireCollection('clubs/{clubId}/posts')
 class Post {
-  const Post(this.place);
+  const Post(this.place, this.text);
   final Place place;
+  @NotEmpty()
+  final String text;
 }
 ''');
 
