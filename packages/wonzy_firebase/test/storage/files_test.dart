@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/storage.dart';
 
@@ -149,6 +148,26 @@ void main() {
         expect(result.errorOrNull?.cause, same(exception));
       });
     }
+
+    test('an unknown error asks for the size only on Android', () async {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final asked = <TargetPlatform>[];
+
+      for (final platform in TargetPlatform.values) {
+        debugDefaultTargetPlatformOverride = platform;
+        sdk.at(_path)
+          ..onGetData = ((_) async => throw storageException('unknown'))
+          ..onGetMetadata = () async {
+            asked.add(platform);
+            return StubFullMetadata({'size': 1});
+          };
+        final result = await storage.downloadBytes(_path);
+
+        expect(result.errorOrNull?.code, StorageErrorCode.unknown);
+      }
+
+      expect(asked, [TargetPlatform.android]);
+    });
 
     test('a failure does not show the download URL', () async {
       // ReferenceWeb.getData gets the bytes from the download URL.

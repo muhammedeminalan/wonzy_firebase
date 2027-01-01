@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/core/page_result.dart';
 import 'package:wonzy_firebase/src/storage/local_file.dart';
@@ -146,13 +145,18 @@ final class WonzyStorage {
         // What the SDK returns on the web.
         return FireFailure(_tooLarge(maxBytes));
       case FireFailure(:final error):
-        // Android does not say that the file is too large.
+        // Only Android does not say that the file is too large. Elsewhere this
+        // is often a lost connection, and a question would wait for it again.
         final isTooLarge =
+            _isOn(TargetPlatform.android) &&
             error.code == StorageErrorCode.unknown &&
             await _isLargerThan(maxBytes, path);
         return FireFailure(isTooLarge ? _tooLarge(maxBytes) : error);
     }
   }
+
+  static bool _isOn(TargetPlatform platform) =>
+      !kIsWeb && defaultTargetPlatform == platform;
 
   Future<bool> _isLargerThan(int maxBytes, String path) async {
     final size = (await metadata(path)).dataOrNull?.sizeBytes;
