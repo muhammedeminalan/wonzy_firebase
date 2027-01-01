@@ -1,0 +1,325 @@
+part of 'wonzy_fire.dart';
+
+/// A collection of documents that are models of type [T].
+///
+/// The generator creates it for a model. To write it by hand, use
+/// [CollectionRef].
+base class TypedCollection<T extends Object, F extends TypedFields>
+    extends FireQuery<T, F> {
+  /// Creates a collection at [path], such as `clubs` or `clubs/a/posts`.
+  ///
+  /// With a [cache], [get] keeps documents in memory.
+  ///
+  /// Throws an [ArgumentError] when [path] is not the path of a collection.
+  TypedCollection(
+    WonzyFire fire, {
+    required String path,
+    required F fields,
+    required T Function(FireDoc doc) fromDoc,
+    required Map<String, Object?> Function(T value) toMap,
+    FireCache? cache,
+  }) : this._(
+         fire,
+         fire.nativeFirestore.collection(_checkedPath(path)),
+         fields,
+         fromDoc,
+         toMap,
+         cache,
+         null,
+       );
+
+  TypedCollection._withSoftDelete(
+    WonzyFire fire, {
+    required String path,
+    required F fields,
+    required T Function(FireDoc doc) fromDoc,
+    required Map<String, Object?> Function(T value) toMap,
+    FireCache? cache,
+  }) : this._(
+         fire,
+         fire.nativeFirestore.collection(_checkedPath(path)),
+         fields,
+         fromDoc,
+         toMap,
+         cache,
+         DeletedFilter(
+           fire.config.metaFields.isDeleted,
+           DeletedDocuments.exclude,
+         ),
+       );
+
+  TypedCollection._(
+    WonzyFire fire,
+    this.nativeReference,
+    F fields,
+    T Function(FireDoc doc) fromDoc,
+    this._toMap,
+    FireCache? cache,
+    this._live,
+  ) : _payloads = WritePayloads(fire._meta, softDelete: _live != null),
+      _cache = cache == null
+          ? null
+          : fire._cacheFor(nativeReference.path, cache),
+      super._(
+        fire,
+        _baseOf(fire, nativeReference.path, _live),
+        fields,
+        fromDoc,
+      );
+
+  static Query<Json> Function() _baseOf(
+    WonzyFire fire,
+    String path,
+    DeletedFilter? filter,
+  ) => () {
+    final collection = fire.nativeFirestore.collection(path);
+    return filter?.apply(collection) ?? collection;
+  };
+
+  static String _checkedPath(String path) {
+    final segments = path.split('/');
+    if (segments.length.isEven || segments.any((segment) => segment.isEmpty)) {
+      throw ArgumentError.value(path, 'path', 'not the path of a collection');
+    }
+    return path;
+  }
+
+  /// The collection of the SDK, for everything that this package does not
+  /// cover.
+  ///
+  /// Writes that go directly to it do not add meta fields, and its queries
+  /// include soft deleted documents.
+  final CollectionReference<Map<String, Object?>> nativeReference;
+
+  final Map<String, Object?> Function(T value) _toMap;
+  final WritePayloads _payloads;
+  final ReadCache<String, DocumentSnapshot<Json>, FirestoreError>? _cache;
+
+  /// Hides soft deleted documents. `null` without soft delete.
+  final DeletedFilter? _live;
+
+  /// Reads the document [id]. `null` when it does not exist.
+  ///
+  /// Offline it returns what the local cache of the SDK has. A document that is
+  /// not there fails with [FirestoreErrorCode.unavailable]: that it is missing
+  /// is not known.
+  ///
+  /// Costs one read. With a [FireCache] a document in memory costs nothing,
+  /// unless [refresh] asks for a new read.
+  Future<FirestoreResult<T?>> get(String id, {bool refresh = false}) =>
+      _get(id, refresh: refresh, filter: _live);
+
+  Future<FirestoreResult<T?>> _get(
+    String id, {
+    required bool refresh,
+    required DeletedFilter? filter,
+  }) async {
+    final snapshot = switch (_cache) {
+      null => await _fire._reader.getSnapshot(nativeReference, id),
+      final cache => await cache.load(id, () async {
+        final result = await _fire._reader.getSnapshot(nativeReference, id);
+        final metadata = result.dataOrNull?.metadata;
+        return (
+          result: result,
+          // Only what the server said. A local write can still be rejected.
+          storable:
+              metadata != null &&
+              !metadata.isFromCache &&
+              !metadata.hasPendingWrites,
+        );
+      }, forceRefresh: refresh),
+    };
+    return snapshot.flatMap<T?>(
+      (snapshot) =>
+          _fire._reader.parseDocument(snapshot, _fromDoc, filter: filter),
+    );
+  }
+
+  /// Returns the document [id] now, and again after every change. `null` when
+  /// it does not exist.
+  ///
+  /// A failure is an event and does not end the stream. Offline, a document
+  /// that the local cache does not have is [FirestoreErrorCode.unavailable].
+  ///
+  /// Costs a read at the start and for each change, for every listener.
+  Stream<FirestoreResult<T?>> watch(String id) => _watch(id, _live);
+
+  Stream<FirestoreResult<T?>> _watch(String id, DeletedFilter? filter) => _fire
+      ._watcher
+      .watchDocument(nativeReference, id, _fromDoc, filter: filter);
+
+  /// Creates a document with a new id, which is in [AddReceipt.id].
+  ///
+  /// The id is valid while the write is queued too.
+  Future<FirestoreResult<AddReceipt>> add(T value) => _send(
+    () => _toMap(value),
+    (fields) => _fire._writer.add(nativeReference, _payloads, fields),
+  );
+
+  /// Creates the document [id] or replaces it completely.
+  ///
+  /// The times of creation and change start again, and a soft delete is undone.
+  /// To change an existing document, use [update].
+  Future<FirestoreResult<WriteReceipt>> set(String id, T value) => _send(
+    () => _toMap(value),
+    (fields) => _fire._writer.set(nativeReference, id, _payloads, fields),
+  );
+
+  /// Changes some fields of the document [id].
+  ///
+  /// ```dart
+  /// await fire.clubs.update(id, (c) => [c.name.set('Chess')]);
+  /// ```
+  ///
+  /// Fails with [FirestoreErrorCode.notFound] when the document does not exist.
+  /// Offline that is known later, through [WriteReceipt.settled].
+  ///
+  /// Without a change, with two changes of one field, or with a change of a
+  /// field that is written automatically, it fails with
+  /// [FirestoreErrorCode.invalidArgument] and sends nothing.
+  Future<FirestoreResult<WriteReceipt>> update(
+    String id,
+    List<FieldChange> Function(F fields) changes,
+  ) => _send(
+    () => FieldChange._toUpdate(changes(_fields)),
+    (update) => _fire._writer.update(nativeReference, id, _payloads, update),
+  );
+
+  /// Deletes the document [id] for good. This cannot be undone.
+  ///
+  /// A document that does not exist is a success. Documents in collections
+  /// below it stay.
+  Future<FirestoreResult<WriteReceipt>> hardDelete(String id) =>
+      _fire._writer.hardDelete(nativeReference, id);
+
+  /// Runs [build], which calls code of the app, and turns what it throws into a
+  /// failure.
+  Future<FirestoreResult<R>> _send<I, R>(
+    I Function() build,
+    Future<FirestoreResult<R>> Function(I input) send,
+  ) async {
+    final I input;
+    try {
+      input = build();
+    } on Object catch (error, stackTrace) {
+      return _fire._guard.failure(error, stackTrace);
+    }
+    return send(input);
+  }
+}
+
+/// A [TypedCollection] whose documents can be deleted and brought back.
+///
+/// Every read and query leaves out soft deleted documents, unless it says
+/// something else. A document without the meta field, which this package did
+/// not create, can be read by its id, but no query finds it.
+base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
+    extends TypedCollection<T, F> {
+  /// Creates a collection. See [TypedCollection.new].
+  TypedSoftDeleteCollection(
+    super.fire, {
+    required super.path,
+    required super.fields,
+    required super.fromDoc,
+    required super.toMap,
+    super.cache,
+  }) : super._withSoftDelete();
+
+  /// Reads the document [id]. `null` when it does not exist, or is soft deleted
+  /// and [includeDeleted] is `false`.
+  ///
+  /// See [TypedCollection.get].
+  @override
+  Future<FirestoreResult<T?>> get(
+    String id, {
+    bool refresh = false,
+    bool includeDeleted = false,
+  }) => _get(id, refresh: refresh, filter: includeDeleted ? null : _live);
+
+  /// Returns the document [id] now, and again after every change. `null` when
+  /// it does not exist, or is soft deleted and [includeDeleted] is `false`.
+  ///
+  /// See [TypedCollection.watch].
+  @override
+  Stream<FirestoreResult<T?>> watch(String id, {bool includeDeleted = false}) =>
+      _watch(id, includeDeleted ? null : _live);
+
+  /// Every document, also the soft deleted ones.
+  FireQuery<T, F> includeDeleted() => _query(DeletedDocuments.include);
+
+  /// Only the soft deleted documents, for example for a trash can.
+  FireQuery<T, F> onlyDeleted() => _query(DeletedDocuments.only);
+
+  FireQuery<T, F> _query(DeletedDocuments documents) => FireQuery._(
+    _fire,
+    TypedCollection._baseOf(
+      _fire,
+      nativeReference.path,
+      DeletedFilter(_live!.field, documents),
+    ),
+    _fields,
+    _fromDoc,
+  );
+
+  /// Hides the document [id] from reads and queries. [restore] brings it back.
+  ///
+  /// [actorId] is the user who deletes it. An empty one fails with
+  /// [FirestoreErrorCode.invalidArgument].
+  ///
+  /// Fails with [FirestoreErrorCode.notFound] when the document does not exist.
+  /// Offline that is known later, through [WriteReceipt.settled]. Deleting
+  /// twice is a success and replaces the time and the user.
+  Future<FirestoreResult<WriteReceipt>> softDelete(
+    String id, {
+    required String actorId,
+  }) => _fire._writer.softDelete(
+    nativeReference,
+    id,
+    _payloads,
+    actorId: actorId,
+  );
+
+  /// Undoes [softDelete] for the document [id].
+  ///
+  /// Fails with [FirestoreErrorCode.notFound] when the document does not exist.
+  /// For a document that is not soft deleted it is a success.
+  Future<FirestoreResult<WriteReceipt>> restore(String id) =>
+      _fire._writer.restore(nativeReference, id, _payloads);
+}
+
+/// A collection for a model without generated code.
+///
+/// ```dart
+/// final clubs = CollectionRef<Club>(
+///   fire,
+///   path: 'clubs',
+///   fromDoc: (doc) => Club.fromJson(doc.data, id: doc.id),
+///   toMap: (club) => club.toJson(),
+/// );
+/// final query = clubs.where((f) => f['city'].isEqualTo('Izmir'));
+/// final result = await query.getList();
+/// ```
+final class CollectionRef<T extends Object>
+    extends TypedCollection<T, DocFields> {
+  /// Creates a collection. See [TypedCollection.new].
+  CollectionRef(
+    super.fire, {
+    required super.path,
+    required super.fromDoc,
+    required super.toMap,
+    super.cache,
+  }) : super(fields: const DocFields());
+}
+
+/// A [CollectionRef] with soft delete.
+final class SoftDeleteCollectionRef<T extends Object>
+    extends TypedSoftDeleteCollection<T, DocFields> {
+  /// Creates a collection. See [TypedCollection.new].
+  SoftDeleteCollectionRef(
+    super.fire, {
+    required super.path,
+    required super.fromDoc,
+    required super.toMap,
+    super.cache,
+  }) : super(fields: const DocFields());
+}
