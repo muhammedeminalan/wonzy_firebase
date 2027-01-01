@@ -152,9 +152,9 @@ It writes the function into the block, here for a model with the field `name`:
   fields that the package sets by itself. The id, ignored fields and names inside of a map are
   not in it.
 - Rules for `update` see the whole document after the change, also fields that a Cloud Function
-  wrote or that the model had before. Allow them with
-  `hasOnly(clubsFields().concat(['rank']))`, or check only what the update changes:
-  `request.resource.data.diff(resource.data).affectedKeys().hasOnly(clubsFields())`.
+  wrote or that the model had before. When there are such fields, check only what changes:
+  `request.resource.data.diff(resource.data).affectedKeys().hasOnly(clubsFields())`. To add
+  them to the list would let an app change them.
 - When the `MetaFields` of your `FireConfig` change a name, pass it:
   `--meta-field=createdAt=created_at`.
 - Only text between the markers changes. When a block contains anything else than its function,
