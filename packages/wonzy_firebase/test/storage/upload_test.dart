@@ -193,14 +193,21 @@ void main() {
       expect(await second, [_running(0), _succeeded]);
     });
 
-    test('nothing follows the end', () async {
+    test('nothing follows the end, whatever the SDK sends', () async {
       final upload = start();
       final states = upload.states.toList();
-      final task = sdk.upload..fail(storageException('unknown'));
-      await pumpEventQueue();
+      sdk.upload
+        ..sendError(storageException('unauthorized'))
+        ..progress(4, 4)
+        ..sendError(storageException('unknown'))
+        ..succeed(totalBytes: 4);
 
-      expect(task.hasListener, isFalse);
-      expect((await states).where((state) => state.isFinal), hasLength(1));
+      expect(await states, [_running(0), isA<StorageUploadFailed>()]);
+      expect(upload.state, isA<StorageUploadFailed>());
+      expect(
+        (await upload.result).errorOrNull?.code,
+        StorageErrorCode.permissionDenied,
+      );
     });
   });
 

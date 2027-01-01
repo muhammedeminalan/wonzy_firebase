@@ -120,9 +120,12 @@ final class StubUpload {
 
   /// Ends the upload with an error of the stream.
   void fail(Object error) {
-    _events.addError(error, _stack);
+    sendError(error);
     end();
   }
+
+  /// Sends an error and leaves the stream open.
+  void sendError(Object error) => _events.addError(error, _stack);
 
   /// Ends the stream.
   void end() => unawaited(_events.close());
