@@ -18,6 +18,8 @@ import 'package:wonzy_firebase/src/firestore/meta_fields.dart';
 import 'package:wonzy_firebase/src/firestore/write_payloads.dart';
 import 'package:wonzy_firebase/src/firestore/write_receipt.dart';
 
+part 'fields.dart';
+
 /// Keeps documents in memory, so that reading one again costs nothing.
 ///
 /// It is used by reads of single documents only. A document leaves the cache
