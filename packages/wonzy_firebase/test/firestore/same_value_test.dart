@@ -22,6 +22,8 @@ void main() {
   test('equal contents are the same', () {
     expect(sameValue(fields(), fields()), isTrue);
     expect(sameValue(null, null), isTrue);
+    expect(sameValue([double.nan], [double.nan]), isTrue);
+    expect(sameValue(double.nan, 1.0), isFalse);
   });
 
   for (final (label, change) in <(String, void Function(Map<String, Object?>))>[
