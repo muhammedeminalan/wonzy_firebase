@@ -1,5 +1,5 @@
-// The examples show the call, and leave out what to do with its result.
-// ignore_for_file: unused_result
+// The examples print what came out.
+// ignore_for_file: avoid_print
 
 import 'dart:io';
 
@@ -57,8 +57,14 @@ void main() {
         .orderBy((c) => c.memberCount.descending())
         .getPage(limit: 20);
 
-    await fire.clubs.update(id, (c) => [c.memberCount.increment(1)]);
-    await fire.clubs.softDelete(id, actorId: uid);
+    final updated = await fire.clubs.update(
+      id,
+      (c) => [c.memberCount.increment(1)],
+    );
+    if (updated.isSuccess) print('One more member.');
+
+    final deleted = await fire.clubs.softDelete(id, actorId: uid);
+    if (deleted.isSuccess) print('Deleted. restore() brings it back.');
 
     final club = page.dataOrNull!.items.single;
     expect((club.id, club.name, club.memberCount), (id, 'Chess', 1));
