@@ -97,7 +97,7 @@ void main() {
   });
 
   test('equality does not depend on the side', () {
-    const FireSuccess<num, TestError> wide = FireSuccess<num, TestError>(1);
+    const wide = FireSuccess<num, TestError>(1);
     const FireSuccess<num, TestError> narrow = FireSuccess<int, TestError>(1);
 
     expect(wide == narrow, isFalse);

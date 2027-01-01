@@ -6,7 +6,7 @@ final _directive = RegExp(
   r'^\s*(?:import|export|part)\b[^;]*;',
   multiLine: true,
 );
-final _quoted = RegExp(r'''['"]([^'"]+)['"]''');
+final _quoted = RegExp('''['"]([^'"]+)['"]''');
 
 const _dartLibraries = {
   'dart:async',
