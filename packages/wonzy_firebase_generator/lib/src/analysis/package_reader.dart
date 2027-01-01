@@ -6,12 +6,13 @@ import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/diagnostic/diagnostic.dart';
 import 'package:path/path.dart' as p;
 import 'package:source_gen/source_gen.dart';
+import 'package:wonzy_firebase_generator/src/analysis/meta_names_reader.dart';
 import 'package:wonzy_firebase_generator/src/analysis/model_reader.dart';
 import 'package:wonzy_firebase_generator/src/specs.dart';
 
 /// What the `lib/` directory of a package contains.
 final class PackageModels {
-  PackageModels._(this.collections, this.metaFields);
+  PackageModels._(this.collections, this.metaNames);
 
   /// The models with `@FireCollection`, by the address of their library.
   ///
@@ -19,9 +20,8 @@ final class PackageModels {
   /// their declaration.
   final Map<Uri, List<ModelSpec>> collections;
 
-  /// The files that create `MetaFields`, which can change the names of fields
-  /// at run time.
-  final List<Uri> metaFields;
+  /// The names that the package gives to meta fields at run time.
+  final List<MetaName> metaNames;
 }
 
 /// Reads the package at [root].
@@ -38,12 +38,17 @@ Future<PackageModels> readPackage(String root) async {
   try {
     final session = contexts.contexts.first.currentSession;
     final libraries = <LibraryElement>{};
-    final metaFields = <Uri>[];
+    final metaNames = <MetaName>[];
     for (final path in _dartFilesIn(directory)) {
       final file = session.getParsedUnit(path);
       if (file is! ParsedUnitResult) continue;
-      if (file.content.contains(_metaFields)) metaFields.add(file.uri);
-      // Only these need an analysis, which takes much longer than reading.
+      // Only some files need an analysis, which takes much longer than reading.
+      if (mayHaveMetaNames(file.unit)) {
+        final resolved = await session.getResolvedUnit(path);
+        if (resolved is ResolvedUnitResult) {
+          metaNames.addAll(metaNamesIn(resolved));
+        }
+      }
       if (!_hasAnnotations(file)) continue;
       final unit = await session.getUnitElement(path);
       // Every other result is a part that belongs to no library.
@@ -55,7 +60,7 @@ Future<PackageModels> readPackage(String root) async {
           for (final model in readModels(library))
             if (model.collection != null) model,
         ],
-    }, metaFields);
+    }, metaNames);
   } finally {
     await contexts.dispose();
   }
@@ -65,8 +70,6 @@ List<String> _dartFilesIn(String directory) => [
   for (final file in Directory(directory).listSync(recursive: true))
     if (file is File && p.extension(file.path) == '.dart') file.path,
 ]..sort();
-
-final _metaFields = RegExp(r'\bMetaFields\(');
 
 /// Whether a declaration in [file] has an annotation.
 ///

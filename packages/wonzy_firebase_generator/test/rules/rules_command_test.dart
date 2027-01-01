@@ -94,35 +94,6 @@ Then add it to the conditions for create and update, such as:
     expect((await runIn(app)).out, 'firestore.rules is up to date.\n');
   });
 
-  test('names that MetaFields change have to be passed', () async {
-    final app = await createWith(
-      '// wonzy:begin clubPosts\n// wonzy:end clubPosts\n',
-      models: {
-        'lib/fire.dart': "const a = MetaFields(createdAt: 'created_at');",
-      },
-    );
-
-    final without = await runIn(app);
-    expect(without.exit, RulesExit.upToDate);
-    expect(
-      without.err,
-      'package:app/fire.dart creates MetaFields. Pass every name that it '
-      'changes, such as --meta-field=createdAt=created_at.\n',
-    );
-
-    final run = await runIn(app, const [
-      '--meta-field=createdAt=created_at',
-      '--meta-field',
-      'deletedBy=deleted_by',
-    ]);
-    expect(run.err, isEmpty);
-    expect(
-      rulesOf(app).readAsStringSync(),
-      contains(r"return ['it\'s.text', 'created_at', 'updatedAt'];"),
-    );
-    expect(run.out, contains("    'deletedAt',\n    'deleted_by'\n"));
-  });
-
   test('a change that was saved during the analysis is kept', () async {
     final app = await createWith(clubsBlock);
     final run = runIn(app);
