@@ -19,6 +19,9 @@ environment:
 dependencies:
   # 7.0.0 changed the native SDKs, without a breaking change in the Dart API.
   cloud_firestore: ">=6.10.0 <8.0.0"
+  # cloud_firestore depends on it too. FakeFirestore needs it: nothing else
+  # tells what a FieldValue does.
+  cloud_firestore_platform_interface: ">=8.0.7 <9.0.0"
   flutter:
     sdk: flutter
   # Flutter depends on it too, so it adds nothing to an app.

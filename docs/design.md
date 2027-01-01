@@ -259,6 +259,7 @@ UI isolate. Firestore calls stay on the root isolate; only plain Dart data cross
 |---|---|---|
 | Unit | `flutter_test`, hand-written stubs | Error mapping, timeouts, cache, retry |
 | Fake | `fake_cloud_firestore` | Query building, payloads |
+| Contract | The same suite with `FakeFirestore` and the emulator | `testing.dart` behaves like the SDK |
 | Generator | `build_test` golden and compile tests | Exact output and diagnostics |
 | Emulator | `integration_test` against the Firestore emulator | Real types, indexes, Rules, limits |
 

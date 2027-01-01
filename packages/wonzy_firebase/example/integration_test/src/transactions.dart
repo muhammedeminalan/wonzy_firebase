@@ -57,6 +57,35 @@ void testTransactions(FirebaseFirestore Function() db) {
     expect((await things.get('a')).okay!['n'], applied);
   });
 
+  test('an update of what the transaction found missing', () async {
+    final fire = newFire(db());
+    final things = newCollection(fire);
+
+    final result = await fire.runTransaction((transaction) async {
+      final part = things.inTransaction(transaction);
+      expect(await part.get('a'), isNull);
+      part.update('a', (f) => [f['n'].set(1)]);
+    });
+
+    expect(result.errorOrNull?.code, FirestoreErrorCode.invalidArgument);
+    expect((await things.get('a')).okay, isNull);
+  });
+
+  test('a transaction does not change the local cache', () async {
+    final fire = newFire(db());
+    final things = newCollection(fire);
+    (await things.set('a', {'n': 1})).okay;
+    (await things.get('a')).okay;
+
+    (await fire.runTransaction((transaction) async {
+      things.inTransaction(transaction).update('a', (f) => [f['n'].set(2)]);
+    })).okay;
+
+    final local = await things.get('a', policy: ReadPolicy.cacheOnly);
+    expect(local.okay!['n'], 1);
+    expect((await things.get('a')).okay!['n'], 2);
+  });
+
   test('an abort hands over its reason and writes nothing', () async {
     final fire = newFire(db());
     final things = newCollection(fire);
