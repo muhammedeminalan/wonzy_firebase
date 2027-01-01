@@ -40,14 +40,16 @@ void main() {
         expect(payloads.update(), {fields.updatedAt: serverTime});
       });
 
-      test('softDelete writes who and when', () {
-        expect(payloads.softDelete(actorId: 'u1'), {
-          fields.isDeleted: true,
-          fields.deletedAt: serverTime,
-          fields.deletedBy: 'u1',
-          fields.updatedAt: serverTime,
+      for (final actorId in ['u1', 'u2']) {
+        test('softDelete writes that $actorId did it, and when', () {
+          expect(payloads.softDelete(actorId: actorId), {
+            fields.isDeleted: true,
+            fields.deletedAt: serverTime,
+            fields.deletedBy: actorId,
+            fields.updatedAt: serverTime,
+          });
         });
-      });
+      }
 
       test('restore writes null and keeps the keys', () {
         final payload = payloads.restore();
