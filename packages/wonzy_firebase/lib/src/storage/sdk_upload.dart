@@ -24,7 +24,7 @@ final class SdkUpload implements StorageUpload {
        ) {
     try {
       _task = start();
-      _task.snapshotEvents.listen(
+      _events = _task.snapshotEvents.listen(
         _onSnapshot,
         onError: _onError,
         onDone: _onDone,
@@ -44,6 +44,7 @@ final class SdkUpload implements StorageUpload {
   final String _path;
   // Only missing when the upload has failed at the start.
   late final UploadTask _task;
+  StreamSubscription<TaskSnapshot>? _events;
   final _changes = StreamController<StorageUploadState>.broadcast();
   final _result = Completer<StorageResult<String>>();
   StorageUploadState _state;
@@ -86,8 +87,12 @@ final class SdkUpload implements StorageUpload {
 
   @override
   Future<bool> cancel() async {
-    // The SDK does not always send an event for it.
-    if (await _ask((task) => task.cancel())) _cancelled();
+    if (await _ask((task) => task.cancel())) {
+      // iOS and macOS send no event when the upload was cancelled before the
+      // plugin listened to it. Nothing would ever end their stream.
+      _cancelled();
+      unawaited(_events?.cancel());
+    }
     return _state is StorageUploadCancelled;
   }
 

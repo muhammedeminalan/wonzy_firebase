@@ -148,7 +148,7 @@ void main() {
       expect(await upload.cancel(), isTrue);
 
       expect(await states, [_running, _cancelled]);
-      expect(sdk.upload.hasListener, isTrue);
+      expect(sdk.upload.hasListener, isFalse);
     });
 
     test('is false when the upload was faster', () async {
@@ -174,6 +174,7 @@ void main() {
 
         expect(await upload.cancel(), isFalse);
         expect(upload.state, _running);
+        expect(sdk.upload.hasListener, isTrue);
 
         sdk.upload.succeed(totalBytes: 4);
         expect((await upload.result).isSuccess, isTrue);
