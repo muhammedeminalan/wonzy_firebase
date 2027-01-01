@@ -10,3 +10,4 @@ add a new ADR that supersedes it and get the owner's approval in the PR.
 | [0003](0003-generator-is-a-separate-package.md) | The generator is a separate package without a runtime dependency | Accepted |
 | [0004](0004-queued-writes-are-not-errors.md) | A timed-out write is queued, not failed | Accepted |
 | [0005](0005-merge-commits-not-squash.md) | PRs merge with a merge commit | Accepted |
+| [0006](0006-companion-packages.md) | Products with native side effects are companion packages | Proposed |
