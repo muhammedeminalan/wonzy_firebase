@@ -65,7 +65,11 @@ final class FakeFirestore implements FirebaseFirestore {
   /// As in the SDK, a write only fails with a code that is final, such as
   /// [FirestoreErrorCode.permissionDenied]. With one that can pass, such as
   /// [FirestoreErrorCode.unavailable], it stays in the queue. It is sent again
-  /// with the next write or by [enableNetwork]. A transaction tries five times.
+  /// with the next write, by [enableNetwork] and by [waitForPendingWrites]. A
+  /// transaction tries five times.
+  ///
+  /// Also as in the SDK, a read that is [FirestoreErrorCode.unavailable] uses
+  /// the cache, and a stream goes on with it until [enableNetwork] is called.
   ///
   /// [FirestoreErrorCode.timeout], [FirestoreErrorCode.parse] and
   /// [FirestoreErrorCode.abortedByCaller] never come from a server. They throw
@@ -125,19 +129,23 @@ final class FakeFirestore implements FirebaseFirestore {
     final wasOnline = _isOnline;
     _isOnline = true;
     unawaited(_sendQueue());
-    if (wasOnline) return;
     for (final listener in [..._listeners]) {
-      unawaited(listener.connect());
+      if (!wasOnline || listener.isUnreachable) unawaited(listener.connect());
     }
   }
 
   /// Waits until the server has answered every write that waits now.
+  ///
+  /// Sends them again when the server could not take them before.
   @override
-  Future<void> waitForPendingWrites() => Future.wait([
-    for (final write in _queue)
-      // Its caller hears of the error.
-      write.settled.future.catchError((Object _) {}),
-  ]);
+  Future<void> waitForPendingWrites() {
+    unawaited(_sendQueue());
+    return Future.wait([
+      for (final write in _queue)
+        // Its caller hears of the error.
+        write.settled.future.catchError((Object _) {}),
+    ]);
+  }
 
   @override
   CollectionReference<Json> collection(String collectionPath) {
@@ -277,8 +285,12 @@ final class FakeFirestore implements FirebaseFirestore {
     final GetOptions(:source, serverTimestampBehavior: times) =
         options ?? const GetOptions();
     if (source != Source.cache && _isOnline) {
-      await ask();
-      if (_isOnline) return read(isFromCache: false, times: times);
+      try {
+        await ask();
+        if (_isOnline) return read(isFromCache: false, times: times);
+      } on FirebaseException catch (error) {
+        if (!_isUnavailable(error)) rethrow;
+      }
     }
     if (source == Source.server) {
       throw _exception(FirestoreErrorCode.unavailable);
@@ -414,6 +426,10 @@ final class FakeFirestore implements FirebaseFirestore {
     }
   }
 }
+
+/// Whether the SDK uses its cache after [error], as it does offline.
+bool _isUnavailable(Object error) =>
+    error is FirebaseException && error.code == 'unavailable';
 
 FirebaseException _exception(FirestoreErrorCode code, [Object? about]) =>
     FirebaseException(

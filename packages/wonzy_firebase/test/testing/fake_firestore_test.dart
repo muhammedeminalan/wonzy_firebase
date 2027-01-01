@@ -105,6 +105,21 @@ void main() {
       expect(isDone, isTrue);
     });
 
+    test('a read without a server uses the cache', () async {
+      final a = db.doc('things/a');
+      await a.set({'n': 1});
+      db.onRequest = (_) => FirestoreErrorCode.unavailable;
+
+      final found = await a.get();
+      expect(found.data(), {'n': 1});
+      expect(found.metadata.isFromCache, isTrue);
+      await expectLater(db.doc('things/b').get(), _failsWith('unavailable'));
+      await expectLater(
+        a.get(const GetOptions(source: Source.server)),
+        _failsWith('unavailable'),
+      );
+    });
+
     test('a read that loses the network uses the cache', () async {
       final a = db.doc('things/a');
       await a.set({'n': 1});
@@ -264,6 +279,42 @@ void main() {
         expect(saved, 2);
       });
     }
+
+    test('a wrong item fails at once, also with a listener', () async {
+      final a = db.doc('things/a');
+      await a.set({
+        'list': [1],
+      });
+      final events = <Object?>[];
+      final listener = a.snapshots().listen(
+        (event) => events.add(event.data()),
+      );
+      addTearDown(listener.cancel);
+      await pumpEventQueue();
+
+      for (final wrong in [
+        FieldValue.arrayRemove([
+          [1],
+        ]),
+        FieldValue.arrayUnion([FieldValue.serverTimestamp()]),
+      ]) {
+        await expectLater(a.update({'list': wrong}), throwsArgumentError);
+      }
+      await a.update({'n': 1});
+      expect(events.last, {
+        'list': [1],
+        'n': 1,
+      });
+    });
+
+    test('are sent by waiting for them', () async {
+      db.onRequest = (_) => FirestoreErrorCode.unavailable;
+      unawaited(db.doc('things/a').set({'n': 1}));
+      await pumpEventQueue();
+      db.onRequest = null;
+      await db.waitForPendingWrites();
+      expect((await db.doc('things/a').get()).metadata.isFromCache, isFalse);
+    });
 
     test('keep what the caller gave them', () async {
       final tags = ['a'];

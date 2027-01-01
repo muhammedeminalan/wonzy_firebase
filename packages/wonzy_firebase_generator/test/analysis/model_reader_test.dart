@@ -205,6 +205,23 @@ class Follower { const Follower(this.id); final String id; }
     });
   });
 
+  test('only documents have fields that the package writes', () async {
+    final models = await specsOf('''
+@FireModel()
+class Visit { const Visit(this.createdAt); final int createdAt; }
+@FireCollection('clubs')
+class Club {
+  const Club(this.createdAt, this.isDeleted, this.deletedAt, this.deletedBy);
+  final DateTime createdAt;
+  final int isDeleted;
+  final int deletedAt;
+  final int deletedBy;
+}
+''');
+
+    expect(models.map((model) => model.fields.length), [1, 4]);
+  });
+
   test('reads annotations of a parameter like those of its field', () async {
     final models = await specsOf('''
 @FireCollection('clubs')

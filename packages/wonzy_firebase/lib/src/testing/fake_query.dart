@@ -138,28 +138,34 @@ base class _FakeQuery implements Query<Json> {
   }
 
   @override
-  Future<QuerySnapshot<Json>> get([GetOptions? options]) =>
-      firestore._get(_ask, options, _read);
-
-  Future<void> _ask() {
-    if (_parts.problem case final problem?) {
-      throw _exception(FirestoreErrorCode.invalidArgument, problem);
-    }
-    return firestore._ask(FakeRequest(FakeRequestKind.list, _parts.path));
+  Future<QuerySnapshot<Json>> get([GetOptions? options]) async {
+    if (_problem case final problem?) throw problem;
+    return firestore._get(_ask, options, _read);
   }
+
+  FirebaseException? get _problem => switch (_parts.problem) {
+    final problem? => _exception(FirestoreErrorCode.invalidArgument, problem),
+    null => null,
+  };
+
+  Future<void> _ask() =>
+      firestore._ask(FakeRequest(FakeRequestKind.list, _parts.path));
 
   @override
   Stream<QuerySnapshot<Json>> snapshots({
     bool includeMetadataChanges = false,
     ListenSource source = ListenSource.defaultSource,
-  }) => firestore._listen<QuerySnapshot<Json>, _FakeQuerySnapshot>(
-    _ask,
-    _read,
-    isNews: (before, after) =>
-        (after.._before = before).docChanges.isNotEmpty ||
-        includeMetadataChanges && after._hasOtherMetadata(before),
-    isKnown: (snapshot) => snapshot.docs.isNotEmpty,
-  );
+  }) => switch (_problem) {
+    final problem? => Stream.error(problem),
+    null => firestore._listen<QuerySnapshot<Json>, _FakeQuerySnapshot>(
+      _ask,
+      _read,
+      isNews: (before, after) =>
+          (after.._before = before).docChanges.isNotEmpty ||
+          includeMetadataChanges && after._hasOtherMetadata(before),
+      isKnown: (snapshot) => snapshot.docs.isNotEmpty,
+    ),
+  };
 
   @override
   AggregateQuery count() => _FakeAggregateQuery(this);
@@ -228,6 +234,7 @@ final class _FakeAggregateQuery implements AggregateQuery {
     AggregateSource source = AggregateSource.server,
   }) async {
     final db = query.firestore;
+    if (query._problem case final problem?) throw problem;
     if (!db._isOnline) throw _exception(FirestoreErrorCode.unavailable);
     await query._ask();
     return _FakeAggregate(
