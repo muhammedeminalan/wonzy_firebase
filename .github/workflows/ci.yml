@@ -154,6 +154,24 @@ jobs:
             --project demo-wonzy-firebase --only firestore \
             "flutter test integration_test/all_test.dart -d macos"
 
+  database-emulator:
+    name: Realtime Database emulator
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Test
+        working-directory: packages/wonzy_firebase_database/example
+        run: |
+          flutter pub get
+          npx --yes firebase-tools@14.5.1 emulators:exec \
+            --project demo-wonzy-database --only database \
+            "flutter test integration_test/all_test.dart -d macos"
+
   security-rules:
     name: Security Rules
     # The image has the Java and the Node.js that the emulator needs.
@@ -178,7 +196,14 @@ jobs:
   # The only required check. Add new jobs to `needs`.
   ci-ok:
     if: always()
-    needs: [messages, check, lowest-dependencies, package-score, emulator, security-rules]
+    needs:
+      - messages
+      - check
+      - lowest-dependencies
+      - package-score
+      - emulator
+      - database-emulator
+      - security-rules
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
