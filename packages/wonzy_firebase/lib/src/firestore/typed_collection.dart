@@ -192,6 +192,14 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   Future<FirestoreResult<WriteReceipt>> hardDelete(String id) =>
       _fire._writer.hardDelete(nativeReference, id);
 
+  /// The same writes, as a part of [batch].
+  CollectionWrites<T, F> inBatch(FireBatch batch) =>
+      CollectionWrites._(this, batch._scope);
+
+  /// Reads and writes of this collection, as a part of [transaction].
+  TransactionCollection<T, F> inTransaction(FireTransaction transaction) =>
+      TransactionCollection._(this, transaction._scope);
+
   /// Runs [build], which calls code of the app, and turns what it throws into a
   /// failure.
   Future<FirestoreResult<R>> _send<I, R>(
@@ -285,6 +293,15 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
   /// For a document that is not soft deleted it is a success.
   Future<FirestoreResult<WriteReceipt>> restore(String id) =>
       _fire._writer.restore(nativeReference, id, _payloads);
+
+  @override
+  SoftDeleteWrites<T, F> inBatch(FireBatch batch) =>
+      _SoftDeleteBatchCollection(this, batch._scope);
+
+  @override
+  SoftDeleteTransactionCollection<T, F> inTransaction(
+    FireTransaction transaction,
+  ) => SoftDeleteTransactionCollection._(this, transaction._scope);
 }
 
 /// A collection for a model without generated code.

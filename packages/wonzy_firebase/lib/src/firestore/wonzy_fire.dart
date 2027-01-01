@@ -6,6 +6,7 @@ import 'package:wonzy_firebase/src/core/fire_clock.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/core/page_result.dart';
 import 'package:wonzy_firebase/src/core/read_cache.dart';
+import 'package:wonzy_firebase/src/firestore/batch_runner.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/fire_config.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
@@ -15,9 +16,12 @@ import 'package:wonzy_firebase/src/firestore/firestore_reader.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_watcher.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_writer.dart';
 import 'package:wonzy_firebase/src/firestore/meta_fields.dart';
+import 'package:wonzy_firebase/src/firestore/transaction_runner.dart';
 import 'package:wonzy_firebase/src/firestore/write_payloads.dart';
 import 'package:wonzy_firebase/src/firestore/write_receipt.dart';
+import 'package:wonzy_firebase/src/firestore/write_scope.dart';
 
+part 'collection_scopes.dart';
 part 'fields.dart';
 part 'fire_query.dart';
 part 'typed_collection.dart';
@@ -94,6 +98,58 @@ final class WonzyFire {
   late final _reader = FirestoreReader(_guard);
   late final _watcher = FirestoreWatcher(_guard, _reader);
   late final _writer = FirestoreWriter(_guard, _onWrite);
+
+  /// Sends several writes that are applied together or not at all.
+  ///
+  /// ```dart
+  /// await fire.runBatch((batch) {
+  ///   fire.clubs.inBatch(batch).softDelete(clubId, actorId: userId);
+  ///   fire.members.inBatch(batch).hardDelete(memberId);
+  /// });
+  /// ```
+  ///
+  /// [body] must not be async and can add up to 500 writes. When one of them is
+  /// invalid, or [body] throws, nothing is sent. Like a single write, a batch
+  /// is queued while the device is offline.
+  ///
+  /// Throws a [StateError] when the batch is used after [body] has ended.
+  Future<FirestoreResult<WriteReceipt>> runBatch(
+    void Function(FireBatch batch) body,
+  ) => BatchRunner(
+    nativeFirestore,
+    _guard,
+    _onWrite,
+  ).run((scope) => body(FireBatch._(scope)));
+
+  /// Reads documents and writes what depends on them, without losing a change
+  /// that somebody else makes at the same time.
+  ///
+  /// ```dart
+  /// await fire.runTransaction((transaction) async {
+  ///   final clubs = fire.clubs.inTransaction(transaction);
+  ///   final club = await clubs.get(clubId);
+  ///   if (club == null) throw const TransactionAbort(JoinProblem.noSuchClub);
+  ///   clubs.update(clubId, (c) => [c.memberCount.set(club.memberCount + 1)]);
+  /// });
+  /// ```
+  ///
+  /// Every read must come before the first write. [body] can run several times,
+  /// so it must not change anything but the database. To stop, throw a
+  /// [TransactionAbort]; its reason arrives in [FirestoreError.reason].
+  ///
+  /// A transaction needs the server: offline it fails. After
+  /// [FirestoreErrorCode.timeout] it may still be applied.
+  ///
+  /// Throws a [StateError] when [body] reads after a write, or uses the
+  /// transaction after it has ended.
+  Future<FirestoreResult<R>> runTransaction<R>(
+    Future<R> Function(FireTransaction transaction) body,
+  ) => TransactionRunner(
+    nativeFirestore,
+    _guard,
+    config.readTimeout,
+    _onWrite,
+  ).run((scope) => body(FireTransaction._(scope)));
 
   /// Forgets every document in memory. Call it when the user signs out.
   void clearCache() {
