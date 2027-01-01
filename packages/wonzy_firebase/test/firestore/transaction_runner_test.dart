@@ -31,7 +31,13 @@ void main() {
 
   TransactionRunner runnerFor(FirebaseFirestore db) {
     final guard = FirestoreGuard(FireConfig(onUnexpectedError: reported.add));
-    return TransactionRunner(db, guard, timeout, written.add);
+    return TransactionRunner(
+      db,
+      guard,
+      written.add,
+      timeout: timeout,
+      maxAttempts: 2,
+    );
   }
 
   /// Runs a body once with [transaction].
@@ -69,6 +75,27 @@ void main() {
       'updatedAt': FieldValue.serverTimestamp(),
     });
     expect(written, ['clubs/a', 'clubs/b', 'clubs/c']);
+  });
+
+  test('the SDK hears how often it may try', () async {
+    final db = StubFirestore(onTransaction: (body, _) => body(transaction));
+
+    await runnerFor(db).run((tx) async {});
+
+    expect(db.maxAttempts, 2);
+  });
+
+  test('the transaction of the SDK is there while the body runs', () async {
+    late TransactionScope leaked;
+    final result = await once().run((tx) async {
+      leaked = tx;
+      tx.native.set(clubs.doc('native'), {'count': 1});
+    });
+
+    expect(result.isSuccess, isTrue);
+    expect(transaction.writes.single.$1, 'clubs/native');
+    expect(written, isEmpty);
+    expect(() => leaked.native, throwsStateError);
   });
 
   test('a missing or deleted document is null', () async {

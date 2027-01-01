@@ -1,3 +1,6 @@
+// What was written shows in the next read.
+// ignore_for_file: unused_result
+
 import 'package:cloud_firestore/cloud_firestore.dart'
     show FieldPath, FieldValue, Timestamp;
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';

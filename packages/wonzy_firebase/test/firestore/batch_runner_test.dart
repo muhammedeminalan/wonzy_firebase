@@ -190,11 +190,26 @@ void main() {
     expect(stub.batches.single.commits, 0);
   });
 
+  test('a batch that only the batch of the SDK wrote to is sent', () async {
+    await clubs.doc('a').set({'name': 'Go'});
+
+    final result = await runner.run(
+      (batch) => batch.native.set(clubs.doc('a'), {
+        'visits': FieldValue.increment(1),
+      }, SetOptions(merge: true)),
+    );
+
+    expect(result.dataOrNull?.status, WriteStatus.confirmed);
+    expect((await clubs.doc('a').get()).data(), {'name': 'Go', 'visits': 1});
+    expect(written, isEmpty);
+  });
+
   test('using the batch after its body is a StateError', () async {
     late BatchScope leaked;
     await runner.run((batch) => leaked = batch);
 
     expect(() => leaked.hardDelete(clubs, 'a'), throwsStateError);
+    expect(() => leaked.native, throwsStateError);
   });
 
   test('a batch without an answer is queued and can be rejected later', () {

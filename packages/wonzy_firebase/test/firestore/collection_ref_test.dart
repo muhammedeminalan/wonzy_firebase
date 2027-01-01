@@ -1,3 +1,6 @@
+// What was written shows in the next read.
+// ignore_for_file: unused_result
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/firestore.dart';
@@ -265,6 +268,143 @@ void main() {
     );
 
     expect(posts.nativeReference.path, 'clubs/a/posts/{x}/likes');
+  });
+
+  test('a collection writes only the times that it asks for', () async {
+    Map<String, Object?> toMap(Club club) => club.toMap();
+    final log = CollectionRef<Club>(
+      fire,
+      path: 'log',
+      fromDoc: Club.fromDoc,
+      toMap: toMap,
+      times: FireTimes.created,
+    );
+    final soft = SoftDeleteCollectionRef<Club>(
+      fire,
+      path: 'soft',
+      fromDoc: Club.fromDoc,
+      toMap: toMap,
+      times: FireTimes.none,
+    );
+
+    await log.set('a', const Club(name: 'Chess'));
+    await soft.set('a', const Club(name: 'Chess'));
+
+    expect((await db.doc('log/a').get()).data()!.keys, [
+      ...const Club(name: '').toMap().keys,
+      'createdAt',
+    ]);
+    expect((await db.doc('soft/a').get()).data()!.keys, [
+      ...const Club(name: '').toMap().keys,
+      'isDeleted',
+      'deletedAt',
+      'deletedBy',
+    ]);
+  });
+
+  test('a soft delete and a restore can change other fields', () async {
+    Future<Map<String, Object?>?> saved(String id) async =>
+        (await db.doc('clubs/$id').get()).data();
+    for (final id in ['a', 'b', 'c']) {
+      await clubs.set(id, const Club(name: 'Chess'));
+    }
+
+    await clubs.softDelete(
+      'a',
+      actorId: 'user',
+      changes: (f) => [f['reason'].set('spam')],
+    );
+    await fire.runBatch(
+      (batch) => clubs
+          .inBatch(batch)
+          .softDelete(
+            'b',
+            actorId: 'user',
+            changes: (f) => [f['reason'].set('old')],
+          ),
+    );
+    await fire.runTransaction(
+      (tx) async => clubs
+          .inTransaction(tx)
+          .softDelete(
+            'c',
+            actorId: 'user',
+            changes: (f) => [f['reason'].set('wish')],
+          ),
+    );
+    for (final (id, reason) in [('a', 'spam'), ('b', 'old'), ('c', 'wish')]) {
+      expect(await saved(id), containsPair('reason', reason));
+      expect(await saved(id), containsPair('deletedBy', 'user'));
+    }
+
+    await clubs.restore('a', changes: (f) => [f['reason'].set(null)]);
+    await fire.runBatch(
+      (batch) => clubs
+          .inBatch(batch)
+          .restore('b', changes: (f) => [f['reason'].set(null)]),
+    );
+    for (final id in ['a', 'b']) {
+      expect(await saved(id), containsPair('reason', null));
+      expect(await saved(id), containsPair('isDeleted', false));
+    }
+  });
+
+  test('those changes cannot be of a field that is written anyway', () async {
+    await clubs.set('a', const Club(name: 'Chess'));
+    List<FieldChange> changes(DocFields f) => [f['deletedBy'].set('nobody')];
+
+    final results = [
+      await clubs.softDelete('a', actorId: 'user', changes: changes),
+      await clubs.restore('a', changes: changes),
+      await fire.runBatch(
+        (batch) => clubs
+            .inBatch(batch)
+            .softDelete('a', actorId: 'user', changes: changes),
+      ),
+      await fire.runBatch(
+        (batch) => clubs.inBatch(batch).restore('a', changes: changes),
+      ),
+    ];
+
+    for (final result in results) {
+      final FireResult<Object?, FirestoreError> failure = result;
+      expect(failure.errorOrNull?.code, FirestoreErrorCode.invalidArgument);
+    }
+    expect((await clubs.get('a')).dataOrNull?.name, 'Chess');
+  });
+
+  test('a new id leads to a document that does not exist yet', () async {
+    final id = clubs.newId();
+
+    expect(id, isNot(clubs.newId()));
+    expect((await clubs.get(id)).dataOrNull, isNull);
+    await clubs.set(id, const Club(name: 'Chess'));
+    expect((await clubs.get(id)).dataOrNull?.name, 'Chess');
+  });
+
+  test('a batch and a transaction hand over those of the SDK', () async {
+    final batch = await fire.runBatch(
+      (batch) =>
+          batch.nativeBatch.set(clubs.nativeReference.doc('a'), {'name': 'Go'}),
+    );
+    final transaction = await fire.runTransaction((tx) async {
+      final ref = plain.nativeReference.doc('b');
+      tx.nativeTransaction.set(ref, {'name': 'Chess'});
+    }, maxAttempts: 1);
+
+    expect(batch.isSuccess, isTrue);
+    expect(transaction.isSuccess, isTrue);
+    expect((await db.doc('clubs/a').get()).data(), {'name': 'Go'});
+    expect((await db.doc('cities/izmir/clubs/b').get()).data(), {
+      'name': 'Chess',
+    });
+  });
+
+  test('a transaction without an attempt is an ArgumentError', () {
+    expect(
+      () => fire.runTransaction((tx) async {}, maxAttempts: 0),
+      throwsArgumentError,
+    );
   });
 
   test('a batch or transaction of another WonzyFire is a StateError', () async {

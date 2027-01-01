@@ -26,6 +26,53 @@ void main() {
     softDelete: false,
   );
 
+  for (final (times, created, updated) in const [
+    (FireTimes.both, ['createdAt'], ['updatedAt']),
+    (FireTimes.created, ['createdAt'], <String>[]),
+    (FireTimes.updated, <String>[], ['updatedAt']),
+    (FireTimes.none, <String>[], <String>[]),
+  ]) {
+    test('the package writes $times, and the model the others', () {
+      final payloads = WritePayloads(
+        MetaPayloads(const MetaFields()),
+        softDelete: true,
+        times: times,
+      );
+      final own = {'createdAt': 1, 'updatedAt': 2};
+      final server = {
+        for (final name in [...created, ...updated]) name: serverTime,
+      };
+      final change = {for (final name in updated) name: serverTime};
+
+      expect(payloads.create(own), {
+        ...own,
+        ...server,
+        'isDeleted': false,
+        'deletedAt': null,
+        'deletedBy': null,
+      });
+      expect(payloads.update({'name': 'Go'}), {'name': 'Go', ...change});
+      expect(payloads.softDelete(actorId: 'u1'), {
+        'isDeleted': true,
+        'deletedAt': serverTime,
+        'deletedBy': 'u1',
+        ...change,
+      });
+      expect(payloads.restore(), {
+        'isDeleted': false,
+        'deletedAt': null,
+        'deletedBy': null,
+        ...change,
+      });
+      for (final MapEntry(key: name, :value) in own.entries) {
+        final write = payloads.update;
+        server.containsKey(name)
+            ? expect(() => write({name: value}), _invalid(name))
+            : expect(write({name: value}), {name: value, ...change});
+      }
+    });
+  }
+
   group('create', () {
     test('adds the meta fields', () {
       expect(softDelete.create({'name': 'Chess'}), {
