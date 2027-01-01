@@ -266,17 +266,21 @@ final class StubBatch implements WriteBatch {
 
 /// A transaction that reads [documents] by path and records its writes.
 final class StubTransaction implements Transaction {
-  StubTransaction([this.documents = const {}]);
+  /// Every read fails with [error] when there is one.
+  StubTransaction([this.documents = const {}, this.error]);
 
   final Map<String, StubDocumentSnapshot> documents;
+  final Exception? error;
   final writes = <(String, Object?)>[];
 
   @override
   Future<DocumentSnapshot<T>> get<T extends Object?>(
     DocumentReference<T> documentReference,
-  ) async =>
-      (documents[documentReference.path] ?? StubDocumentSnapshot(null))
-          as DocumentSnapshot<T>;
+  ) async {
+    if (error case final error?) throw error;
+    final document = documents[documentReference.path];
+    return (document ?? StubDocumentSnapshot(null)) as DocumentSnapshot<T>;
+  }
 
   @override
   Transaction set<T>(
