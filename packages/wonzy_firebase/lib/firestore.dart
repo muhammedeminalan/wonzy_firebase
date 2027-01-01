@@ -2,6 +2,7 @@
 library;
 
 export 'core.dart';
+export 'src/firestore/field_rules.dart' show FieldRules;
 export 'src/firestore/fire_builder.dart' show FireBuilder;
 export 'src/firestore/fire_call.dart'
     show FireCall, FireObserver, FireOperation;
