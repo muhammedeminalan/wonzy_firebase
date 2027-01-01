@@ -2,6 +2,18 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.7.0-dev (Unreleased)
+
+### Added
+
+- `WonzyFunctions` in `functions.dart`: callable functions with types for the request and the
+  answer, and a typed `FunctionsError`.
+
+### Changed
+
+- The package depends on `cloud_functions`.
+- The result types are in the package `wonzy_firebase_core`. The imports stay the same.
+
 ## 0.6.0 (Unreleased)
 
 ### Added
