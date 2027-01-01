@@ -19,6 +19,9 @@ environment:
 dependencies:
   # 7.0.0 changed the native SDKs, without a breaking change in the Dart API.
   cloud_firestore: ">=6.10.0 <8.0.0"
+  # The same two majors, for the same reason. 6.7.0 was released together with
+  # cloud_firestore 6.10.0, and both need firebase_core 4.14.0.
+  firebase_auth: ">=6.7.0 <8.0.0"
   flutter:
     sdk: flutter
   # Flutter depends on it too, so it adds nothing to an app.
