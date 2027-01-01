@@ -67,12 +67,12 @@ base class TypedCollection<T extends Object, F extends TypedFields>
     this._toMap,
     this._cache,
     this._live,
-  ) : _payloads = WritePayloads(fire._meta, softDelete: _live != null),
-      super._(
+  ) : super._(
         fire,
         _baseOf(fire, nativeReference.path, _live),
         fields,
         fromDoc,
+        WritePayloads(fire._meta, softDelete: _live != null),
       ) {
     _cache?._check();
   }
@@ -126,7 +126,6 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   final CollectionReference<Map<String, Object?>> nativeReference;
 
   final Map<String, Object?> Function(T value) _toMap;
-  final WritePayloads _payloads;
   final FireCache? _cache;
 
   /// Hides soft deleted documents. `null` without soft delete.
@@ -276,7 +275,9 @@ base class TypedCollection<T extends Object, F extends TypedFields>
 /// something else. A document without the meta field, which this package did
 /// not create, can be read by its id, but no query finds it.
 base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
-    extends TypedCollection<T, F> {
+    extends TypedCollection<T, F>
+    with _LiveDocuments<T, F>
+    implements SoftDeleteQuery<T, F> {
   /// Creates a collection. See [TypedCollection.new].
   TypedSoftDeleteCollection(
     super.fire, {
@@ -311,7 +312,8 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
   FireQuery<T, F> includeDeleted() => _query(DeletedDocuments.include);
 
   /// Only the soft deleted documents, for example for a trash can.
-  FireQuery<T, F> onlyDeleted() => _query(DeletedDocuments.only);
+  DeletedQuery<T, F> onlyDeleted() =>
+      DeletedQuery._(_query(DeletedDocuments.only));
 
   FireQuery<T, F> _query(DeletedDocuments documents) => FireQuery._(
     _fire,
@@ -322,6 +324,7 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
     ),
     _fields,
     _fromDoc,
+    _payloads,
   );
 
   /// Hides the document [id] from reads and queries. [restore] brings it back.

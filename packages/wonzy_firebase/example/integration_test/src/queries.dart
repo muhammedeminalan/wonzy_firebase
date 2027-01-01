@@ -95,6 +95,57 @@ void testQueries(FirebaseFirestore Function() db) {
     expect((await things.getList()).ids, ['a', 'b']);
   });
 
+  test('writes to every document of a query', () async {
+    final fire = newFire(db());
+    final things = newCollection(fire);
+    for (var part = 0; part < 3; part++) {
+      final receipt = await fire.runBatch((batch) {
+        final writes = things.inBatch(batch);
+        for (var i = part * 400; i < (part + 1) * 400; i++) {
+          writes.set('$i', {'n': i, 'state': 'new'});
+        }
+      });
+      expect(receipt.okay.isConfirmed, isTrue);
+    }
+
+    // They do not match any more once they are written.
+    final updated = await things
+        .where((f) => f['state'].isEqualTo('new'))
+        .where((f) => f['n'].isGreaterThanOrEqualTo(100))
+        .updateAll((f) => [f['state'].set('old'), f['n'].increment(5000)]);
+    expect(updated.okay.count, 1100);
+    expect(updated.okay.isConfirmed, isTrue);
+    expect(
+      (await things.where((f) => f['n'].isGreaterThan(9999)).count()).okay,
+      0,
+    );
+    expect(
+      (await things.where((f) => f['state'].isEqualTo('old')).count()).okay,
+      1100,
+    );
+
+    final deleted = await things
+        .where((f) => f['state'].isEqualTo('new'))
+        .softDeleteAll(actorId: 'me');
+    expect(deleted.okay.count, 100);
+    expect((await things.count()).okay, 1100);
+    final restored = await things
+        .onlyDeleted()
+        .orderBy((f) => f['n'].ascending())
+        .limitToLast(10)
+        .restoreAll();
+    expect(restored.okay.count, 10);
+    expect(
+      (await things.where((f) => f['state'].isEqualTo('new')).getList()).ids,
+      [for (var i = 90; i < 100; i++) '$i'],
+    );
+
+    // A limit stays a limit.
+    expect((await things.limit(3).hardDeleteAll()).okay.count, 3);
+    expect((await things.onlyDeleted().hardDeleteAll()).okay.count, 90);
+    expect((await things.includeDeleted().count()).okay, 1107);
+  });
+
   test('bounds of a sorted list', () async {
     final things = newCollection(newFire(db()));
     for (var i = 0; i < 6; i++) {

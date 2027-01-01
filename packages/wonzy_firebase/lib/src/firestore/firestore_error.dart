@@ -68,6 +68,7 @@ final class FirestoreError implements FireError, Exception {
     this.message,
     this.path,
     this.reason,
+    this.writtenCount,
     this.cause,
     this.stackTrace,
   });
@@ -84,6 +85,12 @@ final class FirestoreError implements FireError, Exception {
   /// The object given to [TransactionAbort], for
   /// [FirestoreErrorCode.abortedByCaller] only.
   final Object? reason;
+
+  /// How many documents a write to all documents of a query had changed before
+  /// it failed. `null` for everything else.
+  ///
+  /// These changes stay. Run the same call again to do the rest.
+  final int? writtenCount;
 
   @override
   final Object? cause;
@@ -115,6 +122,7 @@ final class FirestoreError implements FireError, Exception {
       code.name,
       if (path != null) 'path: $path',
       if (reason != null) 'reason: $reason',
+      if (writtenCount != null) 'written: $writtenCount',
       if (message != null) 'message: $message',
     ];
     return 'FirestoreError(${parts.join(', ')})';

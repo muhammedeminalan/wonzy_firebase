@@ -7,6 +7,12 @@ import 'package:wonzy_firebase/firestore.dart';
 import '../support/club.dart';
 import '../support/firestore_stubs.dart';
 
+/// The orders and cursors among the [calls] of the SDK.
+List<String> sorting(List<String> calls) => [
+  for (final call in calls)
+    if (call != 'filter' && !call.startsWith('limit')) call,
+];
+
 void main() {
   late FakeFirebaseFirestore db;
   late CollectionRef<String> things;
@@ -257,11 +263,11 @@ void main() {
         ),
       );
       final first = (await query.getPage(limit: 1)).dataOrNull!;
-      final orders = [...calls.where((call) => call != 'filter')];
+      final orders = sorting(calls);
       calls.clear();
       await query.getPage(limit: 1, after: first.next);
 
-      expect(calls.where((call) => call != 'filter'), [...orders, 'after a']);
+      expect(sorting(calls), [...orders, 'after a']);
       return orders;
     }
 
@@ -402,7 +408,7 @@ void main() {
           .orderBy((f) => f['size'].ascending(startAt: 1))
           .getPage();
 
-      expect(calls, ['size up', 'name up', 'startAt 1']);
+      expect(sorting(calls), ['size up', 'name up', 'startAt 1']);
     });
 
     test('limitToLast is the last call, and replaces limit', () {
@@ -413,7 +419,7 @@ void main() {
 
       calls.clear();
       sorted.limitToLast(3).limit(2).nativeQuery;
-      expect(calls, ['size up', 'endAt 5']);
+      expect(calls, ['size up', 'endAt 5', 'limit 2']);
     });
   });
 

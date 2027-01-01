@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Bounds of a sorted query: `ascending` and `descending` take `startAt`,
   `startAfter`, `endAt` and `endBefore`.
 - `limitToLast`.
+- `updateAll`, `softDeleteAll`, `restoreAll` and `hardDeleteAll` write to every
+  document of a query. A failure says how many documents were written before it.
 
 ## 0.2.0 (Unreleased)
 

@@ -12,6 +12,7 @@ export 'src/firestore/wonzy_fire.dart'
         AnyFieldRef,
         CollectionRef,
         CollectionWrites,
+        DeletedQuery,
         DocFields,
         FieldChange,
         FieldRef,
@@ -27,6 +28,7 @@ export 'src/firestore/wonzy_fire.dart'
         MapFieldRef,
         NumberFieldChanges,
         SoftDeleteCollectionRef,
+        SoftDeleteQuery,
         SoftDeleteTransactionCollection,
         SoftDeleteWrites,
         TimeFieldChanges,
@@ -36,4 +38,4 @@ export 'src/firestore/wonzy_fire.dart'
         TypedSoftDeleteCollection,
         WonzyFire;
 export 'src/firestore/write_receipt.dart'
-    show AddReceipt, WriteReceipt, WriteStatus;
+    show AddReceipt, BulkReceipt, WriteReceipt, WriteStatus;

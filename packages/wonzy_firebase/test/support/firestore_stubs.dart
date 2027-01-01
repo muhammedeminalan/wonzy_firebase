@@ -36,13 +36,16 @@ final class StubCollection implements CollectionReference<Json> {
 
 /// A collection that writes down how it is queried, and returns [docs].
 final class RecordingCollection implements CollectionReference<Json> {
-  RecordingCollection(this.calls, this.docs, {this.onAggregate});
+  RecordingCollection(this.calls, this.docs, {this.onAggregate, this.error});
 
   final List<String> calls;
   final List<StubSnapshot> docs;
 
   /// What [count] and [aggregate] answer.
   final Future<AggregateQuerySnapshot> Function()? onAggregate;
+
+  /// Every read fails with it.
+  final Object? error;
 
   @override
   String get path => 'clubs';
@@ -73,7 +76,10 @@ final class RecordingCollection implements CollectionReference<Json> {
   }
 
   @override
-  Query<Json> limit(int limit) => this;
+  Query<Json> limit(int limit) {
+    calls.add('limit $limit');
+    return this;
+  }
 
   @override
   Query<Json> limitToLast(int limit) {
@@ -125,7 +131,7 @@ final class RecordingCollection implements CollectionReference<Json> {
 
   @override
   Future<QuerySnapshot<Json>> get([GetOptions? options]) async =>
-      StubQuerySnapshot(docs);
+      error == null ? StubQuerySnapshot(docs) : Future.error(error!);
 }
 
 /// An aggregate that does what the test says.

@@ -166,6 +166,38 @@ final class FirestoreReader {
         return snapshot.getAverage(field);
       });
 
+  /// The size of a part of [references].
+  static const referencesPerRead = 500;
+
+  /// Finds every document of [query], from the server and in parts.
+  ///
+  /// With [isLimited] the query has a limit, and one read returns it all.
+  Future<FirestoreResult<List<DocumentReference<Json>>>> references(
+    Query<Json> query, {
+    required bool isLimited,
+  }) async {
+    // By path: a document that moves between two reads is found twice.
+    final found = <String, DocumentReference<Json>>{};
+    DocumentSnapshot<Json>? last;
+    while (true) {
+      var part = last == null ? query : query.startAfterDocument(last);
+      if (!isLimited) part = part.limit(referencesPerRead);
+      final result = await _guard.read(() => part.get(_serverOnly));
+      switch (result) {
+        case FireFailure(:final error):
+          return FireFailure(error);
+        case FireSuccess(data: QuerySnapshot(:final docs)):
+          for (final doc in docs) {
+            found[doc.reference.path] = doc.reference;
+          }
+          if (isLimited || docs.length < referencesPerRead) {
+            return FireSuccess(found.values.toList());
+          }
+          last = docs.last;
+      }
+    }
+  }
+
   Future<FirestoreResult<QuerySnapshot<Json>>> _getSnapshot(
     Query<Json> query,
   ) => _guard.read(

@@ -1,19 +1,29 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter_test/flutter_test.dart' show fail;
+import 'package:flutter_test/flutter_test.dart' show Timeout, fail;
+import 'package:flutter_test/flutter_test.dart' as flutter_test show test;
 import 'package:wonzy_firebase/wonzy_firebase.dart';
 
 export 'package:cloud_firestore/cloud_firestore.dart'
     show FieldPath, FirebaseFirestore, GeoPoint, Timestamp;
-export 'package:flutter_test/flutter_test.dart';
+export 'package:flutter_test/flutter_test.dart' hide test;
 export 'package:wonzy_firebase/wonzy_firebase.dart';
 
 typedef Fields = Map<String, Object?>;
 
-/// Does not wait long, because nothing but the emulator has to answer.
+/// A test that may take its time.
+///
+/// After 500 writes, a runner of GitHub is busy for 15 seconds. A test that
+/// runs into its timeout goes on in the background, and breaks the next one.
+void test(String description, FutureOr<void> Function() body) => flutter_test
+    .test(description, body, timeout: const Timeout(Duration(minutes: 5)));
+
+/// Waits for a slow machine too, because the emulator always answers.
 WonzyFire newFire(
   FirebaseFirestore db, {
-  Duration readTimeout = const Duration(seconds: 5),
-  Duration writeTimeout = const Duration(seconds: 2),
+  Duration readTimeout = const Duration(minutes: 1),
+  Duration writeTimeout = const Duration(minutes: 1),
   PageProbe pageProbe = PageProbe.lookahead,
 }) => WonzyFire(
   db,
@@ -40,9 +50,9 @@ SoftDeleteCollectionRef<Fields> newCollection(
 
 /// Waits until [isDone].
 Future<void> until(bool Function() isDone) async {
-  final end = DateTime.now().add(const Duration(seconds: 10));
+  final end = DateTime.now().add(const Duration(seconds: 30));
   while (!isDone()) {
-    if (DateTime.now().isAfter(end)) fail('It did not happen in 10 seconds.');
+    if (DateTime.now().isAfter(end)) fail('It did not happen in 30 seconds.');
     await Future<void>.delayed(const Duration(milliseconds: 20));
   }
 }
