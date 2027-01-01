@@ -119,13 +119,14 @@ void main() {
 
   File file(String path) => File('${app.path}/$path');
 
-  Future<void> dart(List<String> arguments) async {
+  Future<void> dart(List<String> arguments, {int exitsWith = 0}) async {
     final ProcessResult(:exitCode, :stdout, :stderr) = await Process.run(
       Platform.resolvedExecutable,
       arguments,
       workingDirectory: app.path,
     );
-    expect(exitCode, 0, reason: 'dart ${arguments.join(' ')}\n$stdout$stderr');
+    final output = 'dart ${arguments.join(' ')}\n$stdout$stderr';
+    expect(exitCode, exitsWith, reason: output);
   }
 
   Future<void> build() => dart(['run', 'build_runner', 'build']);
@@ -174,6 +175,7 @@ void main() {
 
   test('the rules command reads the same models', () async {
     const command = ['run', 'wonzy_firebase_generator:rules'];
+    await dart([...command, '--file=firestore.rules', '--check'], exitsWith: 1);
     await dart([...command, '--file=firestore.rules']);
 
     expect(file('firestore.rules').readAsStringSync(), '''

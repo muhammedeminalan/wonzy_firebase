@@ -13,7 +13,7 @@ enum RulesExit {
   /// Every block in the file fits the models.
   upToDate(0),
 
-  /// The file has no block.
+  /// The file has no block, or `--check` found one that does not fit.
   notUpToDate(1),
 
   /// The command line is wrong.
@@ -95,16 +95,26 @@ final class _RulesCommand {
       final function = _functionOf(block, collections);
       if (!block.contains(function)) outdated[block] = function;
     }
-    if (outdated.isNotEmpty) {
+    if (outdated.isEmpty) {
+      if (source.blocks.isNotEmpty) {
+        _out.writeln('${_options.file} is up to date.');
+      }
+    } else if (_options.isCheck) {
+      _explainOutdated(outdated);
+    } else {
       _write(source.replace(outdated));
       final names = outdated.keys.map((block) => block.name).join(', ');
       _out.writeln('Updated in ${_options.file}: $names.');
-    } else if (source.blocks.isNotEmpty) {
-      _out.writeln('${_options.file} is up to date.');
     }
     source.blocks.map((block) => block.name).forEach(collections.remove);
-    _explainMissing(collections);
-    return source.blocks.isEmpty ? RulesExit.notUpToDate : RulesExit.upToDate;
+    _explainMissing(
+      collections,
+      onlyNames: _options.isCheck && source.blocks.isNotEmpty,
+    );
+    final isOutdated = _options.isCheck && outdated.isNotEmpty;
+    return isOutdated || source.blocks.isEmpty
+        ? RulesExit.notUpToDate
+        : RulesExit.upToDate;
   }
 
   File get _file => File(p.join(_directory, _options.file));
@@ -115,7 +125,7 @@ final class _RulesCommand {
     } on FileSystemException catch (error) {
       throw _Failure('Cannot read ${_options.file}: ${_reasonOf(error)}.');
     } on FormatException catch (error) {
-      throw _notChanged(error.message);
+      throw _mistake(error.message);
     }
   }
 
@@ -127,8 +137,8 @@ final class _RulesCommand {
     }
   }
 
-  _Failure _notChanged(String reason) =>
-      _Failure('${_options.file} is not changed.\n$reason');
+  _Failure _mistake(String reason) =>
+      _Failure('${_options.file} has a mistake.\n$reason');
 
   Future<_Collections> _collections() async {
     final root = _packageRoot();
@@ -185,14 +195,14 @@ final class _RulesCommand {
     final RulesBlock(:name, :line) = block;
     final owners = collections[name];
     if (owners == null) {
-      throw _notChanged(
+      throw _mistake(
         'Line $line: no collection has the accessor `$name`. Remove the block, '
         'or write another name in both markers: '
         '${collections.keys.join(', ')}.',
       );
     }
     if (owners.length > 1) {
-      throw _notChanged('Line $line: ${_sameAccessor(name, owners)}');
+      throw _mistake('Line $line: ${_sameAccessor(name, owners)}');
     }
     return owners.single.function;
   }
@@ -203,7 +213,25 @@ final class _RulesCommand {
         'Set another `accessor:` in all but one of them.';
   }
 
-  void _explainMissing(_Collections collections) {
+  void _explainOutdated(Map<RulesBlock, List<String>> outdated) {
+    _out.writeln('${_options.file} is not up to date.');
+    outdated.forEach((block, function) {
+      final before = block.literals.toSet();
+      final after = literalsIn(function.join()).toSet();
+      final changes = [
+        for (final name in before.difference(after)) '  - $name',
+        for (final name in after.difference(before)) '  + $name',
+      ];
+      _out.writeln('\nLine ${block.line}, block `${block.name}`:');
+      if (changes.isEmpty) {
+        _out.writeln('  The names are the same, but not how they are written.');
+      }
+      changes.forEach(_out.writeln);
+    });
+    _out.writeln('\nRun the command without --check to write it.');
+  }
+
+  void _explainMissing(_Collections collections, {required bool onlyNames}) {
     final blocks = {
       for (final MapEntry(key: name, value: owners) in collections.entries)
         if (owners.length == 1)
@@ -213,9 +241,12 @@ final class _RulesCommand {
               '// wonzy:end $name\n',
     };
     if (blocks.isNotEmpty) {
+      _out.writeln(
+        '\n${_options.file} has no block for ${blocks.keys.join(', ')}.',
+      );
+    }
+    if (blocks.isNotEmpty && !onlyNames) {
       _out.write('''
-
-${_options.file} has no block for ${blocks.keys.join(', ')}.
 Paste what you need into `match /databases/{database}/documents`:
 
 ${blocks.values.join('\n')}

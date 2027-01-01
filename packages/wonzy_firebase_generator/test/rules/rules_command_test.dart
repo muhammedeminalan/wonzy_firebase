@@ -154,7 +154,7 @@ Then add it to the conditions for create and update, such as:
     test('when a block has the name of no collection', () async {
       await expectFailure(
         '// wonzy:begin club\n// wonzy:end club\n',
-        'firestore.rules is not changed.\n'
+        'firestore.rules has a mistake.\n'
             'Line 3: no collection has the accessor `club`. Remove the '
             'block, or write another name in both markers: clubs, clubPosts.\n',
       );
@@ -163,7 +163,7 @@ Then add it to the conditions for create and update, such as:
     test('when a marker is missing', () async {
       await expectFailure(
         '// wonzy:begin clubPosts\n',
-        'firestore.rules is not changed.\n'
+        'firestore.rules has a mistake.\n'
             'Line 3: the block `clubPosts` has no end. Add '
             '`// wonzy:end clubPosts` after it.\n',
       );
@@ -172,7 +172,7 @@ Then add it to the conditions for create and update, such as:
     test('when a block could belong to two collections', () async {
       await expectFailure(
         '// wonzy:begin clubPosts\n// wonzy:end clubPosts\n',
-        'firestore.rules is not changed.\n'
+        'firestore.rules has a mistake.\n'
             'Line 3: the accessor `clubPosts` belongs to Post '
             '(package:app/club.dart) and to EventPost (package:app/event.dart). '
             'Set another `accessor:` in all but one of them.\n',
