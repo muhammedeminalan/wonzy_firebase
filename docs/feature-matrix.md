@@ -14,12 +14,15 @@ source at the commits pinned in `tool/fetch_refs.sh`. Refresh with the `wf-rival
 | firestore_plus | 0.1.0 | Oct–Nov 2026 | Runtime wrapper, no generation, exceptions |
 | firestore_builder | 0.1.7 | Sep 2026 | Generates from a YAML file, needs Freezed |
 | flutterfire_gen* | – | May 2026 | Separate read, create and update types |
-| cloud_firestore_odm* | 1.0.0-dev.88 | Oct 2024 | Official, abandoned pre-release, `cloud_firestore ^5` |
+| cloud_firestore_odm* | 1.0.0-dev.88 | Oct 2024 | Official pre-release, repository archived in April 2026, `cloud_firestore ^5` |
 | firecraft | 0.2.0 | mid 2026 | Small CRUD wrapper |
 | firebase_pagination* | 4.3.0 | Nov 2026 | Pagination widgets only, `cloud_firestore ^7.1.0` |
 | firebase_rules*, firestore_access_policy | 0.2.1, 0.3.1 | 2026 | Write Rules in Dart |
 
 ## Firestore features
+
+The last column is the version that has the feature, or is planned to have it. Everything up to
+0.2 is in the repository. Nothing is published on pub.dev yet.
 
 | Feature | firestore_odm | firestore_plus | firestore_builder | cloud_firestore_odm | wonzy target |
 |---|---|---|---|---|---|
