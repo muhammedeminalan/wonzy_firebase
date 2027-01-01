@@ -100,6 +100,28 @@ void main() {
     expect(error.stackTrace, same(stack));
   });
 
+  test('a message does not have the value that caused it', () {
+    const secret = 'jane@example.com';
+    for (final (error, message) in [
+      (() => DateTime.parse(secret), 'FormatException: Invalid date format'),
+      (
+        () => throw ArgumentError.value(secret, 'mail', 'is wrong'),
+        'ArgumentError: mail: is wrong',
+      ),
+      (() => throw ArgumentError('is wrong'), 'ArgumentError: is wrong'),
+      (() => throw StateError('is wrong'), 'Bad state: is wrong'),
+    ]) {
+      try {
+        error();
+        fail('Nothing was thrown.');
+      } on Object catch (error, stackTrace) {
+        final result = toFirestoreError(error, stackTrace);
+        expect(result.message, message);
+        expect(result.cause, same(error));
+      }
+    }
+  });
+
   test('an ArgumentError becomes invalidArgument', () {
     final original = ArgumentError.value(Object(), 'value', 'not supported');
 

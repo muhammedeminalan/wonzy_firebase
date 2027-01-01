@@ -1,0 +1,31 @@
+rules_version = '2';
+
+// For the emulator only. Everybody may read and write here: never deploy this.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /clubs/{club} {
+      allow read: if true;
+      allow create, update: if request.resource.data.name is string
+        && request.resource.data.name.size() <= 40;
+    }
+
+    // For a collection group, at any depth.
+    match /{path=**}/posts/{post} {
+      allow read, write: if true;
+    }
+
+    // Every test uses its own run, so that no test sees the data of another.
+    match /runs/{run} {
+      match /open/{document=**} {
+        allow read, write: if true;
+      }
+      match /short/{document} {
+        allow read: if true;
+        allow write: if request.resource.data.name.size() <= 10;
+      }
+      match /closed/{document} {
+        allow read, write: if false;
+      }
+    }
+  }
+}
