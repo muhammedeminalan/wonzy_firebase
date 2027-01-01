@@ -15,18 +15,19 @@ are generated from your classes.
 | [`wonzy_firebase_database`](packages/wonzy_firebase_database) | The Realtime Database |
 | [`wonzy_firebase_core`](packages/wonzy_firebase_core) | The result and error types of the others. It comes with them |
 
-> **In development.** Nothing is published on pub.dev yet.
+> **0.8 is the first version on pub.dev.** It has the API that is meant for 1.0. Until then, a
+> version such as 0.9 may still change it.
 
-| Version | Goal |
+| Version | What it brought |
 |---|---|
-| 0.1 | Firestore runtime. Complete, not released yet |
-| 0.2 | Code generation for typed collections. Complete, not released yet |
-| 0.3 | Joined filters, aggregates, bulk writes, live pages, an observer for costs, limits for fields. Complete, not released yet |
-| 0.4 | A command that writes the fields of your models into Security Rules, a Firestore in memory for tests, guides to move an app. Complete, not released yet |
-| 0.5 | Auth: email, Google, Apple, phone, guests, a second factor, and the account. Complete, not released yet |
-| 0.6 | Storage: uploads with progress and pause, downloads, lists, a policy for sizes and types. Complete, not released yet |
-| 0.7 | Cloud Functions and Remote Config, packages for Messaging, Analytics and the Realtime Database, guides to App Check and Crashlytics. Complete, not released yet |
-| 0.8 | The API as it is meant for 1.0, after a real app moved to the package. Complete, not released yet |
+| 0.1 | Firestore runtime |
+| 0.2 | Code generation for typed collections |
+| 0.3 | Joined filters, aggregates, bulk writes, live pages, an observer for costs, limits for fields |
+| 0.4 | A command that writes the fields of your models into Security Rules, a Firestore in memory for tests, guides to move an app |
+| 0.5 | Auth: email, Google, Apple, phone, guests, a second factor, and the account |
+| 0.6 | Storage: uploads with progress and pause, downloads, lists, a policy for sizes and types |
+| 0.7 | Cloud Functions and Remote Config, packages for Messaging, Analytics and the Realtime Database, guides to App Check and Crashlytics |
+| 0.8 | The API as it is meant for 1.0, after a real app moved to the package |
 | 1.0 | After an app in production has used 0.8. See the [roadmap](docs/roadmap.md) |
 
 The [design](docs/design.md) explains the decisions. To try the package with the Firestore
