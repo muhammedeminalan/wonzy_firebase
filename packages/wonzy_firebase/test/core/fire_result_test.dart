@@ -40,6 +40,50 @@ void main() {
     expect(empty.isSuccess, isTrue);
   });
 
+  test('fold calls the function of its case only', () {
+    String describe(FireResult<int, TestError> result) => result.fold(
+      onSuccess: (data) => 'data $data',
+      onFailure: (error) => 'error ${error.message}',
+    );
+
+    expect(describe(success), 'data 1');
+    expect(describe(failure), 'error offline');
+  });
+
+  test('map converts the data of a success', () {
+    expect(
+      success.map((data) => 'number $data'),
+      const FireSuccess<String, TestError>('number 1'),
+    );
+  });
+
+  test('map keeps the error of a failure and does not convert', () {
+    final mapped = failure.map<String>((_) => fail('must not be called'));
+
+    expect(mapped.errorOrNull, same(error));
+  });
+
+  test('flatMap continues a success with the next result', () {
+    expect(
+      success.flatMap<String>((data) => FireSuccess('number $data')),
+      const FireSuccess<String, TestError>('number 1'),
+    );
+  });
+
+  test('flatMap returns the failure of the next result', () {
+    const other = TestError('other');
+
+    final chained = success.flatMap<String>((_) => const FireFailure(other));
+
+    expect(chained.errorOrNull, same(other));
+  });
+
+  test('flatMap keeps the error of a failure and does not continue', () {
+    final chained = failure.flatMap<String>((_) => fail('must not be called'));
+
+    expect(chained.errorOrNull, same(error));
+  });
+
   test('results with equal contents are equal', () {
     final two = [1, 2].last;
 

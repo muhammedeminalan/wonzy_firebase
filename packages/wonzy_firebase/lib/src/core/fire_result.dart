@@ -33,6 +33,30 @@ sealed class FireResult<T, E extends FireError> {
     FireSuccess() => null,
     FireFailure(:final error) => error,
   };
+
+  /// Turns both cases into one value.
+  R fold<R>({
+    required R Function(T data) onSuccess,
+    required R Function(E error) onFailure,
+  }) => switch (this) {
+    FireSuccess(:final data) => onSuccess(data),
+    FireFailure(:final error) => onFailure(error),
+  };
+
+  /// Converts the data of a success. A failure keeps its error, and [convert]
+  /// is not called.
+  FireResult<R, E> map<R>(R Function(T data) convert) => switch (this) {
+    FireSuccess(:final data) => FireSuccess(convert(data)),
+    FireFailure(:final error) => FireFailure(error),
+  };
+
+  /// Continues a success with [next], which can fail itself. A failure keeps
+  /// its error, and [next] is not called.
+  FireResult<R, E> flatMap<R>(FireResult<R, E> Function(T data) next) =>
+      switch (this) {
+        FireSuccess(:final data) => next(data),
+        FireFailure(:final error) => FireFailure(error),
+      };
 }
 
 /// A call that worked.
