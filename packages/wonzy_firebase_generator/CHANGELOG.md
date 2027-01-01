@@ -2,31 +2,33 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 0.8.0 (Unreleased)
+0.8.0 is the first version on pub.dev. The ones below it were steps in the repository.
+
+## 0.8.0 (2027-01-01)
 
 ### Added
 
 - `@FireCollection(times:)`, also for the lists of the `rules` command.
 
-## 0.7.0 (Unreleased)
+## 0.7.0 (not published)
 
 ### Changed
 
 - Goes with `wonzy_firebase` 0.7.0. Nothing else has changed.
 
-## 0.6.0 (Unreleased)
+## 0.6.0 (not published)
 
 ### Changed
 
 - Goes with `wonzy_firebase` 0.6.0. Nothing else has changed.
 
-## 0.5.0 (Unreleased)
+## 0.5.0 (not published)
 
 ### Changed
 
 - Goes with `wonzy_firebase` 0.5.0. Nothing else has changed.
 
-## 0.4.0 (Unreleased)
+## 0.4.0 (not published)
 
 ### Added
 
@@ -37,7 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Names that `MetaFields` changes in `lib/` are compared with `--meta-field`, and one that is not
   passed is an error.
 
-## 0.3.0 (Unreleased)
+## 0.3.0 (not published)
 
 ### Added
 
@@ -45,7 +47,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   nothing and fails with `FirestoreErrorCode.invalidArgument`, and the message names the field
   but not the value. This helps the user of an app. Only Security Rules protect the data.
 
-## 0.2.0 (Unreleased)
+## 0.2.0 (not published)
 
 ### Added
 
