@@ -46,6 +46,7 @@ void main() {
               limit: limit,
               probe: probe,
               after: after,
+              path: 'clubs',
             )).dataOrNull!;
             pages.add(page);
             after = page.next;
@@ -80,6 +81,7 @@ void main() {
     limit: limit,
     probe: probe,
     after: after,
+    path: 'clubs',
   );
 
   StubQuery answers(List<String> ids, {bool isFromCache = false}) => StubQuery(

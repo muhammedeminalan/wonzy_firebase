@@ -69,6 +69,7 @@ base class TypedCollection<T extends Object, F extends TypedFields>
     this._live,
   ) : super._(
         fire,
+        nativeReference.path,
         _baseOf(fire, nativeReference.path, _live),
         fields,
         fromDoc,
@@ -334,6 +335,7 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
 
   FireQuery<T, F> _query(DeletedDocuments documents) => FireQuery._(
     _fire,
+    _path,
     TypedCollection._baseOf(
       _fire,
       nativeReference.path,

@@ -2,10 +2,14 @@ import 'dart:async';
 
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/core/retry_policy.dart';
+import 'package:wonzy_firebase/src/firestore/fire_call.dart';
 import 'package:wonzy_firebase/src/firestore/fire_config.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error_mapper.dart';
 import 'package:wonzy_firebase/src/firestore/write_receipt.dart';
+
+/// What a [FireCall] says about the answer.
+typedef CallFacts = ({int documentCount, int reads, bool isLocal});
 
 /// Runs SDK calls and turns every outcome into a result.
 ///
@@ -63,6 +67,53 @@ final class FirestoreGuard {
         WriteReceipt(status: WriteStatus.queued, settled: settled),
       ),
     };
+  }
+
+  /// Runs [call] and tells the observer about it. [path] may have ids.
+  ///
+  /// A failure for which [isHidden] is `true` is not worth telling.
+  Future<FirestoreResult<T>> observe<T>(
+    FireOperation operation,
+    String? path,
+    Future<FirestoreResult<T>> Function() call,
+    CallFacts Function(T data) facts, {
+    bool Function(FirestoreErrorCode code)? isHidden,
+  }) async {
+    if (_config.observer == null) return call();
+    final time = Stopwatch()..start();
+    final result = await call();
+    final error = result.errorOrNull?.code;
+    if (error != null && (isHidden?.call(error) ?? false)) return result;
+    tell(operation, path, time.elapsed, switch (result) {
+      FireSuccess(:final data) => facts(data),
+      FireFailure() => noFacts,
+    }, error: error);
+    return result;
+  }
+
+  /// Nothing was returned or written.
+  static const CallFacts noFacts = (documentCount: 0, reads: 0, isLocal: false);
+
+  /// Tells the observer about something that has happened. [path] may have ids.
+  void tell(
+    FireOperation operation,
+    String? path,
+    Duration duration,
+    CallFacts facts, {
+    FirestoreErrorCode? error,
+  }) {
+    final observer = _config.observer;
+    if (observer == null) return;
+    final call = FireCall(
+      operation: operation,
+      path: path == null ? null : pathPattern(path),
+      duration: duration,
+      documentCount: facts.documentCount,
+      reads: facts.reads,
+      isLocal: facts.isLocal,
+      error: error,
+    );
+    runZonedGuarded(() => observer(call), (_, _) {});
   }
 
   /// Turns something that was thrown into a failure, and reports it when it is

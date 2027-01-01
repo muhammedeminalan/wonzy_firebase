@@ -417,6 +417,7 @@ void main() {
               ),
             ),
             (doc) => '${doc.data['at']}',
+            path: 'clubs',
           )
           .toList();
 
@@ -430,7 +431,11 @@ void main() {
 
   group('watchList', () {
     Future<List<Object?>> heard(List<StubQuerySnapshot> snapshots) => watcher
-        .watchList(StubQuery(events: Stream.fromIterable(snapshots)), _name)
+        .watchList(
+          StubQuery(events: Stream.fromIterable(snapshots)),
+          _name,
+          path: 'clubs',
+        )
         .map(_short)
         .toList();
 
@@ -469,7 +474,7 @@ void main() {
         final events = StreamController<QuerySnapshot<Json>>();
         final heard = <Object?>[];
         watcher
-            .watchList(StubQuery(events: events.stream), _name)
+            .watchList(StubQuery(events: events.stream), _name, path: 'clubs')
             .listen((result) => heard.add(_short(result)));
         events.add(StubQuerySnapshot([], isFromCache: true));
         async.elapse(patience);
@@ -541,7 +546,11 @@ void main() {
       final db = FakeFirebaseFirestore();
       final results = <Object?>[];
       final subscription = watcher
-          .watchList(db.collection('clubs').orderBy('name'), _name)
+          .watchList(
+            db.collection('clubs').orderBy('name'),
+            _name,
+            path: 'clubs',
+          )
           .listen((result) => results.add(_short(result)));
       await pumpEventQueue();
       await db.doc('clubs/a').set({'name': 'Chess'});

@@ -2,6 +2,8 @@
 library;
 
 export 'core.dart';
+export 'src/firestore/fire_call.dart'
+    show FireCall, FireObserver, FireOperation;
 export 'src/firestore/fire_config.dart' show FireConfig, PageProbe;
 export 'src/firestore/fire_doc.dart' show FireDoc;
 export 'src/firestore/firestore_error.dart'

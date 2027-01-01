@@ -124,6 +124,7 @@ void main() {
           ),
           name,
           policy: policy,
+          path: 'clubs',
         );
 
         check(result.map((names) => names.single), asked);
@@ -277,8 +278,8 @@ void main() {
     test('equal queries are one read, with a list for each caller', () async {
       final reader = FirestoreReader(const FirestoreGuard(FireConfig()));
       final results = [
-        reader.getList(query, name),
-        reader.getList(query, name),
+        reader.getList(query, name, path: 'clubs'),
+        reader.getList(query, name, path: 'clubs'),
       ];
       await pumpEventQueue();
       expect(reads, hasLength(1));

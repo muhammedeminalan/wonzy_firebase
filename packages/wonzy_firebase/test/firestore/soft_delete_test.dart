@@ -69,7 +69,11 @@ void main() {
       (only, ['a']),
     ]) {
       test('a query that says ${filter.documents.name} returns $ids', () async {
-        final result = await reader.getList(filter.apply(clubs), (d) => d.id);
+        final result = await reader.getList(
+          filter.apply(clubs),
+          (d) => d.id,
+          path: 'clubs',
+        );
 
         expect(result.dataOrNull, ids);
       });
@@ -98,7 +102,11 @@ void main() {
       expect(fields, containsPair('deleted_at', null));
       expect(fields, containsPair('deleted_by', null));
       expect(
-        (await reader.getList(exclude.apply(clubs), (d) => d.id)).dataOrNull,
+        (await reader.getList(
+          exclude.apply(clubs),
+          (d) => d.id,
+          path: 'clubs',
+        )).dataOrNull,
         ['a', 'b'],
       );
     });
