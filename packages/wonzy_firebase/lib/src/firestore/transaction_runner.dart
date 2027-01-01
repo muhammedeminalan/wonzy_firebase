@@ -39,8 +39,8 @@ final class TransactionScope extends WriteScope {
       return documentAt(collection, id);
     });
     try {
-      final snapshot = await _transaction.get(ref);
-      final result = _reader.parseDocument(snapshot, fromDoc, filter: filter);
+      final doc = docFrom(await _transaction.get(ref));
+      final result = _reader.parseDocument(doc, fromDoc, filter: filter);
       return switch (result) {
         FireSuccess(:final data) => data,
         FireFailure(:final error) => throw error,
