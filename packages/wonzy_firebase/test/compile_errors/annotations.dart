@@ -25,4 +25,16 @@ class Ids {
   // ignore: invalid_annotation_target
   @FireField(name: 'size')
   int length() => 0;
+
+  // ignore: invalid_annotation_target
+  @NotEmpty()
+  String get name => '';
+
+  // ignore: invalid_annotation_target
+  @MaxLength(3)
+  void rename() {}
+
+  @Min(1)
+  @Max(1.5)
+  num? level;
 }
