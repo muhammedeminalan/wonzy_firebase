@@ -97,6 +97,17 @@ void main() {
     expect(error.stackTrace, same(stack));
   });
 
+  test('an ArgumentError becomes invalidArgument', () {
+    final original = ArgumentError.value(Object(), 'value', 'not supported');
+
+    final error = toFirestoreError(original, stack);
+
+    expect(error.code, FirestoreErrorCode.invalidArgument);
+    expect(error.message, contains('not supported'));
+    expect(error.cause, same(original));
+    expect(error.stackTrace, same(stack));
+  });
+
   test('anything else becomes unknown and keeps the original', () {
     const exception = FormatException('odd');
 
