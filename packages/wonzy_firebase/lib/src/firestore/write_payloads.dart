@@ -52,6 +52,17 @@ final class WritePayloads {
     return payload..addAll(_meta.update());
   }
 
+  /// For a soft delete by [actorId].
+  Json softDelete({required String actorId}) => actorId.trim().isEmpty
+      ? throw const FirestoreError(
+          FirestoreErrorCode.invalidArgument,
+          message: 'actorId must say who deletes the document.',
+        )
+      : _meta.softDelete(actorId: actorId);
+
+  /// For undoing a soft delete.
+  Json restore() => _meta.restore();
+
   bool _isMeta(String field) {
     final names = _meta.fields;
     return field == names.createdAt ||
