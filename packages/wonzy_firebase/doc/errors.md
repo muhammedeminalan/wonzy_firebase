@@ -9,7 +9,8 @@ The examples use `clubs`, the `SoftDeleteCollectionRef<Club>` of the
 
 ## Tell the user
 
-`code` is an enum, so the analyzer says when a `switch` misses one. Most apps need few texts:
+`code` is an enum. A minor version can add values, so end a `switch` with `_`. Most apps need
+few texts:
 
 ```dart
 String textOf(FirestoreError error) => switch (error.code) {
@@ -25,6 +26,24 @@ String textOf(FirestoreError error) => switch (error.code) {
 `message` is for you, not for the user. It is in English, and it can have the path of a document
 or a value, such as an address that your `fromDoc` could not read. So think about it before you
 send it to a service that collects errors: `code` and `stackTrace` have no data of a user.
+
+## Lose no failure
+
+A call that fails does not stop your code. Forget the result, and nobody learns that the Security
+Rules rejected a write. So the analyzer warns when a result is not used (`unused_result`):
+
+```dart
+final result = await clubs.update(clubId, (f) => [f['name'].set('Chess')]);
+if (result case FireFailure(:final error)) show(textOf(error));
+```
+
+Where a failure really does not matter, say so:
+
+```dart
+unawaited(clubs.update(clubId, (f) => [f['views'].increment(1)]));
+```
+
+The other examples in these guides are short, and leave out what to do with the result.
 
 ## What the codes mean
 
@@ -98,3 +117,25 @@ if (result case FireFailure(:final error)
 
 One wrong document fails the whole list. Otherwise your app would show a list that misses
 something, and nobody would know. Give new fields a default value while old documents exist.
+
+To show what can be read all the same, read the documents as they are and build the models
+yourself. This is a collection with the same path for documents of any kind:
+
+```dart
+final raw = SoftDeleteCollectionRef<FireDoc>(
+  fire,
+  path: 'clubs',
+  fromDoc: (doc) => doc,
+  toMap: (doc) => doc.data,
+);
+
+final docs = (await raw.getList()).dataOrNull ?? [];
+final readable = <Club>[];
+for (final doc in docs) {
+  try {
+    readable.add(Club.fromDoc(doc));
+  } on Object catch (error) {
+    print('${doc.path} does not fit: $error');
+  }
+}
+```

@@ -26,6 +26,17 @@ await clubs.restore(clubId);
 
 Deleting twice is a success. A document that does not exist is `notFound`.
 
+Both can change other fields in the same write, so that Security Rules see one change and nobody
+sees half of it:
+
+```dart
+await clubs.softDelete(
+  clubId,
+  actorId: userId,
+  changes: (f) => [f['reason'].set('It has no members.')],
+);
+```
+
 ## What is hidden
 
 `get`, `watch`, queries, pages and aggregates leave out soft deleted documents. Ask for them

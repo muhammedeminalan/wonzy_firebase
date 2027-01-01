@@ -2,7 +2,7 @@
 // has a block that is not in this file or in the test of the generated code.
 //
 // The code prints and names things that it does not use, as examples do.
-// ignore_for_file: avoid_print, unused_local_variable
+// ignore_for_file: avoid_print, unused_local_variable, unused_result
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';

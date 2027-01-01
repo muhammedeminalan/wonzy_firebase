@@ -105,6 +105,27 @@ switch (await fire.clubs.get(id)) {
 - Offline, a document that the device does not know is the failure `unavailable`. `cloud_firestore`
   gives you an empty list for a query, as if there were no documents.
 - `createdAt` and `updatedAt` are written for you. If your Security Rules list the allowed fields,
-  add these, and `isDeleted`, `deletedAt` and `deletedBy` with soft delete.
+  add these, and `isDeleted`, `deletedAt` and `deletedBy` with soft delete. A collection with
+  `times: FireTimes.none` goes without the times.
 - Every time is a `DateTime` in UTC, and not a `Timestamp`.
 - `set` with `merge` has no counterpart. `update` changes some fields, and `set` replaces them all.
+  Where you need it, the batch of the SDK has it:
+
+  ```dart
+  await fire.runBatch(
+    (batch) => batch.nativeBatch.set(
+      fire.clubs.nativeReference.doc(id),
+      {'memberCount': FieldValue.increment(1)},
+      SetOptions(merge: true),
+    ),
+  );
+  ```
+
+  Such a write gets no meta fields, so `updatedAt` stays as it is.
+- A model cannot hold `FieldValue.serverTimestamp()`. For a server time of your own in a new
+  document, write twice in one batch: `set` the model, then `update` it with
+  `(c) => [c.joinedAt.serverTimestamp()]`.
+- An exception of your own that stops a transaction is the failure `unknown`. Throw a
+  `TransactionAbort` instead, with what you want to know in `reason`.
+- A name of this package can be one of your app, such as `FieldRef`. Hide it where you import the
+  package, or give the import a prefix. Only the libraries with models need it without a prefix.
