@@ -3,12 +3,15 @@ part of 'wonzy_fire.dart';
 /// Where the documents of a query are.
 @immutable
 final class _Source {
-  const _Source(this.fire, this.path, this.filter);
+  const _Source(this.fire, this.path, this.filter, {this.isGroup = false});
 
   final WonzyFire fire;
 
-  /// The path of the collection.
+  /// The path of the collection, or the name of the collections of a group.
   final String path;
+
+  /// Whether it is every collection with one name.
+  final bool isGroup;
 
   /// `null` for a collection without soft delete.
   final DeletedFilter? filter;
@@ -16,7 +19,8 @@ final class _Source {
   /// Makes a new query. fake_cloud_firestore lets all queries of one reference
   /// share their sort order.
   Query<Json> get query {
-    final collection = fire.nativeFirestore.collection(path);
+    final db = fire.nativeFirestore;
+    final collection = isGroup ? db.collectionGroup(path) : db.collection(path);
     return filter?.apply(collection) ?? collection;
   }
 
@@ -25,10 +29,11 @@ final class _Source {
       other is _Source &&
       identical(other.fire, fire) &&
       other.path == path &&
+      other.isGroup == isGroup &&
       other.filter == filter;
 
   @override
-  int get hashCode => Object.hash(path, filter);
+  int get hashCode => Object.hash(path, isGroup, filter);
 }
 
 /// Documents that match some conditions, as models of type [T].
@@ -83,8 +88,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// ```
   ///
   /// Conditions on several fields can need an index. The query then fails with
-  /// [FirestoreErrorCode.failedPrecondition], and the message has a link that
-  /// creates it.
+  /// [FirestoreErrorCode.failedPrecondition], which says more about it.
   FireQuery<T, F> where(FireFilter Function(F fields) filter) =>
       _copy(filters: [..._filters, filter(_fields)]);
 
