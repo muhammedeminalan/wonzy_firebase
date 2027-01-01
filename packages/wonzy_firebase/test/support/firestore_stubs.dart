@@ -6,6 +6,11 @@
 // ignore_for_file: subtype_of_sealed_class
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:wonzy_firebase/firestore.dart';
+import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
+import 'package:wonzy_firebase/src/firestore/fire_doc.dart' show docFrom;
+import 'package:wonzy_firebase/src/firestore/firestore_reader.dart';
 
 typedef Json = Map<String, Object?>;
 
@@ -28,6 +33,140 @@ final class StubCollection implements CollectionReference<Json> {
     ids.add(path);
     return document;
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A collection that writes down how it is queried, and returns [docs].
+final class RecordingCollection implements CollectionReference<Json> {
+  RecordingCollection(this.calls, this.docs, {this.onAggregate, this.error});
+
+  final List<String> calls;
+  final List<StubSnapshot> docs;
+
+  /// What [count] and [aggregate] answer.
+  final Future<AggregateQuerySnapshot> Function()? onAggregate;
+
+  /// Every read fails with it.
+  final Object? error;
+
+  @override
+  String get path => 'clubs';
+
+  @override
+  Query<Json> where(
+    Object fieldOrFilter, {
+    Object? isEqualTo,
+    Object? isNotEqualTo,
+    Object? isLessThan,
+    Object? isLessThanOrEqualTo,
+    Object? isGreaterThan,
+    Object? isGreaterThanOrEqualTo,
+    Object? arrayContains,
+    Iterable<Object?>? arrayContainsAny,
+    Iterable<Object?>? whereIn,
+    Iterable<Object?>? whereNotIn,
+    bool? isNull,
+  }) {
+    if (fieldOrFilter is Filter) calls.add('filter');
+    return this;
+  }
+
+  @override
+  Query<Json> orderBy(Object field, {bool descending = false}) {
+    calls.add('$field ${descending ? 'down' : 'up'}');
+    return this;
+  }
+
+  @override
+  Query<Json> limit(int limit) {
+    calls.add('limit $limit');
+    return this;
+  }
+
+  @override
+  Query<Json> limitToLast(int limit) {
+    calls.add('last $limit');
+    return this;
+  }
+
+  @override
+  Query<Json> startAt(Iterable<Object?> values) => _bound('startAt', values);
+
+  @override
+  Query<Json> startAfter(Iterable<Object?> values) =>
+      _bound('startAfter', values);
+
+  @override
+  Query<Json> endAt(Iterable<Object?> values) => _bound('endAt', values);
+
+  @override
+  Query<Json> endBefore(Iterable<Object?> values) =>
+      _bound('endBefore', values);
+
+  Query<Json> _bound(String name, Iterable<Object?> values) {
+    calls.add('$name ${values.join(', ')}');
+    return this;
+  }
+
+  @override
+  AggregateQuery count() => StubAggregateQuery(onAggregate!);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #aggregate) {
+      final field = invocation.positionalArguments.first;
+      calls.add(switch (field) {
+        sum(:final field) => 'sum $field',
+        average(:final field) => 'average $field',
+        _ => '$field',
+      });
+      return StubAggregateQuery(onAggregate!);
+    }
+    return super.noSuchMethod(invocation);
+  }
+
+  @override
+  Query<Json> startAfterDocument(DocumentSnapshot<Object?> document) {
+    calls.add('after ${document.id}');
+    return this;
+  }
+
+  @override
+  Future<QuerySnapshot<Json>> get([GetOptions? options]) async =>
+      error == null ? StubQuerySnapshot(docs) : Future.error(error!);
+}
+
+/// An aggregate that does what the test says.
+final class StubAggregateQuery implements AggregateQuery {
+  StubAggregateQuery(this.onGet);
+
+  final Future<AggregateQuerySnapshot> Function() onGet;
+
+  @override
+  Future<AggregateQuerySnapshot> get({
+    AggregateSource source = AggregateSource.server,
+  }) => onGet();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The answer to an aggregate.
+final class StubAggregate implements AggregateQuerySnapshot {
+  StubAggregate({this.count, this.value});
+
+  @override
+  final int? count;
+
+  final double? value;
+
+  @override
+  double? getSum(String field) => value;
+
+  @override
+  double? getAverage(String field) => value;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -204,4 +343,130 @@ final class _Reference implements DocumentReference<Json> {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A database whose calls do what the test says.
+final class StubFirestore implements FirebaseFirestore {
+  StubFirestore({this.onCommit, this.onTransaction, this.onCollection});
+
+  /// Without it, collections are those of an empty fake.
+  final CollectionReference<Json> Function()? onCollection;
+
+  final Future<void> Function()? onCommit;
+
+  /// Gets the body that the code under test gave to the SDK.
+  final Future<Object?> Function(
+    Future<Object?> Function(Transaction transaction) body,
+    Duration timeout,
+  )?
+  onTransaction;
+
+  final batches = <StubBatch>[];
+  final _collections = FakeFirebaseFirestore();
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String collectionPath) =>
+      onCollection?.call() ?? _collections.collection(collectionPath);
+
+  @override
+  WriteBatch batch() {
+    final batch = StubBatch(onCommit);
+    batches.add(batch);
+    return batch;
+  }
+
+  @override
+  Future<T> runTransaction<T>(
+    TransactionHandler<T> transactionHandler, {
+    Duration timeout = const Duration(seconds: 30),
+    int maxAttempts = 5,
+  }) async => await onTransaction!(transactionHandler, timeout) as T;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Counts what would be sent.
+final class StubBatch implements WriteBatch {
+  StubBatch(this._onCommit);
+
+  final Future<void> Function()? _onCommit;
+  int writes = 0;
+  int commits = 0;
+
+  @override
+  void set<T>(DocumentReference<T> document, T data, [SetOptions? options]) =>
+      writes++;
+
+  @override
+  void update<T>(DocumentReference<T> document, T data) => writes++;
+
+  @override
+  void delete(DocumentReference<Object?> document) => writes++;
+
+  @override
+  Future<void> commit() {
+    commits++;
+    return _onCommit?.call() ?? Future.value();
+  }
+}
+
+/// A transaction that reads [documents] by path and records its writes.
+final class StubTransaction implements Transaction {
+  /// Every read fails with [error] when there is one.
+  StubTransaction([this.documents = const {}, this.error]);
+
+  final Map<String, StubDocumentSnapshot> documents;
+  final Exception? error;
+  final writes = <(String, Object?)>[];
+
+  @override
+  Future<DocumentSnapshot<T>> get<T extends Object?>(
+    DocumentReference<T> documentReference,
+  ) async {
+    if (error case final error?) throw error;
+    final document = documents[documentReference.path];
+    return (document ?? StubDocumentSnapshot(null)) as DocumentSnapshot<T>;
+  }
+
+  @override
+  Transaction set<T>(
+    DocumentReference<T> documentReference,
+    T data, [
+    SetOptions? options,
+  ]) {
+    writes.add((documentReference.path, data));
+    return this;
+  }
+
+  @override
+  Transaction update(
+    DocumentReference<Object?> documentReference,
+    Map<Object, Object?> data,
+  ) {
+    writes.add((documentReference.path, data));
+    return this;
+  }
+
+  @override
+  Transaction delete(DocumentReference<Object?> documentReference) {
+    writes.add((documentReference.path, null));
+    return this;
+  }
+}
+
+/// Reads a document as a collection does.
+extension ReadModel on FirestoreReader {
+  Future<FirestoreResult<T?>> getDocument<T extends Object>(
+    CollectionReference<Json> collection,
+    String id,
+    FromDoc<T> fromDoc, {
+    DeletedFilter? filter,
+    ReadPolicy policy = ReadPolicy.serverFirst,
+  }) async {
+    final result = await getSnapshot(collection, id, policy: policy);
+    return result.flatMap<T?>(
+      (snapshot) => parseDocument(docFrom(snapshot), fromDoc, filter: filter),
+    );
+  }
 }
