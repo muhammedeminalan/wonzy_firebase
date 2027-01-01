@@ -169,6 +169,48 @@ void main() {
       expect(asked, [TargetPlatform.android]);
     });
 
+    // GetBytesResponse in storage/src/desktop/curl_requests.cc of
+    // firebase-cpp-sdk 14.2.0 fills the buffer and then reports a success.
+    group('on Windows, which cuts a file off at the limit,', () {
+      setUp(() {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        sdk.at(_path).onGetData = (_) async => bytes;
+      });
+      tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      test('a part of a file is tooLarge', () async {
+        sdk.at(_path).onGetMetadata = () async => StubFullMetadata({'size': 4});
+
+        final result = await storage.downloadBytes(_path, maxBytes: 3);
+
+        expect(result.errorOrNull?.code, StorageErrorCode.tooLarge);
+      });
+
+      test('a file that just fits is a success', () async {
+        sdk.at(_path).onGetMetadata = () async => StubFullMetadata({'size': 3});
+
+        final result = await storage.downloadBytes(_path, maxBytes: 3);
+
+        expect(result.dataOrNull, same(bytes));
+      });
+
+      test('bytes that may be a part are a failure', () async {
+        sdk.at(_path).onGetMetadata = () async =>
+            throw storageException('unauthorized');
+
+        final result = await storage.downloadBytes(_path, maxBytes: 3);
+
+        expect(result.errorOrNull?.code, StorageErrorCode.permissionDenied);
+      });
+
+      test('a smaller file needs no question', () async {
+        // The stub has no answer for it.
+        final result = await storage.downloadBytes(_path, maxBytes: 4);
+
+        expect(result.dataOrNull, same(bytes));
+      });
+    });
+
     test('a failure does not show the download URL', () async {
       // ReferenceWeb.getData gets the bytes from the download URL.
       final url = Uri.parse('https://host/v0/b/b/o/a?alt=media&token=t0k3n');

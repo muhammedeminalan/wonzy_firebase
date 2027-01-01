@@ -140,7 +140,16 @@ final class WonzyStorage {
     final result = await _call(path, (file) => file.getData(maxBytes));
     switch (result) {
       case FireSuccess(data: final bytes?):
-        return FireSuccess(bytes);
+        // Windows cuts a larger file off at the limit and calls it a success.
+        if (!_isOn(TargetPlatform.windows) || bytes.length < maxBytes) {
+          return FireSuccess(bytes);
+        }
+        return switch (await metadata(path)) {
+          FireFailure(:final error) => FireFailure(error),
+          FireSuccess(:final data) when data.sizeBytes > maxBytes =>
+            FireFailure(_tooLarge(maxBytes)),
+          FireSuccess() => FireSuccess(bytes),
+        };
       case FireSuccess():
         // What the SDK returns on the web.
         return FireFailure(_tooLarge(maxBytes));
