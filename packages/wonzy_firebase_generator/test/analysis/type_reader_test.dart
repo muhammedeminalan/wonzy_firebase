@@ -12,6 +12,8 @@ enum City {
 }
 mixin Named { String get name => 'x'; }
 enum Team with Named { red }
+enum Setting<T> { dark<bool>(), size<int>() }
+enum Range<T extends num> { low<int>() }
 
 @FireModel()
 class Address {
@@ -72,6 +74,9 @@ void main() {
     'Color': 'enum Color',
     'City': 'enum City with a name',
     'Team': 'enum Team with a name',
+    'Setting<dynamic>': 'enum Setting',
+    'Setting<Object?>': 'enum Setting',
+    'Range<num>': 'enum Range',
     'Address': 'model Address',
     'List<String>': 'List<string>',
     'Set<Color>': 'Set<enum Color>',
@@ -157,6 +162,12 @@ class Place {
       '(int, int)': '`(int, int)`',
       'void Function()': '`void Function()`',
       'DocumentReference<Plain>': '`DocumentReference<Plain>`',
+      'DocumentReference<Map<String, Object>>':
+          '`DocumentReference<Map<String, Object>>`',
+      'DocumentReference<Map<String, String?>>':
+          '`DocumentReference<Map<String, String?>>`',
+      'DocumentReference<Map<int, Object?>>':
+          '`DocumentReference<Map<int, Object?>>`',
       'Map<int, String>': '`Map<int, String>`',
       'Map<String?, String>': '`Map<String?, String>`',
       'List<RegExp>': '`RegExp` in `List<RegExp>`',
@@ -183,6 +194,55 @@ class Place {
       );
     });
 
+    test('a class of the package, used in its tests', () async {
+      await expectLater(
+        specsOfLibrary(
+          '''
+import 'package:app/plain.dart';
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+@FireModel()
+class Club { const Club(this.value); final Plain value; }
+''',
+          others: {'app|lib/plain.dart': 'class Plain {}'},
+          path: 'app|test/club.dart',
+        ),
+        throwsInvalid(
+          problem: 'Club.value has the unsupported type `Plain`.',
+          fix:
+              'Annotate `Plain` with @FireModel(), or exclude the field with '
+              '@FireField(ignore: true).',
+          element: 'value',
+        ),
+      );
+    });
+
+    for (final name in ['GeoPoint', 'DocumentReference<Object?>', 'DateTime']) {
+      test('a class $name of somebody else', () async {
+        final declaration = name.replaceFirst('<Object?>', '<T>');
+        Future<void> expectPlain(String library, {required String fix}) =>
+            expectUnsupported(
+              'o.$name',
+              problem: 'Club.value has the unsupported type `$name`.',
+              fix: '$fix, or exclude the field with @FireField(ignore: true).',
+              imports: "import '$library' as o;",
+              others: {
+                'app|lib/own.dart': 'class $declaration {}',
+                'other|lib/other.dart': 'class $declaration {}',
+              },
+            );
+        final className = name.replaceFirst('<Object?>', '');
+
+        await expectPlain(
+          'own.dart',
+          fix: 'Annotate `$className` with @FireModel()',
+        );
+        await expectPlain(
+          'package:other/other.dart',
+          fix: 'Use a supported type',
+        );
+      });
+    }
+
     for (final type in [
       'List<List<int>>',
       'List<Set<int>?>',
@@ -200,6 +260,18 @@ class Place {
         );
       });
     }
+
+    test('an enum with type arguments that its values do not have', () async {
+      await expectUnsupported(
+        'List<Setting<bool>>',
+        problem:
+            'Club.value has the type `Setting<bool>`, but `Setting.values` is '
+            'a `List<Setting<dynamic>>`.',
+        fix:
+            'Use the type `Setting<dynamic>`, or exclude the field with '
+            '@FireField(ignore: true).',
+      );
+    });
 
     test('a type that does not exist', () async {
       await expectUnsupported(

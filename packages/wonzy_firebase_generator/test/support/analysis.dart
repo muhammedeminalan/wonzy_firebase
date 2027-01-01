@@ -19,13 +19,12 @@ Future<List<ModelSpec>> specsOf(
 Future<List<ModelSpec>> specsOfLibrary(
   String library, {
   Map<String, String> others = const {},
-}) => resolveSources({
-  clubPath: library,
-  ...others,
-  ...runtimeSources,
-}, (resolver) async => readModels(await resolver.libraryFor(_clubId)));
-
-final _clubId = AssetId.parse(clubPath);
+  String path = clubPath,
+}) => resolveSources(
+  {path: library, ...others, ...runtimeSources},
+  (resolver) async =>
+      readModels(await resolver.libraryFor(AssetId.parse(path))),
+);
 
 /// Expects that [declarations] are a build error at [element] with exactly
 /// this message.

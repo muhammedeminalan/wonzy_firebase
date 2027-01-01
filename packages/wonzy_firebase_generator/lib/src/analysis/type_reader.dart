@@ -47,7 +47,7 @@ final class TypeReader {
           when key.isDartCoreString && !_isNullable(key) =>
         MapTypeSpec(_read(value, whole), isNullable: isNullable),
       InterfaceType(:final EnumElement element) => EnumTypeSpec(
-        _codeFor(element),
+        _codeForEnum(element, type),
         hidesName: _hasOwnName(element),
         isNullable: isNullable,
       ),
@@ -93,13 +93,31 @@ final class TypeReader {
     );
   }
 
+  /// `Setting.values` has one type, whatever the type arguments of a value are.
+  String _codeForEnum(EnumElement element, InterfaceType type) {
+    final code = _codeFor(element);
+    final types = element.library.typeSystem;
+    final item = types.instantiateInterfaceToBounds(
+      element: element,
+      nullabilitySuffix: NullabilitySuffix.none,
+    );
+    if (types.isSubtypeOf(item, type)) return code;
+    throw invalid(
+      this.element,
+      '$fieldName has the type `$type`, but `$code.values` is a '
+      '`List<$item>`.',
+      fix: 'Use the type `$item`, or $ignoreHint.',
+    );
+  }
+
   Exception _unsupported(DartType type, DartType whole) {
     final inside = type == whole ? '' : ' in `$whole`';
     final element = type.element;
+    // Nobody can annotate a class of somebody else.
     final canBeModel =
         element is ClassElement &&
         !element.library.isInSdk &&
-        !isInPackage(element, _firestorePackages);
+        packageOf(element) == packageOf(_scope.library);
     return invalid(
       this.element,
       '$fieldName has the unsupported type `$type`$inside.',
