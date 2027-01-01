@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart' show Timeout, fail;
 import 'package:flutter_test/flutter_test.dart' as flutter_test show test;
@@ -14,7 +16,7 @@ typedef Fields = Map<String, Object?>;
 ///
 /// After 500 writes, a runner of GitHub is busy for 15 seconds. A test that
 /// runs into its timeout goes on in the background, and breaks the next one.
-void test(String description, Future<void> Function() body) =>
+void test(String description, FutureOr<void> Function() body) =>
     flutter_test.test(
       description,
       body,
