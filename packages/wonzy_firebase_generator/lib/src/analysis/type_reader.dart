@@ -144,9 +144,9 @@ final class TypeReader {
     final uris = libraries.map((library) => '${library.uri}').toList()..sort();
     throw invalid(
       this.element,
-      '$fieldName needs `$missing`, which is generated in '
+      '$fieldName needs `$missing`, which exists in '
       '${uris.join(' and in ')}.',
-      fix: 'Import one of them with a prefix, or hide its `$missing`.',
+      fix: 'Import `$model` with a prefix.',
     );
   }
 

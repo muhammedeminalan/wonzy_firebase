@@ -452,10 +452,27 @@ class Club { const Club(this.tags); final core.$name<String> tags; }
       await expectUnsupported(
         'Place',
         problem:
-            'Club.value needs `PlaceFireModel`, which is generated in '
+            'Club.value needs `PlaceFireModel`, which exists in '
             'package:app/other.dart and in package:app/place.dart.',
-        fix: 'Import one of them with a prefix, or hide its `PlaceFireModel`.',
+        fix: 'Import `Place` with a prefix.',
         imports: "import 'place.dart'; import 'others.dart' hide Place;",
+        others: _place,
+      );
+    });
+
+    test('a model whose generated code its user hides', () async {
+      await expectInvalid(
+        '''
+class PlaceFieldRef {}
+@FireModel()
+class Club { const Club(this.value); final Place value; }
+''',
+        problem:
+            'Club.value needs `PlaceFieldRef`, which exists in '
+            'package:app/club.dart and in package:app/place.dart.',
+        fix: 'Import `Place` with a prefix.',
+        element: 'value',
+        imports: "import 'place.dart';",
         others: _place,
       );
     });

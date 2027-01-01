@@ -43,7 +43,7 @@ final class ScopedName {
     final prefix => '${prefix.displayName}.${_element.displayName}',
   };
 
-  /// The libraries whose generated [name] has the same prefix here.
+  /// The libraries whose [name] has the same prefix here.
   ///
   /// It is generated next to every model that is called like this one, and does
   /// not exist yet when a model is analyzed. Generated code can use it when
@@ -51,6 +51,9 @@ final class ScopedName {
   Set<LibraryElement> librariesOf(String name) {
     if (_element.library == _scope.library) return {_scope.library};
     return {
+      // What the library declares itself hides every import without a prefix.
+      if (_prefix == null && _scope.lookup(name)?.library == _scope.library)
+        _scope.library,
       for (final import in _scope._fragment.libraryImports)
         if (import.prefix?.element == _prefix &&
             _lets(import.combinators, name))
