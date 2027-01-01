@@ -4,7 +4,7 @@ enum _Refusal { full }
 
 void testTransactions(FirebaseFirestore Function() db) {
   test('a batch of 500 writes with server times', () async {
-    final fire = newFire(db(), writeTimeout: slowWrite);
+    final fire = newFire(db());
     final things = newCollection(fire);
 
     final result = await fire.runBatch((batch) {
@@ -15,7 +15,7 @@ void testTransactions(FirebaseFirestore Function() db) {
 
     expect(result.okay.status, WriteStatus.confirmed);
     expect((await things.getList()).okay, hasLength(500));
-  }, timeout: slowTest);
+  });
 
   test('a batch with an update of a missing document writes nothing', () async {
     final fire = newFire(db());
@@ -32,7 +32,7 @@ void testTransactions(FirebaseFirestore Function() db) {
   });
 
   test('ten transactions at once lose no change', () async {
-    final fire = newFire(db(), readTimeout: const Duration(seconds: 30));
+    final fire = newFire(db());
     final things = newCollection(fire);
     (await things.set('a', {'n': 0})).okay;
 
@@ -48,7 +48,11 @@ void testTransactions(FirebaseFirestore Function() db) {
     final applied = results.where((result) => result.isSuccess).length;
     for (final result in results.where((result) => !result.isSuccess)) {
       // The SDK gives up after five attempts.
-      expect(result.errorOrNull?.code, FirestoreErrorCode.aborted);
+      expect(
+        result.errorOrNull?.code,
+        FirestoreErrorCode.aborted,
+        reason: '${result.errorOrNull}',
+      );
     }
     expect((await things.get('a')).okay!['n'], applied);
   });
