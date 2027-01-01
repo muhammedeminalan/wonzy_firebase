@@ -5,10 +5,13 @@ import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/document_id.dart';
 import 'package:wonzy_firebase/src/firestore/fire_call.dart';
+import 'package:wonzy_firebase/src/firestore/fire_config.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_reader.dart';
+import 'package:wonzy_firebase/src/firestore/live_pages.dart';
+import 'package:wonzy_firebase/src/firestore/page_split.dart';
 import 'package:wonzy_firebase/src/firestore/same_value.dart';
 
 /// Listens to documents and turns them into models.
@@ -66,13 +69,59 @@ final class FirestoreWatcher {
     operation: FireOperation.watchList,
     path: path,
     metadataOf: (snapshot) => snapshot.metadata,
-    countOf: (snapshot, {required isFirst}) =>
-        isFirst ? snapshot.docs.length : snapshot.docChanges.length,
+    countOf: _countOf,
     read: (snapshot) async => _reader.parseAll(
       (await Future.wait(snapshot.docs.map(_withServerTimes))).nonNulls,
       fromDoc,
     ),
   );
+
+  /// Listens to the first [limit] documents of [query], whose collection is at
+  /// [path].
+  Stream<FirestoreResult<LivePage<T>>> watchPages<T>(
+    Query<Json> query,
+    FromDoc<T> fromDoc, {
+    required String path,
+    required int limit,
+    required PageProbe probe,
+  }) {
+    if (limit < 1) {
+      throw FirestoreError(
+        FirestoreErrorCode.invalidArgument,
+        message: FirestoreReader.invalidLimit(limit),
+      );
+    }
+    return _watch<QuerySnapshot<Json>, LivePage<T>>(
+      open: () => query
+          .limit(probe.countFor(limit))
+          .snapshots(includeMetadataChanges: true),
+      isUnknown: (snapshot) =>
+          snapshot.docs.isEmpty && snapshot.metadata.isFromCache,
+      isChanged: (before, after) =>
+          after.docChanges.isNotEmpty ||
+          before.metadata.isFromCache != after.metadata.isFromCache,
+      operation: FireOperation.watchList,
+      path: path,
+      metadataOf: (snapshot) => snapshot.metadata,
+      countOf: _countOf,
+      read: (snapshot) async {
+        final (:docs, :hasMore) = probe.split(snapshot, limit);
+        final found = await Future.wait(docs.map(_withServerTimes));
+        return _reader
+            .parseAll(found.nonNulls, fromDoc)
+            .map(
+              (items) => LivePage(
+                items: items,
+                hasMore: hasMore,
+                isFromCache: snapshot.metadata.isFromCache,
+              ),
+            );
+      },
+    );
+  }
+
+  static int _countOf(QuerySnapshot<Json> snapshot, {required bool isFirst}) =>
+      isFirst ? snapshot.docs.length : snapshot.docChanges.length;
 
   /// Every listener gets its own stream of the SDK, opened when it starts to
   /// listen and cancelled with it.

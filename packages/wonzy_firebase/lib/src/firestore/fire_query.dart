@@ -137,12 +137,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     int? limit,
     PageCursor? after,
   }) => _copy(orders: _ordersOfPages)._withNative((query) {
-    if (_limit != null) {
-      throw const FirestoreError(
-        FirestoreErrorCode.invalidArgument,
-        message: 'getPage sets the limit itself. Remove yours.',
-      );
-    }
+    _checkNoLimit('getPage');
     return _fire._reader.getPage(
       query,
       _fromDoc,
@@ -230,6 +225,45 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     } on Object catch (error, stackTrace) {
       return Stream.value(_fire._guard.failure(error, stackTrace));
     }
+  }
+
+  /// Returns a list that hears about changes, as [watchList] does, and grows
+  /// page by page.
+  ///
+  /// [pageSize] is the size of a page, by default [FireConfig.pageSize]. See
+  /// [LivePages] for what it costs. Cannot be combined with [FireQuery.limit]
+  /// and [limitToLast].
+  ///
+  /// Nothing is read before somebody listens. Keep the result, for example in
+  /// the state of a widget: it knows how many pages are loaded.
+  LivePages<T> watchPages({int? pageSize}) {
+    final size = pageSize ?? _fire.config.pageSize;
+    return LivePages(
+      (limit) {
+        try {
+          _checkNoLimit('watchPages');
+          return _fire._watcher.watchPages(
+            nativeQuery,
+            _fromDoc,
+            path: _path,
+            limit: limit,
+            probe: _fire.config.pageProbe,
+          );
+        } on Object catch (error, stackTrace) {
+          return Stream.value(_fire._guard.failure(error, stackTrace));
+        }
+      },
+      pageSize: size,
+      timeout: _fire.config.readTimeout,
+    );
+  }
+
+  void _checkNoLimit(String method) {
+    if (_limit == null) return;
+    throw FirestoreError(
+      FirestoreErrorCode.invalidArgument,
+      message: '$method sets the limit itself. Remove yours.',
+    );
   }
 
   /// Makes the same [changes] to every document that matches.

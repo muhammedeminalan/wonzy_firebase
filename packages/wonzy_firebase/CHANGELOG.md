@@ -16,6 +16,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `ReadPolicy` for `get` and `getList`: server first, server only, cache first
   or cache only.
 - Equal reads at the same time share one read of the server.
+- `FireQuery.watchPages`: a list that hears about changes and grows page by
+  page, with one listener.
 - `FireConfig.observer` hears about every call of the SDK: operation, path
   without ids, duration, documents, estimated reads, cache or server.
 

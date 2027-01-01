@@ -10,6 +10,7 @@ import 'package:wonzy_firebase/src/firestore/fire_config.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
+import 'package:wonzy_firebase/src/firestore/page_split.dart';
 import 'package:wonzy_firebase/src/firestore/read_policy.dart';
 import 'package:wonzy_firebase/src/firestore/read_source.dart';
 
@@ -181,16 +182,16 @@ final class FirestoreReader {
     required PageProbe probe,
     PageCursor? after,
   }) async {
-    if (limit < 1) return _invalid('The limit of a page is $limit.');
-    final count = switch (probe) {
-      PageProbe.lookahead => limit + 1,
-      PageProbe.optimistic => limit,
-    };
+    if (limit < 1) return _invalid(invalidLimit(limit));
     Future<FirestoreResult<QuerySnapshot<Json>>> read(
       Query<Json> query,
       ReadPolicy policy,
     ) => _read(
-      QuerySource(query.limit(count), FireOperation.getPage, path),
+      QuerySource(
+        query.limit(probe.countFor(limit)),
+        FireOperation.getPage,
+        path,
+      ),
       policy,
       _queries,
     );
@@ -203,18 +204,11 @@ final class FirestoreReader {
       _ => _invalid<QuerySnapshot<Json>>('The cursor is not from Firestore.'),
     };
     return result.flatMap((snapshot) {
-      final found = snapshot.docs;
-      final docs = found.length > limit ? found.sublist(0, limit) : found;
-      final hasNext = switch (probe) {
-        // A short page of the cache does not say that the list ends here.
-        _ when snapshot.metadata.isFromCache => docs.isNotEmpty,
-        PageProbe.lookahead => found.length > limit,
-        PageProbe.optimistic => found.length == limit,
-      };
+      final (:docs, :hasMore) = probe.split(snapshot, limit);
       return parseAll(docs.map(docFrom).nonNulls, fromDoc).map(
         (items) => PageResult(
           items: items,
-          next: hasNext ? DocumentCursor(docs.last) : null,
+          next: hasMore ? DocumentCursor(docs.last) : null,
           isFromCache: snapshot.metadata.isFromCache,
         ),
       );
@@ -298,6 +292,9 @@ final class FirestoreReader {
       }
     }
   }
+
+  /// Says that a page cannot have [limit] documents.
+  static String invalidLimit(int limit) => 'The limit of a page is $limit.';
 
   FirestoreResult<T> _invalid<T>(String message) => _guard.failure(
     FirestoreError(FirestoreErrorCode.invalidArgument, message: message),
