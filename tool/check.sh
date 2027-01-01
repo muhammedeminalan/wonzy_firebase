@@ -44,8 +44,28 @@ has_code() {
     '^[[:space:]]*(//.*|library;|(import|export) .*;)?$' "$1/lib"
 }
 
+# A library that no test imports is missing from the coverage data, so it would not lower
+# the percentage. This extra test file imports every library of the package.
+ALL_LIBRARIES=.dart_tool/all_libraries_test.dart
+import_all_libraries() {
+  local file package
+  package="$(basename "$PWD")"
+  mkdir -p .dart_tool
+  {
+    find lib -name '*.dart' | sort | while read -r file; do
+      grep -q '^part of ' "$file" || echo "import 'package:$package/${file#lib/}';"
+    done
+    echo 'void main() {}'
+  } > "$ALL_LIBRARIES"
+}
+
+flutter_tests() {
+  import_all_libraries && flutter test --coverage test "$ALL_LIBRARIES"
+}
+
 pure_dart_tests() {
-  dart test --coverage=coverage &&
+  import_all_libraries &&
+    dart test --coverage=coverage test "$ALL_LIBRARIES" &&
     dart run coverage:format_coverage --lcov --in=coverage \
       --out=coverage/lcov.info --report-on=lib --check-ignore
 }
@@ -65,7 +85,7 @@ for package in packages/*/; do
 
   if [ "$MODE" != "--fast" ]; then
     if grep -q 'sdk: flutter' "$package/pubspec.yaml"; then
-      step "test $package" in_package "$package" flutter test --coverage
+      step "test $package" in_package "$package" flutter_tests
     else
       step "test $package" in_package "$package" pure_dart_tests
     fi
