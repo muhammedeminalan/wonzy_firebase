@@ -9,6 +9,8 @@ workspace:
   - packages/wonzy_firebase/example
   - packages/wonzy_firebase_analytics
   - packages/wonzy_firebase_core
+  - packages/wonzy_firebase_database
+  - packages/wonzy_firebase_database/example
   - packages/wonzy_firebase_generator
   - packages/wonzy_firebase_messaging
 

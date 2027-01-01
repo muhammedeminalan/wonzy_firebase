@@ -1,0 +1,41 @@
+{
+  "rules": {
+    "rooms": {
+      ".read": true,
+      ".write": true,
+      "$room": {
+        "messages": {
+          ".indexOn": "sentAt"
+        }
+      }
+    },
+    "runs": {
+      "$run": {
+        "open": {
+          ".read": true,
+          ".write": true,
+          ".indexOn": [
+            "n",
+            "in/n",
+            ".value"
+          ]
+        },
+        "unindexed": {
+          ".read": true,
+          ".write": true
+        },
+        "locked": {
+          ".read": false,
+          ".write": false
+        },
+        "short": {
+          ".read": true,
+          ".write": true,
+          "$key": {
+            ".validate": "newData.child('name').val().length < 6"
+          }
+        }
+      }
+    }
+  }
+}

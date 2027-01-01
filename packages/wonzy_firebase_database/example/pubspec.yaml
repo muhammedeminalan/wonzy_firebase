@@ -1,0 +1,26 @@
+name: wonzy_firebase_database_example
+description: Shows and tests wonzy_firebase_database with the Realtime Database emulator.
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.38.1"
+
+dependencies:
+  # Comes with firebase_database, which decides the version.
+  firebase_core: ">=4.14.0 <6.0.0"
+  firebase_database: ">=12.5.0 <14.0.0"
+  flutter:
+    sdk: flutter
+  wonzy_firebase_database: ^0.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
