@@ -129,13 +129,18 @@ These are build errors that name the field and suggest a fix:
 - a list directly inside of a list, which Firestore cannot store
 - a class that is private, has type parameters, has inherited fields or has no unnamed
   constructor
-- a class with several variants, such as a union of `freezed`. Use one class with an enum
-- a name of the table above that exists in the library already, and a model called like a
-  name that generated code needs, such as `Map`, `Typed` or `Fire`
+- a class with several variants, such as a union of `freezed`, or a factory that redirects to a
+  subclass. Use one class with an enum
+- a name of the table above that exists in the library already, or that the type of a field
+  imports without a prefix, and a model called like a name that generated code needs, such as
+  `Map`, `Typed` or `Fire`
 - a field with the name of a member of the generated fields, such as `set` in a `@FireModel()`.
   Rename it in Dart and keep the stored name with `@FireField(name: 'set')`
 - an accessor with the name of a member of `WonzyFire`, or of another collection in the same
   library
+
+An object of a subclass is stored with the fields of the annotated class only. The generator
+cannot see that a factory with a body, or your own code, creates one.
 
 The generator sees one library at a time. When two libraries have the same accessor, Dart
 reports an ambiguous extension member where both are imported and the name is used. Set

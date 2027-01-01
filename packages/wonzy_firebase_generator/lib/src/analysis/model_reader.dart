@@ -156,13 +156,20 @@ final class _ModelReader {
         fix: 'Annotate a class that can be created.',
       );
     }
-    if (constructor.isFactory) _checkVariants();
+    _checkVariants(constructor);
     return constructor;
   }
 
-  /// A factory can return an object with more fields than it has parameters.
-  void _checkVariants() {
-    final variants = _redirects.values.toSet();
+  /// A factory can return an object of another class, with fields that the
+  /// unnamed constructor knows nothing of.
+  ///
+  /// What a factory with a body creates is not known. It is taken for an object
+  /// of the class itself, if there can be one.
+  void _checkVariants(ConstructorElement unnamed) {
+    final variants = {
+      if (!_redirects.containsKey(unnamed) && _class.isConstructable) _name,
+      ..._redirects.values,
+    };
     if (variants.length < 2) return;
     final names = variants.map((name) => 'a `$name`').join(' or ');
     throw invalid(

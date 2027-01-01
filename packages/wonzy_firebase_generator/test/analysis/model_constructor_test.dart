@@ -130,6 +130,78 @@ class _Club implements Club {
       expect(_arguments(models.single), ['<name>', 'level: <level?>']);
     });
 
+    for (final (unnamed, guest) in [
+      ('= _Club;', '= _Club.guest;'),
+      ('= Club._;', '= Club._guest;'),
+      ('= p.Club.new;', '= p.Club.guest;'),
+      ('=> Club._(name);', '= Club._guest;'),
+    ]) {
+      test('of a factory "$unnamed" next to "$guest"', () async {
+        final models = await specsOf(
+          '''
+@FireModel()
+class Club {
+  factory Club(String name) $unnamed
+  factory Club.guest() $guest
+  const Club._(this.name);
+  const Club._guest() : name = 'guest';
+  final String name;
+}
+class _Club extends Club {
+  const _Club(super.name) : super._();
+  const _Club.guest() : super._guest();
+}
+''',
+          imports: "import 'others.dart' as p;",
+          others: {
+            'app|lib/others.dart': '''
+import 'club.dart' as club;
+class Club implements club.Club {
+  const Club(this.name);
+  const Club.guest() : name = 'guest';
+  final String name;
+}
+''',
+          },
+        );
+
+        expect(_arguments(models.single), ['<name>']);
+      });
+    }
+
+    test('of an abstract class with a factory that has a body', () async {
+      final models = await specsOf('''
+@FireModel()
+abstract class Club {
+  factory Club(String name) => _Club(name);
+  factory Club.guest() = _Club.guest;
+  String get name;
+}
+class _Club implements Club {
+  const _Club(this.name);
+  const _Club.guest() : name = 'guest';
+  @override
+  final String name;
+}
+''');
+
+      expect(_arguments(models.single), ['<name>']);
+    });
+
+    test('of a class with a factory for one of its constructors', () async {
+      final models = await specsOf(r'''
+@FireModel()
+class Club {
+  const Club(this.name);
+  const factory Club.guest(String first, String last) = Club._guest;
+  const Club._guest(String first, String last) : name = '$first $last';
+  final String name;
+}
+''');
+
+      expect(_arguments(models.single), ['<name>']);
+    });
+
     test('of a factory may have other optional parameters', () async {
       final models = await specsOf('''
 @FireModel()
