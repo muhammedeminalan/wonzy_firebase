@@ -1,6 +1,6 @@
 name: wonzy_firebase
-description: Typed results, soft delete, pagination and offline-aware writes for Cloud Firestore. In development, no usable API yet.
-version: 0.1.0-dev
+description: Cloud Firestore with typed results instead of exceptions, soft delete, pagination, a memory cache, and writes that tell confirmed from queued.
+version: 0.1.0
 repository: https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase
 issue_tracker: https://github.com/muhammedeminalan/wonzy_firebase/issues
 topics:
@@ -19,6 +19,9 @@ environment:
 dependencies:
   # 7.0.0 changed the native SDKs, without a breaking change in the Dart API.
   cloud_firestore: ">=6.10.0 <8.0.0"
+  # cloud_firestore depends on it too. FakeFirestore needs it: nothing else
+  # tells what a FieldValue does.
+  cloud_firestore_platform_interface: ">=8.0.7 <9.0.0"
   # The same two majors, for the same reason. Both lower bounds need firebase_core
   # 4.14.0. Not 6.7.0: with the lowest versions it allows, it does not compile.
   firebase_auth: ">=6.6.1 <8.0.0"
@@ -29,6 +32,7 @@ dependencies:
 
 dev_dependencies:
   fake_async: ^1.3.3
+  fake_cloud_firestore: ^4.3.0
   # Lets a test see the proof of a second factor, which firebase_auth keeps private.
   firebase_auth_platform_interface: ^9.0.7
   flutter_test:

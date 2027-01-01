@@ -7,7 +7,8 @@ import 'package:wonzy_firebase/src/firestore/firestore_error_mapper.dart';
 
 void main() {
   // Every code of FlutterFirebaseFirestoreException.java in cloud_firestore
-  // 7.3.0, which are the codes of gRPC.
+  // 7.3.0, which are the codes of gRPC, and two that the plugins for Apple
+  // ('parse-error') and Windows ('unknown-error') add.
   const sdkCodes = {
     'aborted': FirestoreErrorCode.aborted,
     'already-exists': FirestoreErrorCode.alreadyExists,
@@ -19,12 +20,14 @@ void main() {
     'invalid-argument': FirestoreErrorCode.invalidArgument,
     'not-found': FirestoreErrorCode.notFound,
     'out-of-range': FirestoreErrorCode.unknown,
+    'parse-error': FirestoreErrorCode.unknown,
     'permission-denied': FirestoreErrorCode.permissionDenied,
     'resource-exhausted': FirestoreErrorCode.resourceExhausted,
     'unauthenticated': FirestoreErrorCode.unauthenticated,
     'unavailable': FirestoreErrorCode.unavailable,
     'unimplemented': FirestoreErrorCode.unknown,
     'unknown': FirestoreErrorCode.unknown,
+    'unknown-error': FirestoreErrorCode.unknown,
   };
   const packageOnly = {
     FirestoreErrorCode.timeout,
@@ -95,6 +98,28 @@ void main() {
     expect(error.message, 'too slow');
     expect(error.cause, same(exception));
     expect(error.stackTrace, same(stack));
+  });
+
+  test('a message does not have the value that caused it', () {
+    const secret = 'jane@example.com';
+    for (final (error, message) in [
+      (() => DateTime.parse(secret), 'FormatException: Invalid date format'),
+      (
+        () => throw ArgumentError.value(secret, 'mail', 'is wrong'),
+        'ArgumentError: mail: is wrong',
+      ),
+      (() => throw ArgumentError('is wrong'), 'ArgumentError: is wrong'),
+      (() => throw StateError('is wrong'), 'Bad state: is wrong'),
+    ]) {
+      try {
+        error();
+        fail('Nothing was thrown.');
+      } on Object catch (error, stackTrace) {
+        final result = toFirestoreError(error, stackTrace);
+        expect(result.message, message);
+        expect(result.cause, same(error));
+      }
+    }
   });
 
   test('an ArgumentError becomes invalidArgument', () {
