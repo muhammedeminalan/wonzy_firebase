@@ -144,6 +144,9 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   /// A failure is an event and does not end the stream. Offline, a document
   /// that the local cache does not have is [FirestoreErrorCode.unavailable].
   ///
+  /// A write of this device arrives at once. It can arrive a second time, when
+  /// the server has set its times.
+  ///
   /// Costs a read at the start and for each change, for every listener.
   Stream<FirestoreResult<T?>> watch(String id) => _watch(id, _live);
 
