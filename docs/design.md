@@ -89,13 +89,13 @@ final fire = WonzyFire(FirebaseFirestore.instance, config: const FireConfig());
 | Topic | Rule |
 |---|---|
 | Read timeout | Try the server; on timeout only, try the local cache once. An empty cache is not an empty result: return `timeout`. |
-| Later pages | Never fall back to the cache: a short cached page would look like the end of the list. |
+| Later pages | Never fall back to the cache: a short cached page would look like the end of the list. A first page can, and says so in `isFromCache`. |
 | Write timeout | The write stays in the SDK queue. Return success with `WriteStatus.queued`, never an error: a retry would write twice. |
 | Late failure | `WriteReceipt.settled` completes with the final server outcome, so a queued write rejected by Rules is still observable. |
 | Retry | Reads only, on `aborted` and `unavailable`. The SDK repeats the body of a transaction itself. Writes are never retried. |
 | Streams | An error becomes a `FireFailure` event; the stream stays open when the SDK keeps it open. |
 | Missing document | Success with `null` for reads. `notFound` for `update` and `softDelete`. |
-| Uncached document offline | `unavailable`, not "does not exist". |
+| Uncached document offline | `unavailable`, not "does not exist". A stream that already had an answer keeps it. |
 | Parse error | `FirestoreErrorCode.parse` with the path. A list with one bad document fails as a whole; never drop it silently. |
 | Pending timestamps | Use the SDK's `ServerTimestampBehavior.estimate`, for every timestamp field. |
 | `DateTime` | Stored as `Timestamp`, returned in UTC. |

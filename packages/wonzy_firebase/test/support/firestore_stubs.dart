@@ -7,6 +7,10 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:wonzy_firebase/firestore.dart';
+import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
+import 'package:wonzy_firebase/src/firestore/fire_doc.dart' show docFrom;
+import 'package:wonzy_firebase/src/firestore/firestore_reader.dart';
 
 typedef Json = Map<String, Object?>;
 
@@ -14,12 +18,20 @@ typedef Json = Map<String, Object?>;
 FirebaseException sdkError(String code, [String? message]) =>
     FirebaseException(plugin: 'cloud_firestore', code: code, message: message);
 
-/// A collection that returns the same [document] for every id.
+/// A collection that returns the same [document] for every id, and is read as
+/// [query] is.
 final class StubCollection implements CollectionReference<Json> {
-  StubCollection(this.document);
+  StubCollection(this.document, {this.query});
 
   final StubDocument document;
+  final StubQuery? query;
   final ids = <String?>[];
+
+  @override
+  Query<Json> limit(int limit) => query!.limit(limit);
+
+  @override
+  Future<QuerySnapshot<Json>> get([GetOptions? options]) => query!.get(options);
 
   @override
   String get path => 'clubs';
@@ -36,10 +48,16 @@ final class StubCollection implements CollectionReference<Json> {
 
 /// A collection that writes down how it is queried, and returns [docs].
 final class RecordingCollection implements CollectionReference<Json> {
-  RecordingCollection(this.calls, this.docs);
+  RecordingCollection(this.calls, this.docs, {this.onAggregate, this.error});
 
   final List<String> calls;
   final List<StubSnapshot> docs;
+
+  /// What [count] and [aggregate] answer.
+  final Future<AggregateQuerySnapshot> Function()? onAggregate;
+
+  /// Every read fails with it.
+  final Object? error;
 
   @override
   String get path => 'clubs';
@@ -58,7 +76,10 @@ final class RecordingCollection implements CollectionReference<Json> {
     Iterable<Object?>? whereIn,
     Iterable<Object?>? whereNotIn,
     bool? isNull,
-  }) => this;
+  }) {
+    if (fieldOrFilter is Filter) calls.add('filter');
+    return this;
+  }
 
   @override
   Query<Json> orderBy(Object field, {bool descending = false}) {
@@ -67,7 +88,52 @@ final class RecordingCollection implements CollectionReference<Json> {
   }
 
   @override
-  Query<Json> limit(int limit) => this;
+  Query<Json> limit(int limit) {
+    calls.add('limit $limit');
+    return this;
+  }
+
+  @override
+  Query<Json> limitToLast(int limit) {
+    calls.add('last $limit');
+    return this;
+  }
+
+  @override
+  Query<Json> startAt(Iterable<Object?> values) => _bound('startAt', values);
+
+  @override
+  Query<Json> startAfter(Iterable<Object?> values) =>
+      _bound('startAfter', values);
+
+  @override
+  Query<Json> endAt(Iterable<Object?> values) => _bound('endAt', values);
+
+  @override
+  Query<Json> endBefore(Iterable<Object?> values) =>
+      _bound('endBefore', values);
+
+  Query<Json> _bound(String name, Iterable<Object?> values) {
+    calls.add('$name ${values.join(', ')}');
+    return this;
+  }
+
+  @override
+  AggregateQuery count() => StubAggregateQuery(onAggregate!);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #aggregate) {
+      final field = invocation.positionalArguments.first;
+      calls.add(switch (field) {
+        sum(:final field) => 'sum $field',
+        average(:final field) => 'average $field',
+        _ => '$field',
+      });
+      return StubAggregateQuery(onAggregate!);
+    }
+    return super.noSuchMethod(invocation);
+  }
 
   @override
   Query<Json> startAfterDocument(DocumentSnapshot<Object?> document) {
@@ -77,7 +143,38 @@ final class RecordingCollection implements CollectionReference<Json> {
 
   @override
   Future<QuerySnapshot<Json>> get([GetOptions? options]) async =>
-      StubQuerySnapshot(docs);
+      error == null ? StubQuerySnapshot(docs) : Future.error(error!);
+}
+
+/// An aggregate that does what the test says.
+final class StubAggregateQuery implements AggregateQuery {
+  StubAggregateQuery(this.onGet);
+
+  final Future<AggregateQuerySnapshot> Function() onGet;
+
+  @override
+  Future<AggregateQuerySnapshot> get({
+    AggregateSource source = AggregateSource.server,
+  }) => onGet();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The answer to an aggregate.
+final class StubAggregate implements AggregateQuerySnapshot {
+  StubAggregate({this.count, this.value});
+
+  @override
+  final int? count;
+
+  final double? value;
+
+  @override
+  double? getSum(String field) => value;
+
+  @override
+  double? getAverage(String field) => value;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -363,5 +460,21 @@ final class StubTransaction implements Transaction {
   Transaction delete(DocumentReference<Object?> documentReference) {
     writes.add((documentReference.path, null));
     return this;
+  }
+}
+
+/// Reads a document as a collection does.
+extension ReadModel on FirestoreReader {
+  Future<FirestoreResult<T?>> getDocument<T extends Object>(
+    CollectionReference<Json> collection,
+    String id,
+    FromDoc<T> fromDoc, {
+    DeletedFilter? filter,
+    ReadPolicy policy = ReadPolicy.serverFirst,
+  }) async {
+    final result = await getSnapshot(collection, id, policy: policy);
+    return result.flatMap<T?>(
+      (snapshot) => parseDocument(docFrom(snapshot), fromDoc, filter: filter),
+    );
   }
 }

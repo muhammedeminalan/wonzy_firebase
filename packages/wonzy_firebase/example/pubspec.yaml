@@ -1,0 +1,26 @@
+name: wonzy_firebase_example
+description: Shows and tests wonzy_firebase with the Firestore emulator.
+publish_to: none
+
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.38.1"
+
+dependencies:
+  cloud_firestore: ">=6.10.0 <8.0.0"
+  # Comes with cloud_firestore, which decides the version.
+  firebase_core: ">=4.5.0 <6.0.0"
+  flutter:
+    sdk: flutter
+  wonzy_firebase: ^0.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

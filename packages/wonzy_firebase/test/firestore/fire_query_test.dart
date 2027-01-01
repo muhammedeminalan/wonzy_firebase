@@ -7,6 +7,12 @@ import 'package:wonzy_firebase/firestore.dart';
 import '../support/club.dart';
 import '../support/firestore_stubs.dart';
 
+/// The orders and cursors among the [calls] of the SDK.
+List<String> sorting(List<String> calls) => [
+  for (final call in calls)
+    if (call != 'filter' && !call.startsWith('limit')) call,
+];
+
 void main() {
   late FakeFirebaseFirestore db;
   late CollectionRef<String> things;
@@ -72,6 +78,92 @@ void main() {
       expect((await things.where(filter).getList()).dataOrNull, ids);
     });
   }
+
+  group('composite filters', () {
+    final size = const DocFields()['size'];
+    final note = const DocFields()['note'];
+    final tags = const DocFields()['tags'];
+    final cases = <String, (FireFilter, List<String>)>{
+      '|': (size.isEqualTo(1) | size.isEqualTo(3), ['a', 'c']),
+      '&': (size.isGreaterThan(1) & note.isEqualTo('m'), ['c']),
+      '& before |': (
+        size.isEqualTo(3) | size.isEqualTo(1) & note.isEqualTo('n'),
+        ['c'],
+      ),
+      'brackets': (
+        (size.isEqualTo(3) | size.isEqualTo(2)) & note.isEqualTo('n'),
+        ['b'],
+      ),
+      'every operator inside': (
+        size.isLessThan(1) |
+            size.isGreaterThanOrEqualTo(4) |
+            tags.contains('x') & note.isEqualTo(null) |
+            tags.containsAny(['y']) &
+                note.isNotEqualTo(null) &
+                size.isNotEqualTo(9) &
+                size.isLessThanOrEqualTo(2) &
+                size.isIn([2]) &
+                size.isNotIn([3]) &
+                size.isGreaterThan(0),
+        ['a', 'b'],
+      ),
+    };
+    for (final MapEntry(key: label, value: (filter, ids)) in cases.entries) {
+      test(label, () async {
+        expect((await things.where((_) => filter).getList()).dataOrNull, ids);
+      });
+    }
+
+    test('are all used, together with single ones', () async {
+      final query = things
+          .where((_) => size.isEqualTo(1) | size.isEqualTo(2))
+          .where((_) => tags.contains('y'))
+          .where((_) => note.isEqualTo('n') | note.isEqualTo('m'));
+
+      expect((await query.getList()).dataOrNull, ['b']);
+    });
+
+    test('reach the SDK in one call', () {
+      // Older versions of it keep only the last filter.
+      final calls = <String>[];
+      CollectionRef<String>(
+            WonzyFire(
+              StubFirestore(onCollection: () => RecordingCollection(calls, [])),
+            ),
+            path: 'things',
+            fromDoc: (doc) => doc.id,
+            toMap: (_) => {},
+          )
+          .where((_) => size.isEqualTo(1) | size.isEqualTo(2))
+          .where((_) => size.isEqualTo(1) | size.isEqualTo(3))
+          .nativeQuery;
+
+      expect(calls, ['filter']);
+    });
+
+    test('have a text that shows how they are joined', () {
+      expect(
+        '${size.isEqualTo(1) & size.isEqualTo(2) & size.isEqualTo(3)}',
+        '(size isEqualTo 1 & size isEqualTo 2 & size isEqualTo 3)',
+      );
+      expect(
+        '${size.isEqualTo(1) | size.isEqualTo(2) & size.isEqualTo(3)}',
+        '(size isEqualTo 1 | (size isEqualTo 2 & size isEqualTo 3))',
+      );
+    });
+
+    test('take up to 30 conditions', () async {
+      FireFilter any(int count) => [
+        for (var i = 0; i < count; i++) size.isEqualTo(i),
+      ].reduce((a, b) => a | b);
+
+      final thirty = await things.where((_) => any(30)).getList();
+      final more = await things.where((_) => any(31)).getList();
+
+      expect(thirty.dataOrNull, ['a', 'b', 'c']);
+      expect(more.errorOrNull?.code, FirestoreErrorCode.invalidArgument);
+    });
+  });
 
   test('every filter and every order counts', () async {
     final query = things
@@ -171,11 +263,11 @@ void main() {
         ),
       );
       final first = (await query.getPage(limit: 1)).dataOrNull!;
-      final orders = [...calls];
+      final orders = sorting(calls);
       calls.clear();
       await query.getPage(limit: 1, after: first.next);
 
-      expect(calls, [...orders, 'after a']);
+      expect(sorting(calls), [...orders, 'after a']);
       return orders;
     }
 
@@ -204,6 +296,19 @@ void main() {
               .where((f) => f.documentId.isGreaterThan('a')),
         ),
         isEmpty,
+      );
+    });
+
+    test('the fields inside a composite filter', () async {
+      expect(
+        await ordersOf(
+          (things) => things.where(
+            (f) =>
+                f['size'].isGreaterThan(0) |
+                f['note'].isLessThan('x') & f['tags'].contains('y'),
+          ),
+        ),
+        ['note up', 'size up'],
       );
     });
 
@@ -240,7 +345,107 @@ void main() {
     });
   });
 
+  group('bounds', () {
+    late List<String> calls;
+    late CollectionRef<String> recorded;
+
+    setUp(() {
+      calls = [];
+      recorded = CollectionRef<String>(
+        WonzyFire(
+          StubFirestore(onCollection: () => RecordingCollection(calls, [])),
+        ),
+        path: 'things',
+        fromDoc: (doc) => doc.id,
+        toMap: (_) => {},
+      );
+    });
+
+    test('of several orders make up one position', () {
+      recorded
+          .orderBy((f) => f['city'].ascending(startAt: 'A', endBefore: 'B'))
+          .orderBy((f) => f['size'].descending(startAt: 9))
+          .orderBy((f) => f['name'].ascending())
+          .nativeQuery;
+
+      expect(calls, [
+        'city up',
+        'size down',
+        'name up',
+        'startAt A, 9',
+        'endBefore B',
+      ]);
+    });
+
+    test('exist for both sides, with and without the value', () {
+      recorded
+          .orderBy((f) => f['size'].descending(startAfter: 9, endAt: 1))
+          .nativeQuery;
+
+      expect(calls, ['size down', 'startAfter 9', 'endAt 1']);
+    });
+
+    test('are encoded as the field is', () {
+      final level = FieldRef<Duration>(const [
+        'level',
+      ], encode: (value) => value.inSeconds);
+
+      recorded
+          .orderBy(
+            (f) => level.ascending(
+              startAt: const Duration(minutes: 1),
+              endAt: const Duration(minutes: 2),
+            ),
+          )
+          .nativeQuery;
+      expect(calls, ['level up', 'startAt 60', 'endAt 120']);
+
+      calls.clear();
+      recorded
+          .orderBy(
+            (f) => level.ascending(
+              startAfter: const Duration(minutes: 1),
+              endBefore: const Duration(minutes: 2),
+            ),
+          )
+          .nativeQuery;
+      expect(calls, ['level up', 'startAfter 60', 'endBefore 120']);
+    });
+
+    test('stay when the pages need further orders', () async {
+      await recorded
+          .where((f) => f['name'].isNotEqualTo('x'))
+          .orderBy((f) => f['size'].ascending(startAt: 1))
+          .getPage();
+
+      expect(sorting(calls), ['size up', 'name up', 'startAt 1']);
+    });
+
+    test('limitToLast is the last call, and replaces limit', () {
+      final sorted = recorded.orderBy((f) => f['size'].ascending(endAt: 5));
+
+      sorted.limit(2).limitToLast(3).nativeQuery;
+      expect(calls, ['size up', 'endAt 5', 'last 3']);
+
+      calls.clear();
+      sorted.limitToLast(3).limit(2).nativeQuery;
+      expect(calls, ['size up', 'endAt 5', 'limit 2']);
+    });
+  });
+
+  test('limitToLast returns the end of the list, in its order', () async {
+    final last = await things
+        .orderBy((f) => f['size'].ascending())
+        .limitToLast(2)
+        .getList();
+
+    expect(last.dataOrNull, ['b', 'c']);
+  });
+
   final badQueries = <String, FireQuery<String, DocFields> Function()>{
+    'a bad condition in a composite': () => things.where(
+      (f) => f['size'].isEqualTo(1) | f['size'].isLessThan(null),
+    ),
     '< null': () => things.where((f) => f['size'].isLessThan(null)),
     '<= null': () => things.where((f) => f['size'].isLessThanOrEqualTo(null)),
     '> null': () => things.where((f) => f['size'].isGreaterThan(null)),
@@ -259,6 +464,19 @@ void main() {
         things.where((f) => f['size'].isNotIn(List.generate(11, (i) => i))),
     'no field name': () => things.where((f) => f[''].isEqualTo(1)),
     'a limit of 0': () => things.limit(0),
+    'limitToLast without an order': () => things.limitToLast(1),
+    'a bound after an order without one': () => things
+        .orderBy((f) => f['size'].ascending())
+        .orderBy((f) => f['note'].ascending(startAt: 'a')),
+    'an order without a bound between two with one': () => things
+        .orderBy((f) => f['size'].ascending(startAt: 1))
+        .orderBy((f) => f['note'].ascending())
+        .orderBy((f) => f['at'].ascending(startAt: 2)),
+    'startAt and startAfter': () => things
+        .orderBy((f) => f['size'].ascending(startAt: 1))
+        .orderBy((f) => f['note'].ascending(startAfter: 'a')),
+    'endAt and endBefore': () =>
+        things.orderBy((f) => f['size'].ascending(endAt: 1, endBefore: 2)),
   };
   for (final MapEntry(key: label, value: query) in badQueries.entries) {
     test('a query with $label is an invalid argument', () async {
@@ -289,6 +507,9 @@ void main() {
   });
 
   test('getPage refuses a query with its own limit', () async {
+    final last = await things.limitToLast(2).getPage();
+    expect(last.errorOrNull?.code, FirestoreErrorCode.invalidArgument);
+
     final result = await things.limit(2).getPage();
 
     expect(result.errorOrNull?.code, FirestoreErrorCode.invalidArgument);

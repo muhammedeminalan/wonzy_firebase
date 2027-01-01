@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/core/fire_clock.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/core/page_result.dart';
 import 'package:wonzy_firebase/src/core/read_cache.dart';
 import 'package:wonzy_firebase/src/firestore/batch_runner.dart';
+import 'package:wonzy_firebase/src/firestore/bulk_writer.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/document_id.dart';
 import 'package:wonzy_firebase/src/firestore/field_rules.dart';
@@ -17,7 +19,10 @@ import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_reader.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_watcher.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_writer.dart';
+import 'package:wonzy_firebase/src/firestore/live_pages.dart';
 import 'package:wonzy_firebase/src/firestore/meta_fields.dart';
+import 'package:wonzy_firebase/src/firestore/read_policy.dart';
+import 'package:wonzy_firebase/src/firestore/same_value.dart';
 import 'package:wonzy_firebase/src/firestore/transaction_runner.dart';
 import 'package:wonzy_firebase/src/firestore/write_payloads.dart';
 import 'package:wonzy_firebase/src/firestore/write_receipt.dart';
@@ -27,6 +32,7 @@ part 'collection_scopes.dart';
 part 'fields.dart';
 part 'fire_query.dart';
 part 'model_fields.dart';
+part 'soft_delete_query.dart';
 part 'typed_collection.dart';
 
 typedef _SnapshotCache =
@@ -76,6 +82,17 @@ final class FireCache {
 /// ```dart
 /// final fire = WonzyFire(FirebaseFirestore.instance);
 /// ```
+///
+/// For several databases or Firebase apps, create one for each:
+///
+/// ```dart
+/// final archive = WonzyFire(
+///   FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'archive'),
+/// );
+/// ```
+///
+/// They share nothing. So their settings can differ, and a batch or a
+/// transaction of one takes no collection of the other.
 final class WonzyFire {
   /// Wraps [nativeFirestore].
   ///
@@ -112,6 +129,8 @@ final class WonzyFire {
   late final _reader = FirestoreReader(_guard);
   late final _watcher = FirestoreWatcher(_guard, _reader);
   late final _writer = FirestoreWriter(_guard, _onWrite);
+  late final _batches = BatchRunner(nativeFirestore, _guard, _onWrite);
+  late final _bulk = BulkWriter(_batches);
 
   /// Sends several writes that are applied together or not at all.
   ///
@@ -129,11 +148,7 @@ final class WonzyFire {
   /// Throws a [StateError] when the batch is used after [body] has ended.
   Future<FirestoreResult<WriteReceipt>> runBatch(
     void Function(FireBatch batch) body,
-  ) => BatchRunner(
-    nativeFirestore,
-    _guard,
-    _onWrite,
-  ).run((scope) => body(FireBatch._(this, scope)));
+  ) => _batches.run((scope) => body(FireBatch._(this, scope)));
 
   /// Reads documents and writes what depends on them, without losing a change
   /// that somebody else makes at the same time.
@@ -153,7 +168,7 @@ final class WonzyFire {
   ///
   /// A transaction needs the server: offline it fails. After
   /// [FirestoreErrorCode.timeout] it may still be applied, so read again what
-  /// it was about, with `refresh` when the collection has a [FireCache].
+  /// it was about, with [ReadPolicy.serverOnly].
   ///
   /// Throws a [StateError] when [body] reads after a write, or uses the
   /// transaction after it has ended.
@@ -167,7 +182,10 @@ final class WonzyFire {
   ).run((scope) => body(FireTransaction._(this, scope)));
 
   /// Forgets every document in memory. Call it when the user signs out.
+  ///
+  /// Reads that are running are not shared with later ones either.
   void clearCache() {
+    _reader.forgetRunning();
     for (final cache in _caches.values.expand((caches) => caches.values)) {
       cache.clear(); // Reads that are running must not store their result.
     }
@@ -182,6 +200,7 @@ final class WonzyFire {
       );
 
   void _onWrite(String path) {
+    _reader.forgetRunning();
     final slash = path.lastIndexOf('/');
     final caches = _caches[path.substring(0, slash)];
     if (caches == null) return;

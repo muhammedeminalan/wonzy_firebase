@@ -4,13 +4,7 @@ The code generator for
 [`wonzy_firebase`](https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase).
 It writes typed Firestore collections, filters and updates from annotated Dart classes.
 
-> **In development.** It is not published on pub.dev. The
-> [roadmap](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/docs/roadmap.md)
-> plans the first version for 0.2.0.
-
 ## Install
-
-From version 0.2.0 on:
 
 ```sh
 flutter pub add wonzy_firebase dev:wonzy_firebase_generator dev:build_runner
