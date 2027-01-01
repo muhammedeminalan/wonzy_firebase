@@ -10,4 +10,5 @@ export 'src/auth/auth_error.dart' show AuthError, AuthErrorCode, AuthResult;
 export 'src/auth/fire_credential.dart' show FireCredential;
 export 'src/auth/fire_provider.dart' show FireProvider;
 export 'src/auth/fire_user.dart' show FireUser;
+export 'src/auth/phone_verification.dart' show PhoneVerification;
 export 'src/auth/wonzy_auth.dart' show WonzyAuth;

@@ -8,6 +8,7 @@ import 'package:wonzy_firebase/src/auth/auth_guard.dart';
 import 'package:wonzy_firebase/src/auth/fire_credential.dart';
 import 'package:wonzy_firebase/src/auth/fire_provider.dart';
 import 'package:wonzy_firebase/src/auth/fire_user.dart';
+import 'package:wonzy_firebase/src/auth/phone_verification.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 
 /// Firebase Authentication with typed results.
@@ -168,6 +169,42 @@ final class WonzyAuth {
     );
   }
 
+  /// Sends an SMS with a code to [phoneNumber], which needs its country code,
+  /// for example `+905551112233`.
+  ///
+  /// ```dart
+  /// final result = await auth.verifyPhoneNumber('+905551112233');
+  /// // After a success, ask the user for the code. Then:
+  /// await auth.signInWithCredential(verification.withCode(code));
+  /// ```
+  ///
+  /// The credential can also be linked to the signed-in user. To send another
+  /// SMS to the same number, pass the earlier verification as [resend]:
+  /// without it, Android sends none for a while.
+  ///
+  /// Works on Android, on iOS, and on the web with an invisible reCAPTCHA. On
+  /// macOS and Windows it fails with [AuthErrorCode.unsupportedPlatform].
+  /// Setup: https://firebase.google.com/docs/auth/flutter/phone-auth
+  ///
+  /// Fails with [AuthErrorCode.invalidPhoneNumber], with
+  /// [AuthErrorCode.tooManyRequests], or with [AuthErrorCode.misconfigured]
+  /// when the app cannot prove that it is the real one. There is no time limit,
+  /// because a reCAPTCHA can wait for the user. Needs the network, and an SMS
+  /// can cost money: https://firebase.google.com/pricing
+  Future<AuthResult<PhoneVerification>> verifyPhoneNumber(
+    String phoneNumber, {
+    PhoneVerification? resend,
+  }) async {
+    if (phoneNumber.isEmpty) return const FireFailure(_noPhoneNumber);
+    return _guard.runWithUser(
+      () => verifyPhone(
+        nativeAuth,
+        phoneNumber: phoneNumber,
+        resendToken: resend?.resendToken,
+      ),
+    );
+  }
+
   /// Sends the signed-in user an email with a link that verifies the address.
   ///
   /// Nothing tells this device when the user opens the link: call [reload] when
@@ -303,6 +340,11 @@ final class WonzyAuth {
   static const _noNewPassword = AuthError(
     AuthErrorCode.weakPassword,
     message: 'The password is empty.',
+  );
+
+  static const _noPhoneNumber = AuthError(
+    AuthErrorCode.invalidPhoneNumber,
+    message: 'The phone number is empty.',
   );
 
   /// The SDK types the user as nullable for a redirect without a result, which
