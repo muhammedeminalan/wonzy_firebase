@@ -8,10 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `WonzyFunctions` in `functions.dart`: callable functions with types for the request and the
   answer, and a typed `FunctionsError`.
+- `WonzyRemoteConfig` in `remote_config.dart`: typed parameters with their defaults, `refresh` and
+  live updates.
 
 ### Changed
 
-- The package depends on `cloud_functions`.
+- The package depends on `cloud_functions`, `firebase_remote_config` and `firebase_core`.
 - The result types are in the package `wonzy_firebase_core`. The imports stay the same.
 
 ## 0.6.0 (Unreleased)

@@ -28,6 +28,11 @@ dependencies:
   # The same two majors, for the same reason. Both lower bounds need firebase_core
   # 4.14.0. Not 6.7.0: with the lowest versions it allows, it does not compile.
   firebase_auth: ">=6.6.1 <8.0.0"
+  # Has the exception of Remote Config, which that plugin does not export.
+  firebase_core: ">=4.14.0 <6.0.0"
+  # Since 6.7.0 live updates reach Dart on the right thread of an iPhone. It needs
+  # firebase_core 4.14.0 too, and 7.0.0 changed the native SDKs, as with the others.
+  firebase_remote_config: ">=6.7.0 <8.0.0"
   # 13.6.0 needs the same firebase_core as cloud_firestore 6.10.0, and 14.x the same as
   # 7.x. 14.0.0 changed the native SDKs, without a breaking change in the Dart API.
   firebase_storage: ">=13.6.0 <15.0.0"
@@ -45,7 +50,7 @@ dev_dependencies:
   fake_cloud_firestore: ^4.3.0
   # Lets a test see the proof of a second factor, which firebase_auth keeps private.
   firebase_auth_platform_interface: ^9.0.7
-  # Tests answer in the place of the plugins, which ask for a FirebaseApp.
-  firebase_core: ">=4.14.0 <6.0.0"
+  # For Remote Config, like the one for functions above.
+  firebase_remote_config_platform_interface: ^3.0.7
   flutter_test:
     sdk: flutter
