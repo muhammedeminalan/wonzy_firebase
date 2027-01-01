@@ -126,12 +126,18 @@ final class WonzyAuth {
   ///
   /// | | Android | iOS | macOS | Web | Windows |
   /// |---|---|---|---|---|---|
-  /// | Google | browser (1) | browser (1) | no | pop-up | no |
+  /// | Google | browser (1) | browser (1, 2) | no | pop-up | no |
   /// | Apple | browser | system dialog | system dialog | pop-up | no |
   ///
   /// 1. The Firebase documentation only describes the `google_sign_in` plugin
   ///    here, which shows the accounts of the device. Prefer it, and pass its
   ///    token to [signInWithCredential].
+  /// 2. On iOS the SDK loses the code of what goes wrong after the window has
+  ///    closed, for every provider but Apple. A disabled account, no network
+  ///    and a second factor are all [AuthErrorCode.unknown] there, so nobody
+  ///    with a second factor can sign in this way. Only
+  ///    [AuthErrorCode.accountExistsWithDifferentCredential] keeps its code.
+  ///    [signInWithCredential] does not have this problem.
   ///
   /// Where the table says no, it fails with
   /// [AuthErrorCode.unsupportedPlatform], and [signInWithCredential] still
@@ -142,6 +148,10 @@ final class WonzyAuth {
   /// [AuthErrorCode.popupBlocked] on the web, or with
   /// [AuthErrorCode.misconfigured]. There is no time limit, because it waits
   /// for the user. Needs the network.
+  ///
+  /// Disable the button while this runs. On iOS and macOS, a second call for
+  /// Apple fails while the dialog of the first one is open, with the same
+  /// [AuthErrorCode.misconfigured] as a provider that is not enabled.
   Future<AuthResult<FireUser>> signInWithProvider(FireProvider provider) =>
       _guard.runWithUser(
         () async => _userOf(
@@ -173,9 +183,13 @@ final class WonzyAuth {
   /// for example `+905551112233`.
   ///
   /// ```dart
-  /// final result = await auth.verifyPhoneNumber('+905551112233');
-  /// // After a success, ask the user for the code. Then:
-  /// await auth.signInWithCredential(verification.withCode(code));
+  /// switch (await auth.verifyPhoneNumber('+905551112233')) {
+  ///   case FireSuccess(data: final verification):
+  ///     final code = await askForCode(); // A screen of your app.
+  ///     await auth.signInWithCredential(verification.withCode(code));
+  ///   case FireFailure(:final error):
+  ///     showError(error.code);
+  /// }
   /// ```
   ///
   /// The credential can also be linked to the signed-in user. To send another
