@@ -76,7 +76,8 @@ void main() {
 
   test('quick start', () async {
     await expectLater(() async {
-      await clubs.add(const Club(name: 'Chess'));
+      final added = await clubs.add(const Club(name: 'Chess'));
+      if (added.isSuccess) print('Added.');
 
       switch (await clubs.get(clubId)) {
         case FireSuccess(data: final club?):
@@ -86,7 +87,7 @@ void main() {
         case FireFailure(:final error):
           print('That did not work: ${error.code.name}');
       }
-    }, prints('Go\n'));
+    }, prints('Added.\nGo\n'));
     final saved = (await clubs.getList()).dataOrNull!;
     expect(saved, hasLength(2));
     expect(saved.map((club) => club.id), contains(clubId));

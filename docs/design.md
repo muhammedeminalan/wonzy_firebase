@@ -189,8 +189,14 @@ final page = await fire.clubs
     .orderBy((c) => c.memberCount.descending())
     .getPage(limit: 20);
 
-await fire.clubs.update(id, (c) => [c.memberCount.increment(1)]);
-await fire.clubs.softDelete(id, actorId: uid);
+final updated = await fire.clubs.update(
+  id,
+  (c) => [c.memberCount.increment(1)],
+);
+if (updated.isSuccess) print('One more member.');
+
+final deleted = await fire.clubs.softDelete(id, actorId: uid);
+if (deleted.isSuccess) print('Deleted. restore() brings it back.');
 ```
 
 Generated per model: field accessors, converters, a typed collection class and an
