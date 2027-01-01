@@ -109,8 +109,9 @@ jobs:
   emulator:
     name: Firestore emulator
     # cloud_firestore has no implementation for Linux. The one for macOS is the SDK of
-    # iOS, with a cache on disk, so offline behaviour is real too.
-    runs-on: macos-15
+    # iOS, with a cache on disk, so offline behaviour is real too. That SDK needs the
+    # Swift 6.2 of Xcode 26.
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
