@@ -48,7 +48,7 @@ void main() {
         final result = await oneTry.getDocument(
           StubCollection(
             StubDocument(
-              onGet: (_) async => StubSnapshot(null, isFromCache: true),
+              onGet: (_) async => StubDocumentSnapshot(null, isFromCache: true),
             ),
           ),
           'a',
@@ -111,12 +111,12 @@ void main() {
   group('after the timeout of the server', () {
     Future<DocumentSnapshot<Json>> serverHangs(
       GetOptions options,
-      StubSnapshot cached,
+      StubDocumentSnapshot cached,
     ) => options.source == Source.cache
         ? Future.value(cached)
         : Completer<DocumentSnapshot<Json>>().future;
 
-    FirestoreResult<String?>? read(StubSnapshot cached) {
+    FirestoreResult<String?>? read(StubDocumentSnapshot cached) {
       FirestoreResult<String?>? result;
       fakeAsync((async) {
         unawaited(
@@ -144,7 +144,7 @@ void main() {
     });
 
     test('a document that is not cached is a timeout, not null', () {
-      final result = read(StubSnapshot(null, isFromCache: true));
+      final result = read(StubDocumentSnapshot(null, isFromCache: true));
 
       expect(result?.errorOrNull?.code, FirestoreErrorCode.timeout);
     });

@@ -72,11 +72,22 @@ final class FirestoreReader {
       },
     );
     return result.flatMap<T?>(
-      (snapshot) =>
-          snapshot.exists && (filter?.allows(snapshot.data() ?? {}) ?? true)
-          ? parse<T?>(snapshot, fromDoc)
-          : FireSuccess<T?, FirestoreError>(null),
+      (snapshot) => parseDocument(snapshot, fromDoc, filter: filter),
     );
+  }
+
+  /// Turns [snapshot] into a model. `null` when it does not exist or [filter]
+  /// does not let it pass.
+  FirestoreResult<T?> parseDocument<T extends Object>(
+    DocumentSnapshot<Json> snapshot,
+    FromDoc<T> fromDoc, {
+    DeletedFilter? filter,
+  }) {
+    final fields = snapshot.data();
+    final isVisible = fields != null && (filter?.allows(fields) ?? true);
+    return isVisible
+        ? parse<T?>(snapshot, fromDoc)
+        : FireSuccess<T?, FirestoreError>(null);
   }
 
   /// Reads every document of [query].
