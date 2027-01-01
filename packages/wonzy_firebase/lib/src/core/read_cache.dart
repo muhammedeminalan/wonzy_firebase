@@ -84,8 +84,10 @@ final class ReadCache<K, V, E extends FireError> {
     return read.future;
   }
 
-  /// Forgets the value of [key]. Running reads of it do not store their result,
-  /// and later calls do not wait for them.
+  /// Forgets the value of [key].
+  ///
+  /// Running reads of it still return their result, but do not store it, and
+  /// later calls do not wait for them.
   ///
   /// Call it after a write has ended, not only before it: a read that runs at
   /// the same time as the write can still return the old value.
