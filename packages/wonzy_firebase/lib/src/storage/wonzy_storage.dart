@@ -159,8 +159,10 @@ final class WonzyStorage {
   /// Asks the server about the file at [path].
   ///
   /// Fails with [StorageErrorCode.notFound] when there is none.
-  Future<StorageResult<StorageFileInfo>> metadata(String path) =>
-      _call(path, (file) async => _infoOf(await file.getMetadata()));
+  Future<StorageResult<StorageFileInfo>> metadata(String path) => _call(
+    path,
+    (file) async => _infoOf(file.fullPath, await file.getMetadata()),
+  );
 
   /// Deletes the file at [path] for good. There is no way back.
   ///
@@ -168,17 +170,19 @@ final class WonzyStorage {
   Future<StorageResult<void>> hardDelete(String path) =>
       _call(path, (file) => file.delete());
 
-  static StorageFileInfo _infoOf(FullMetadata metadata) => StorageFileInfo(
-    path: metadata.fullPath,
-    // Every platform sends it. Without it something is wrong: fail, do not
-    // pretend that the file is empty.
-    sizeBytes: metadata.size!,
-    contentType: metadata.contentType,
-    cacheControl: metadata.cacheControl,
-    customMetadata: metadata.customMetadata ?? const {},
-    createdAt: metadata.timeCreated?.toUtc(),
-    updatedAt: metadata.updated?.toUtc(),
-  );
+  static StorageFileInfo _infoOf(String path, FullMetadata metadata) =>
+      StorageFileInfo(
+        // Not metadata.fullPath, which Windows does not send.
+        path: path,
+        // Every platform sends it. Without it something is wrong: fail, do not
+        // pretend that the file is empty.
+        sizeBytes: metadata.size!,
+        contentType: metadata.contentType,
+        cacheControl: metadata.cacheControl,
+        customMetadata: metadata.customMetadata ?? const {},
+        createdAt: metadata.timeCreated?.toUtc(),
+        updatedAt: metadata.updated?.toUtc(),
+      );
 
   static FireFailure<T, StorageError> _invalid<T>(String message) =>
       FireFailure(

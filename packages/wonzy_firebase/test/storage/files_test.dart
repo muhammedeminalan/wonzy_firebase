@@ -19,7 +19,6 @@ void main() {
   group('metadata', () {
     test('has everything that the server sends, with times in UTC', () async {
       sdk.at(_path).onGetMetadata = () async => StubFullMetadata({
-        'fullPath': _path,
         'size': 1234,
         'contentType': 'image/jpeg',
         'cacheControl': 'no-cache',
@@ -41,8 +40,7 @@ void main() {
     });
 
     test('works for a file that only has a size', () async {
-      sdk.at(_path).onGetMetadata = () async =>
-          StubFullMetadata({'fullPath': _path, 'size': 0});
+      sdk.at(_path).onGetMetadata = () async => StubFullMetadata({'size': 0});
 
       final info = (await storage.metadata(_path)).dataOrNull;
 
@@ -55,8 +53,7 @@ void main() {
     });
 
     test('does not take a missing size for an empty file', () async {
-      sdk.at(_path).onGetMetadata = () async =>
-          StubFullMetadata({'fullPath': _path});
+      sdk.at(_path).onGetMetadata = () async => StubFullMetadata({});
 
       final result = await storage.metadata(_path);
 
@@ -118,8 +115,7 @@ void main() {
       test('a file above the limit is tooLarge on $platform', () async {
         sdk.at(_path)
           ..onGetData = ((_) => getData())
-          ..onGetMetadata = () async =>
-              StubFullMetadata({'fullPath': _path, 'size': 4});
+          ..onGetMetadata = () async => StubFullMetadata({'size': 4});
 
         final result = await storage.downloadBytes(_path, maxBytes: 3);
 
@@ -128,10 +124,7 @@ void main() {
     }
 
     for (final (label, getMetadata) in [
-      (
-        'the file fits',
-        () async => StubFullMetadata({'fullPath': _path, 'size': 3}),
-      ),
+      ('the file fits', () async => StubFullMetadata({'size': 3})),
       ('nobody knows the size', () async => throw storageException('unknown')),
     ]) {
       test('an unknown error stays what it is when $label', () async {
