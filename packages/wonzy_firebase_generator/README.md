@@ -143,7 +143,11 @@ and the message names the field but not the value:
 - Checked are whole documents with every model in them, also in lists and maps, `set` in an
   update, and the models that `arrayUnion` adds.
 - Not checked are changes whose result only the server knows: a number after `increment`, and
-  the length of a list after `arrayUnion` or `arrayRemove`.
+  the length of a list after `arrayUnion` or `arrayRemove`. Neither is `delete()`, which removes
+  a `@NotEmpty()` field from the document.
+- A limit is a number that is known when the code is generated. A constant that depends on
+  `kDebugMode` or on `--dart-define` keeps the value that it has there, whatever the app is
+  compiled with.
 - `null` breaks no limit.
 - Documents that are older than a limit can be read, found and updated. Writing one as a whole
   fails until its values are right.
@@ -152,6 +156,158 @@ and the message names the field but not the value:
   "characters".
 - Check the input in your form too. A wrong value that reaches a write counts as a bug, and
   `FireConfig.onUnexpectedError` hears of it.
+
+## Security Rules
+
+Security Rules cannot import anything, so the fields of a model are written there a second
+time. The `rules` command does that, in marked blocks of your own file. Put both markers where
+your conditions can call the function:
+
+```
+// wonzy:begin users
+// wonzy:end users
+```
+
+Run the command after you changed a model, in the package that has the models:
+
+```sh
+dart run wonzy_firebase_generator:rules --file=firestore.rules
+```
+
+It writes the function into the block. This is a whole file for the class below, where users may
+change their own document, but not their role:
+
+```dart
+@FireCollection('users', softDelete: true)
+class User {
+  const User({required this.name, this.role = 'member'});
+
+  final String name;
+  final String role;
+}
+```
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // wonzy:begin users
+    function usersFields() {
+      return [
+        'name',
+        'role',
+        'createdAt',
+        'updatedAt',
+        'isDeleted',
+        'deletedAt',
+        'deletedBy'
+      ];
+    }
+    // wonzy:end users
+
+    match /users/{userId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      // Only for update: a new document has no resource.data.
+      function changes() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      allow create: if isOwner()
+        && request.resource.data.keys().hasOnly(usersFields())
+        && request.resource.data.role == 'member'
+        && request.resource.data.isDeleted == false
+        && request.resource.data.deletedAt == null
+        && request.resource.data.deletedBy == null;
+
+      allow update: if isOwner()
+        && changes().hasOnly(usersFields())
+        && !changes().hasAny(['role', 'isDeleted', 'deletedAt', 'deletedBy']);
+    }
+  }
+}
+```
+
+**The list alone protects nothing.** It says which fields a document can have, and `role` and
+`isDeleted` are among them. So every condition needs two more parts:
+
+1. Who may write, here `isOwner()`.
+2. What only a server or an admin may change: `hasAny` for an update, and the first value for a
+   new document. Leave the fields of the soft delete out of `hasAny` when users may delete and
+   restore their own document.
+
+`changes()` has only what an update changes, so a document may have more fields, such as those
+of a Cloud Function, and an app still cannot touch them. Do not add them to the list. In a
+condition for `create`, `changes()` denies every document.
+
+Types and values are not checked either. Everything that the example does not allow, such as
+reading, is denied.
+
+About the blocks:
+
+- A block has the name of the accessor in Dart: `clubPosts` for `fire.clubPosts(clubId: id)`.
+  The command shows what to paste for a collection without a block.
+- The list has every field that `wonzy_firebase` writes: the stored names of the model and the
+  fields that the package sets by itself. The id, ignored fields and names inside of a map are
+  not in it.
+- Only text between the markers changes. When a block contains anything else than its own
+  function, a marker is missing, or a text only looks like a marker, such as
+  `/// wonzy:begin users`, the command stops and does not touch the file.
+- The file is replaced in one step, so an error cannot leave half of it. For that the command
+  needs the right to create a file next to it.
+
+### Renamed meta fields
+
+When the `MetaFields` of your `FireConfig` change a name, pass it. One option is for one field:
+
+```sh
+dart run wonzy_firebase_generator:rules --file=firestore.rules \
+  --meta-field=createdAt=created_at --meta-field=updatedAt=updated_at
+```
+
+The command looks for `MetaFields` in `lib/` and fails when a name there is not passed. With
+several configs, pass the names for the database of the file. `--meta-field=createdAt=createdAt`
+is the usual name.
+
+It cannot see a `FireConfig` of another package, and cannot read a name that is no constant. For
+a name that you pass and no constant confirms, it prints a warning.
+
+### In CI
+
+With `--check` the command changes nothing. When a block does not fit the models, it prints the
+difference and fails:
+
+```
+firestore.rules is not up to date.
+
+Line 4, block `users`:
+  - 'nick'
+  + 'name'
+```
+
+For GitHub Actions, after Flutter is set up:
+
+```yaml
+- run: flutter pub get
+- name: Security Rules fit the models
+  run: dart run wonzy_firebase_generator:rules --file=firestore.rules --check
+```
+
+The command needs no generated code, so it can run before `build_runner`. Use the same
+`--meta-field` options as without `--check`. One command checks one file: `--file` twice is an
+error, so add a step for each file.
+
+It compares the blocks, not your conditions: it cannot see whether they call the function. A
+collection without a block is only a note.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Every block fits the models |
+| 1 | The file has no block, or `--check` found a difference |
+| 64 | The command line is wrong |
+| 65 | The file or a model has a mistake, a renamed meta field is not passed, or a file cannot be used. Nothing was written |
 
 ## Limits
 
@@ -180,6 +336,9 @@ cannot see that a factory with a body, or your own code, creates one.
 The generator sees one library at a time. When two libraries have the same accessor, Dart
 reports an ambiguous extension member where both are imported and the name is used. Set
 `accessor:` in one of them.
+
+The `rules` command reads the models of one package, so a file with Security Rules cannot have
+blocks for the collections of several packages.
 
 An import of a `@FireModel()` class with `show` must show the generated names too:
 `show Address, AddressFieldRef, AddressFireModel`.

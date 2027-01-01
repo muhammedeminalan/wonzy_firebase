@@ -76,6 +76,34 @@ class Club {
       expect(limits, ['name: .., length 1..4', 'level: 1.., length ..']);
     });
 
+    test('can have a fraction', () async {
+      final limits = await limitsOf('''
+@FireModel()
+class Club {
+  const Club(this.a, this.b);
+  @Min(1.2) @Max(2.8) final int a;
+  @Min(1.2) @Max(1.8) final double b;
+}
+''');
+
+      expect(limits, ['a: 1.2..2.8, length ..', 'b: 1.2..1.8, length ..']);
+    });
+
+    test('are repeated by a class that overrides the field', () async {
+      final limits = await limitsOf('''
+@FireModel()
+class Club extends Base {
+  const Club(this.a) : super(a);
+  @override
+  @Max(9)
+  final int a;
+}
+class Base { const Base(this.a); @Max(5) final int a; }
+''');
+
+      expect(limits, ['a: ..9, length ..']);
+    });
+
     test('are read from a class of freezed', () async {
       final limits = await limitsOf(
         r'''
@@ -86,8 +114,9 @@ abstract class Club with _$Club {
 }
 mixin _$Club { int get level; }
 class _Club implements Club {
-  const _Club({required this.level});
+  const _Club({@Min(1) required this.level});
   @override
+  @Min(1)
   final int level;
 }
 ''',
@@ -247,11 +276,114 @@ class Club {
       });
     }
 
+    for (final limit in [
+      'MaxLength(kIsWeb ? 5 : 10)',
+      'MaxLength(limit)',
+      "MaxLength(bool.fromEnvironment('dart.library.js_util') ? 5 : 10)",
+    ]) {
+      test('a limit that is not known yet: $limit', () async {
+        await expectInvalid(
+          '''
+const kIsWeb = bool.fromEnvironment('dart.library.js_util');
+const int limit = kIsWeb ? 5 : 10;
+@FireModel()
+class Club { const Club(this.a); @$limit final String a; }
+''',
+          problem:
+              'Club.a has @MaxLength with a value that is not known when the '
+              'code is generated.',
+          fix:
+              'Pass a number. A value such as `kIsWeb` is known only when the '
+              'app is compiled, and generated code does not exist yet.',
+          element: 'a',
+        );
+      });
+    }
+
+    for (final (place, element, fix) in [
+      (
+        'const Club(this.a); const Club.small(@Max(5) this.a); final int a;',
+        'a',
+        'Move it to the field, or to the unnamed constructor.',
+      ),
+      (
+        'const Club(this.a); const Club.small(@Max(5) this.a); '
+            '@Max(9) final int a;',
+        'a',
+        'Move it to the field, or to the unnamed constructor.',
+      ),
+      (
+        'const Club(this.a, {@Max(5) int b = 1}); final int a;',
+        'b',
+        'Remove it: the generator stores no field of this name.',
+      ),
+      (
+        'const Club(this.a); final int a; @Max(5) static const b = 1;',
+        'b',
+        'Remove it: the generator stores no field of this name.',
+      ),
+    ]) {
+      test('a limit where nobody reads it: $place', () async {
+        await expectInvalid(
+          '@FireModel()\nclass Club { $place }',
+          problem: 'Club.$element has @Max at a place where it has no effect.',
+          fix: fix,
+          element: element,
+        );
+      });
+    }
+
+    test('a limit of a field that is overridden', () async {
+      await expectInvalid(
+        '''
+class Base { const Base(this.a); @Max(5) final int a; }
+@FireModel()
+class Club extends Base {
+  const Club(this.a) : super(a);
+  @override
+  final int a;
+}
+''',
+        problem: 'Club.a has no @Max, but the field of Base has one.',
+        fix: 'Repeat it here: only annotations of Club are read.',
+        element: 'a',
+      );
+    });
+
+    test('a limit of the class that a factory creates', () async {
+      await expectInvalid(
+        '''
+@FireModel()
+abstract class Club {
+  const factory Club(int a) = _Club;
+  int get a;
+}
+class _Club implements Club {
+  const _Club(this.a);
+  @override
+  @Max(5)
+  final int a;
+}
+''',
+        problem: 'Club.a has no @Max, but the field of _Club has one.',
+        fix: 'Repeat it here: only annotations of Club are read.',
+        element: 'a',
+      );
+    });
+
+    test('limits that no int fulfils', () async {
+      await expectField(
+        '@Min(1.2) @Max(1.8) final int a;',
+        problem:
+            'Club.a must be at least 1.2 and at most 1.8, which no int is.',
+        fix: 'Correct @Min or @Max.',
+      );
+    });
+
     test('limits that no number fulfils', () async {
       await expectField(
         '@Min(2) @Max(1.5) final int a;',
-        problem:
-            'Club.a must be at least 2 and at most 1.5, which no number is.',
+        problem: 'Club.a must be at least 2 and at most 1.5, which no int is.',
         fix: 'Correct @Min or @Max.',
       );
     });
