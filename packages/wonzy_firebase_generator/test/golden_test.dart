@@ -24,6 +24,7 @@ void main() {
       'models/movie_collection',
       'models/order',
       'models/place',
+      'models/post',
       'models/profile',
       'models/review',
       'models/reviewer',
