@@ -25,6 +25,13 @@ FirestoreError toFirestoreError(Object error, StackTrace stackTrace) =>
         cause: error,
         stackTrace: stackTrace,
       ),
+      // The SDK refuses a value that Firestore cannot store.
+      ArgumentError() => FirestoreError(
+        FirestoreErrorCode.invalidArgument,
+        message: '$error',
+        cause: error,
+        stackTrace: stackTrace,
+      ),
       _ => FirestoreError(
         FirestoreErrorCode.unknown,
         message: '$error',
