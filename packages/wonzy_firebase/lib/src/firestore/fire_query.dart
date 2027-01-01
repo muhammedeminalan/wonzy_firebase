@@ -35,7 +35,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// fire.clubs.where((c) => c.memberCount.isGreaterThan(10))
   /// ```
   ///
-  /// Filters on several fields can need an index. The query then fails with
+  /// Conditions on several fields can need an index. The query then fails with
   /// [FirestoreErrorCode.failedPrecondition], and the message has a link that
   /// creates it.
   FireQuery<T, F> where(FireFilter Function(F fields) filter) =>
@@ -44,6 +44,9 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// Sorts by [order]. A further call sorts documents that are equal so far.
   ///
   /// Documents without the field are left out.
+  ///
+  /// Together with a filter on another field it needs an index, see [where].
+  /// In a collection with soft delete there always is such a filter.
   FireQuery<T, F> orderBy(FireOrder Function(F fields) order) =>
       _copy(orders: [..._orders, order(_fields)]);
 
@@ -69,7 +72,8 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   ///
   /// Offline it returns what the local cache has, which can be incomplete.
   /// Without any match there, it fails with [FirestoreErrorCode.unavailable],
-  /// because nobody knows whether the server has one.
+  /// because nobody knows whether the server has one. With a slow connection,
+  /// [FirestoreErrorCode.timeout] says the same.
   ///
   /// One document that does not fit the model fails the whole list with
   /// [FirestoreErrorCode.parse] and its path.
@@ -82,15 +86,16 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// next page, call the same query with [PageResult.next] as [after].
   /// Documents with equal sort values are neither lost nor repeated.
   ///
-  /// Only the first page can come from the local cache. A later one fails with
-  /// [FirestoreErrorCode.unavailable] when the device is offline.
+  /// Only the first page can come from the local cache. Offline, a later one
+  /// fails with [FirestoreErrorCode.unavailable] or
+  /// [FirestoreErrorCode.timeout].
   ///
   /// Costs a read for each document, and with [PageProbe.lookahead] one more on
   /// every page but the last. Cannot be combined with [FireQuery.limit].
   Future<FirestoreResult<PageResult<T>>> getPage({
     int? limit,
     PageCursor? after,
-  }) => _withNative((query) {
+  }) => _copy(orders: _ordersOfPages)._withNative((query) {
     if (_limit != null) {
       throw const FirestoreError(
         FirestoreErrorCode.invalidArgument,
@@ -106,11 +111,35 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     );
   });
 
+  /// The orders, and those that Firestore adds itself.
+  ///
+  /// For a filter such as `isGreaterThan`, Firestore also sorts by its field.
+  /// The SDK does not know that when it starts after a document, and would go
+  /// on at the wrong place.
+  List<FireOrder> get _ordersOfPages {
+    final orders = [..._orders];
+    final sorting = [
+      for (final filter in _filters)
+        if (filter._operator.isSorting && filter._field._segments != null)
+          filter._field,
+    ]..sort(FieldRef._byName);
+    for (final field in sorting) {
+      if (orders.any((order) => order._field._isSameAs(field))) continue;
+      orders.add(
+        FireOrder._(
+          field,
+          isDescending: _orders.lastOrNull?._isDescending ?? false,
+        ),
+      );
+    }
+    return orders;
+  }
+
   /// Returns the documents that match now, and again after every change.
   ///
-  /// A failure is an event and does not end the stream. Offline, the first
-  /// event has what the local cache knows, or is
-  /// [FirestoreErrorCode.unavailable].
+  /// A failure is an event and does not end the stream. The first event has
+  /// what the local cache knows. When that is nothing and the server does not
+  /// answer within two seconds, it is [FirestoreErrorCode.unavailable].
   ///
   /// Costs a read for each document at the start and for each change. Nothing
   /// is read before somebody listens, and every listener counts.

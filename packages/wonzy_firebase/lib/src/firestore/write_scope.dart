@@ -140,6 +140,9 @@ final class BatchScope extends WriteScope {
   BatchScope(this._batch);
 
   /// How many writes a batch holds.
+  ///
+  /// Firestore used to have the same limit. Now it only limits the size of a
+  /// request, which nobody can count.
   static const maxWrites = 500;
 
   final WriteBatch _batch;

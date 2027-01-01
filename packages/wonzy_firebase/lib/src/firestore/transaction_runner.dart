@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
@@ -5,6 +7,7 @@ import 'package:wonzy_firebase/src/firestore/document_id.dart';
 import 'package:wonzy_firebase/src/firestore/fire_config.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
+import 'package:wonzy_firebase/src/firestore/firestore_error_mapper.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_reader.dart';
 import 'package:wonzy_firebase/src/firestore/write_scope.dart';
@@ -23,8 +26,8 @@ final class TransactionScope extends WriteScope {
   /// Reads the document [id] of [collection] from the server. `null` when it
   /// does not exist or [filter] does not let it pass.
   ///
-  /// Throws instead of returning a failure, because only an exception stops a
-  /// transaction.
+  /// Throws a [FirestoreError] instead of returning a failure, because only an
+  /// exception stops a transaction.
   Future<T?> get<T extends Object>(
     CollectionReference<Json> collection,
     String id,
@@ -47,7 +50,7 @@ final class TransactionScope extends WriteScope {
       };
     } on Object catch (error, stackTrace) {
       fail(error, stackTrace);
-      rethrow;
+      throw toFirestoreError(error, stackTrace);
     }
   }
 
@@ -82,9 +85,11 @@ final class TransactionRunner {
     Future<T> Function(TransactionScope transaction) body,
   ) async {
     TransactionScope? last;
+    var hasEnded = false;
     final result = await _guard.transaction(() async {
       try {
         return await _db.runTransaction((transaction) async {
+          if (hasEnded) throw TimeoutException('The caller does not wait.');
           final scope = last = TransactionScope(transaction);
           try {
             final value = await body(scope);
@@ -106,7 +111,9 @@ final class TransactionRunner {
         last?.paths.forEach(_onWrite);
       }
     });
-    // After a timeout the body can still be running. It must not write now.
+    // After a timeout the body can still be running, and the SDK can start it
+    // again. Neither must write now.
+    hasEnded = true;
     last?.close();
     if (last?.misuse case final misuse?) throw misuse;
     return result;

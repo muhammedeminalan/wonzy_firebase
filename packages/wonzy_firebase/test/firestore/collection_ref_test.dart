@@ -174,6 +174,14 @@ void main() {
     final badUpdates = <String, List<FieldChange> Function(DocFields)>{
       'no change': (c) => [],
       'two changes of a field': (c) => [c['name'].set('a'), c['name'].set('b')],
+      'a map and a field in it': (c) => [
+        c['address'].set({'city': 'Izmir'}),
+        c['address.city'].set('Ankara'),
+      ],
+      'a field and the map around it': (c) => [
+        c['address.city'].set('Ankara'),
+        c['address'].set({'city': 'Izmir'}),
+      ],
       'a meta field': (c) => [c['isDeleted'].set(true)],
       'the id': (c) => [c.documentId.set('b')],
       'an empty name': (c) => [c['address.'].set('b')],
@@ -189,12 +197,41 @@ void main() {
       });
     }
 
-    for (final path in ['', 'clubs/a', 'clubs//posts', '/clubs', 'a/b/']) {
+    for (final path in [
+      '',
+      'clubs/a',
+      'clubs//posts',
+      '/clubs',
+      'a/b/',
+      'clubs/../posts',
+      'clubs/__a__/posts',
+      'clubs/{clubId}/posts',
+    ]) {
       test('the path "$path" is an ArgumentError', () {
         expect(
           () => CollectionRef<Club>(
             fire,
             path: path,
+            fromDoc: Club.fromDoc,
+            toMap: (club) => club.toMap(),
+          ),
+          throwsArgumentError,
+        );
+      });
+    }
+
+    for (final (label, ids) in <(String, Map<String, String>)>[
+      ('leads to another collection', {'clubId': 'a/posts/b'}),
+      ('is empty', {'clubId': ''}),
+      ('is reserved', {'clubId': '__a__'}),
+      ('is not in the path', {'clubId': 'a', 'postId': 'b'}),
+    ]) {
+      test('an id that $label is an ArgumentError', () {
+        expect(
+          () => SoftDeleteCollectionRef<Club>(
+            fire,
+            path: 'clubs/{clubId}/posts',
+            ids: ids,
             fromDoc: Club.fromDoc,
             toMap: (club) => club.toMap(),
           ),
@@ -216,6 +253,31 @@ void main() {
         throwsArgumentError,
       );
     });
+  });
+
+  test('the ids of the path lead to a collection below a document', () async {
+    final posts = CollectionRef<Club>(
+      fire,
+      path: 'clubs/{clubId}/posts/{postId}/likes',
+      ids: {'clubId': 'a', 'postId': '{x}'},
+      fromDoc: Club.fromDoc,
+      toMap: (club) => club.toMap(),
+    );
+
+    expect(posts.nativeReference.path, 'clubs/a/posts/{x}/likes');
+  });
+
+  test('a batch or transaction of another WonzyFire is a StateError', () async {
+    final other = WonzyFire(db);
+
+    await expectLater(
+      other.runBatch((batch) => clubs.inBatch(batch).hardDelete('a')),
+      throwsStateError,
+    );
+    await expectLater(
+      other.runTransaction((tx) => plain.inTransaction(tx).get('a')),
+      throwsStateError,
+    );
   });
 
   group('a batch', () {

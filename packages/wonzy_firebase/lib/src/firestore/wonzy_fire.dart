@@ -8,6 +8,7 @@ import 'package:wonzy_firebase/src/core/page_result.dart';
 import 'package:wonzy_firebase/src/core/read_cache.dart';
 import 'package:wonzy_firebase/src/firestore/batch_runner.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
+import 'package:wonzy_firebase/src/firestore/document_id.dart';
 import 'package:wonzy_firebase/src/firestore/fire_config.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
@@ -25,6 +26,9 @@ part 'collection_scopes.dart';
 part 'fields.dart';
 part 'fire_query.dart';
 part 'typed_collection.dart';
+
+typedef _SnapshotCache =
+    ReadCache<String, DocumentSnapshot<Json>, FirestoreError>;
 
 /// Keeps documents in memory, so that reading one again costs nothing.
 ///
@@ -45,6 +49,15 @@ final class FireCache {
   /// How many documents a collection keeps. The one that was not used for the
   /// longest time goes first.
   final int maxEntries;
+
+  void _check() {
+    if (ttl <= Duration.zero) {
+      throw ArgumentError.value(ttl, 'ttl', 'must be positive');
+    }
+    if (maxEntries < 1) {
+      throw ArgumentError.value(maxEntries, 'maxEntries', 'must be positive');
+    }
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -88,11 +101,10 @@ final class WonzyFire {
 
   final FireClock _clock;
   final MetaPayloads _meta;
-  final _caches =
-      <
-        (String path, FireCache settings),
-        ReadCache<String, DocumentSnapshot<Json>, FirestoreError>
-      >{};
+
+  /// By the path of the collection. Two objects for one collection can have
+  /// different settings.
+  final _caches = <String, Map<FireCache, _SnapshotCache>>{};
 
   late final _guard = FirestoreGuard(config);
   late final _reader = FirestoreReader(_guard);
@@ -119,7 +131,7 @@ final class WonzyFire {
     nativeFirestore,
     _guard,
     _onWrite,
-  ).run((scope) => body(FireBatch._(scope)));
+  ).run((scope) => body(FireBatch._(this, scope)));
 
   /// Reads documents and writes what depends on them, without losing a change
   /// that somebody else makes at the same time.
@@ -138,7 +150,8 @@ final class WonzyFire {
   /// [TransactionAbort]; its reason arrives in [FirestoreError.reason].
   ///
   /// A transaction needs the server: offline it fails. After
-  /// [FirestoreErrorCode.timeout] it may still be applied.
+  /// [FirestoreErrorCode.timeout] it may still be applied, so read again what
+  /// it was about, with `refresh` when the collection has a [FireCache].
   ///
   /// Throws a [StateError] when [body] reads after a write, or uses the
   /// transaction after it has ended.
@@ -149,29 +162,29 @@ final class WonzyFire {
     _guard,
     config.readTimeout,
     _onWrite,
-  ).run((scope) => body(FireTransaction._(scope)));
+  ).run((scope) => body(FireTransaction._(this, scope)));
 
   /// Forgets every document in memory. Call it when the user signs out.
   void clearCache() {
-    for (final cache in _caches.values) {
-      cache.clear();
+    for (final cache in _caches.values.expand((caches) => caches.values)) {
+      cache.clear(); // Reads that are running must not store their result.
     }
+    _caches.clear();
   }
 
-  ReadCache<String, DocumentSnapshot<Json>, FirestoreError> _cacheFor(
-    String path,
-    FireCache settings,
-  ) => _caches[(path, settings)] ??= ReadCache(
-    clock: _clock,
-    ttl: settings.ttl,
-    maxEntries: settings.maxEntries,
-  );
+  _SnapshotCache _cacheFor(String path, FireCache settings) =>
+      (_caches[path] ??= {})[settings] ??= ReadCache(
+        clock: _clock,
+        ttl: settings.ttl,
+        maxEntries: settings.maxEntries,
+      );
 
   void _onWrite(String path) {
     final slash = path.lastIndexOf('/');
-    final collection = path.substring(0, slash);
-    for (final MapEntry(key: (cached, _), value: cache) in _caches.entries) {
-      if (cached == collection) cache.invalidate(path.substring(slash + 1));
+    final caches = _caches[path.substring(0, slash)];
+    if (caches == null) return;
+    for (final cache in caches.values) {
+      cache.invalidate(path.substring(slash + 1));
     }
   }
 }

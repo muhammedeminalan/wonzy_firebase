@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/firestore.dart';
 
 import '../support/club.dart';
+import '../support/firestore_stubs.dart';
 
 void main() {
   late FakeFirebaseFirestore db;
@@ -117,6 +118,61 @@ void main() {
     expect(await nameFrom(clubs), isNull);
     expect((await clubs.get('a', includeDeleted: true)).dataOrNull?.id, 'a');
     expect(await nameFrom(clubs), isNull);
+  });
+
+  for (final (label, snapshot, reads) in [
+    ('the server is kept', StubDocumentSnapshot(const {}), 1),
+    (
+      'the local cache of the SDK is not kept',
+      StubDocumentSnapshot(const {}, isFromCache: true),
+      2,
+    ),
+    (
+      'a write that is not confirmed is not kept',
+      StubDocumentSnapshot(const {}, hasPendingWrites: true),
+      2,
+    ),
+  ]) {
+    test('a document of $label', () async {
+      var count = 0;
+      final document = StubDocument(
+        onGet: (_) async {
+          count++;
+          return snapshot;
+        },
+      );
+      final things = CollectionRef<String>(
+        WonzyFire(StubFirestore(onCollection: () => StubCollection(document))),
+        path: 'things',
+        fromDoc: (doc) => doc.id,
+        toMap: (_) => {},
+        cache: const FireCache(),
+      );
+
+      expect((await things.get('a')).dataOrNull, 'a');
+      expect((await things.get('a')).dataOrNull, 'a');
+      expect(count, reads);
+    });
+  }
+
+  test('a write below a document is seen by the next read', () async {
+    final posts = CollectionRef<Club>(
+      fire,
+      path: 'clubs/{clubId}/posts',
+      ids: {'clubId': 'a'},
+      fromDoc: Club.fromDoc,
+      toMap: (club) => club.toMap(),
+      cache: const FireCache(),
+    );
+    await posts.set('b', const Club(name: 'first'));
+    await posts.get('b');
+    await db.doc('clubs/a/posts/b').update({'name': 'second'});
+    expect((await posts.get('b')).dataOrNull?.name, 'first');
+    expect((await posts.get('b', refresh: true)).dataOrNull?.name, 'second');
+
+    await posts.update('b', (f) => [f['name'].set('third')]);
+
+    expect((await posts.get('b')).dataOrNull?.name, 'third');
   });
 
   test('clearCache forgets everything', () async {
