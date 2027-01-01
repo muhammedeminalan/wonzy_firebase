@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/firestore.dart';
@@ -148,6 +149,60 @@ void main() {
 
     expect(result, const FireSuccess<String?, FirestoreError>(null));
   });
+
+  for (final (label, policy, cache, outcome, sources) in [
+    (
+      'cacheOnly does not try again',
+      ReadPolicy.cacheOnly,
+      () => throw sdkError('unavailable'),
+      _offline,
+      [Source.cache],
+    ),
+    (
+      'cacheFirst asks the server when the cache does not answer',
+      ReadPolicy.cacheFirst,
+      () => Completer<DocumentSnapshot<Json>>().future,
+      'new',
+      [Source.cache, Source.serverAndCache],
+    ),
+    (
+      'cacheFirst does not hide that the read itself is wrong',
+      ReadPolicy.cacheFirst,
+      () => throw sdkError('invalid-argument'),
+      FirestoreErrorCode.invalidArgument,
+      [Source.cache],
+    ),
+  ]) {
+    test(label, () {
+      fakeAsync((async) {
+        final asked = <Source>[];
+        FirestoreResult<String?>? result;
+        unawaited(
+          FirestoreReader(const FirestoreGuard(FireConfig()))
+              .getDocument(
+                StubCollection(
+                  StubDocument(
+                    onGet: (options) async {
+                      asked.add(options.source);
+                      return options.source == Source.cache
+                          ? await cache()
+                          : StubSnapshot({'name': 'new'});
+                    },
+                  ),
+                ),
+                'a',
+                name,
+                policy: policy,
+              )
+              .then((value) => result = value),
+        );
+        async.elapse(const Duration(minutes: 1));
+
+        expect(result?.errorOrNull?.code ?? result?.dataOrNull, outcome);
+        expect(asked, sources);
+      });
+    });
+  }
 
   group('with documents in memory', () {
     late List<Source> asked;
