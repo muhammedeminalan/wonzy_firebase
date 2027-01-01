@@ -10,8 +10,11 @@ void main() {
 
   for (final (name, config) in [
     ('readTimeout', const FireConfig(readTimeout: Duration.zero)),
+    ('readTimeout', const FireConfig(readTimeout: Duration(seconds: -1))),
     ('writeTimeout', const FireConfig(writeTimeout: Duration.zero)),
+    ('writeTimeout', const FireConfig(writeTimeout: Duration(seconds: -1))),
     ('pageSize', const FireConfig(pageSize: 0)),
+    ('pageSize', const FireConfig(pageSize: -1)),
     ('retry.maxAttempts', const FireConfig(retry: RetryPolicy(maxAttempts: 0))),
   ]) {
     test('$name must be positive', () {
