@@ -128,6 +128,7 @@ final class FirestoreReader {
         (items) => PageResult(
           items: items,
           next: hasNext ? DocumentCursor(docs.last) : null,
+          isFromCache: snapshot.metadata.isFromCache,
         ),
       );
     });

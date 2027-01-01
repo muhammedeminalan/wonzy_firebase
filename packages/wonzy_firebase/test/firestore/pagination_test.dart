@@ -118,7 +118,7 @@ void main() {
 
   test('a later page comes from the server only', () async {
     final cursor = (await page(answers(['a', 'b', 'c', 'd']))).dataOrNull?.next;
-    final sources = <Source>[];
+    final asked = <GetOptions>[];
 
     fakeAsync((async) {
       _Page? result;
@@ -126,7 +126,7 @@ void main() {
         page(
           StubQuery(
             onGet: (options) {
-              sources.add(options.source);
+              asked.add(options);
               return Completer<QuerySnapshot<Json>>().future;
             },
           ),
@@ -137,7 +137,11 @@ void main() {
 
       expect(result?.errorOrNull?.code, FirestoreErrorCode.timeout);
     });
-    expect(sources, [Source.server]);
+    expect(asked.single.source, Source.server);
+    expect(
+      asked.single.serverTimestampBehavior,
+      ServerTimestampBehavior.estimate,
+    );
   });
 
   test('a short first page of the cache does not end the list', () async {
@@ -145,6 +149,14 @@ void main() {
 
     expect(result.dataOrNull?.items, ['a']);
     expect(result.dataOrNull?.hasMore, isTrue);
+  });
+
+  test('a page says whether it comes from the cache', () async {
+    final cached = await page(answers(['a'], isFromCache: true));
+    final confirmed = await page(answers(['a']));
+
+    expect(cached.dataOrNull?.isFromCache, isTrue);
+    expect(confirmed.dataOrNull?.isFromCache, isFalse);
   });
 
   test('an empty first page of the cache is unavailable', () async {
