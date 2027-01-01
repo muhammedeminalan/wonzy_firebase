@@ -4,6 +4,8 @@
 // The code prints, as examples do.
 // ignore_for_file: avoid_print
 
+import 'dart:io';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:firebase_messaging_platform_interface/firebase_messaging_platform_interface.dart';
@@ -165,6 +167,56 @@ void main() {
         'Not subscribed: MessagingError(unsupportedPlatform, message: no)\n',
       ),
     );
+  });
+
+  test('the permission in one line', () async {
+    Future<void> tell() async {
+      final permission = (await messaging.getPermission()).dataOrNull;
+      if (permission?.isAllowed ?? false) print('Notifications are on.');
+    }
+
+    sdk.status = AuthorizationStatus.provisional;
+    await expectLater(tell, prints('Notifications are on.\n'));
+    sdk.status = AuthorizationStatus.notDetermined;
+    await expectLater(tell, prints(''));
+  });
+
+  test('the end of a token and of a topic', () async {
+    Future<void> end() async {
+      final deleted = await messaging.deleteToken();
+      if (!deleted.isSuccess) print('The old token may still work.');
+
+      final ended = await messaging.unsubscribeFromTopic('news');
+      if (ended.isSuccess) print('No more news.');
+    }
+
+    await expectLater(end, prints('No more news.\n'));
+    sdk.error = FirebaseException(plugin: 'x', code: 'apns-token-not-set');
+    await expectLater(end, prints('The old token may still work.\n'));
+  });
+
+  test('the settings need an app', () {
+    void report(MessagingError error, StackTrace? stackTrace) {}
+    expect(() {
+      final withSettings = WonzyMessaging(
+        FirebaseMessaging.instance,
+        config: MessagingConfig(
+          timeout: const Duration(seconds: 30),
+          onUnexpectedError: (error) => report(error, error.stackTrace),
+        ),
+      );
+      return withSettings;
+    }, throwsA(isA<FirebaseException>()));
+  });
+
+  test('every code and every state is in a table', () {
+    final readme = File('README.md').readAsStringSync();
+    for (final value in [
+      ...MessagingErrorCode.values,
+      ...MessagingPermission.values,
+    ]) {
+      expect(readme, contains('| `${value.name}` |'));
+    }
   });
 
   test('the handler for the background', () {

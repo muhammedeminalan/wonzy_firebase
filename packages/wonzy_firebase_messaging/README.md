@@ -27,6 +27,20 @@ It belongs to
 [`wonzy_firebase`](https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase)
 and works without it. This is an early version: the API can change before 1.0.
 
+**On this page:**
+[Quick start](#quick-start) ·
+[Ask for the permission](#ask-for-the-permission) ·
+[Send the token to your server](#send-the-token-to-your-server) ·
+[React to an opened notification](#react-to-an-opened-notification) ·
+[Messages while the app is open](#messages-while-the-app-is-open) ·
+[Topics](#topics) ·
+[More](#more) ·
+[Setup](#setup) ·
+[What installing it does](#what-installing-it-does) ·
+[Settings](#settings) ·
+[Errors](#errors) ·
+[Limits](#limits)
+
 ## Quick start
 
 Your app needs a [Firebase project](https://firebase.google.com/docs/flutter/setup) and the
@@ -81,7 +95,23 @@ switch (result.dataOrNull) {
 }
 ```
 
-`getPermission()` reads the state and asks nothing. What happens after the user has refused:
+`getPermission()` reads the state and asks nothing. `isAllowed` is a short way to ask whether a
+notification can reach the user:
+
+```dart
+final permission = (await messaging.getPermission()).dataOrNull;
+if (permission?.isAllowed ?? false) print('Notifications are on.');
+```
+
+| `MessagingPermission` | Means | `isAllowed` |
+|---|---|---|
+| `notAsked` | The user has not been asked. On Android also when another plugin has asked | |
+| `granted` | The app may show notifications | yes |
+| `provisional` | They arrive quietly, without a question. iOS and macOS only | yes |
+| `denied` | Refused. Android 13 and newer may ask once more, older versions never do. Android only | |
+| `blocked` | Refused, and only the settings help. On Android also after the dialog was swiped away: asking again shows it | |
+
+What happens after the user has refused:
 
 | Platform | State | `requestPermission()` |
 |---|---|---|
@@ -116,7 +146,16 @@ messaging.watchToken().listen((event) {
 });
 ```
 
-When somebody signs out, remove the token from your server and then call `deleteToken()`.
+When somebody signs out, remove the token from your server and then call `deleteToken()`:
+
+```dart
+final deleted = await messaging.deleteToken();
+if (!deleted.isSuccess) print('The old token may still work.');
+```
+
+Afterwards the app has no token and no topics. When somebody signs in again, call `getToken()` and
+subscribe to the topics again. `getToken()` returns the token once, without a stream. You need it
+there and on the web, as below.
 
 **On Apple platforms** Firebase needs an address from Apple first (the APNs token), and Apple
 gives it some time after the start. Until then `getToken`, `deleteToken` and the topics fail with
@@ -149,6 +188,17 @@ Then use `watchOpened(Push.fromJson)`, as at the top of this page.
 - **Do not call `getInitialMessage()` yourself.** On iOS only the first call has the message, so
   it is missing here then. On Android your app would handle it twice.
 
+`watchOpened` and `watchForeground` have a `FireMessage` for each message:
+
+| Property | What it is |
+|---|---|
+| `payload` | What your decoder has made of the `data` |
+| `title`, `body` | The texts of the notification. `null` when there is none, or when the server has sent the key of a translation |
+| `imageUrl` | The address of its image, on every platform |
+| `nativeMessage` | The `RemoteMessage` of the SDK, with the id, the time and the rest |
+
+When the decoder throws, the event is a failure with `parse`, and the stream goes on.
+
 ## Messages while the app is open
 
 The system shows no notification for a message that arrives while the app is visible. Show
@@ -161,6 +211,10 @@ messaging.watchForeground(Push.fromJson).listen((event) {
   }
 });
 ```
+
+A message that comes while nobody listens is lost, except on Android with `firebase_messaging` 17.1 or
+newer: there the next listener gets those of the last 60 seconds, 50 at most. On the web, messages come
+after a successful `getToken()` in the same session.
 
 On iOS and macOS the system can show it as well:
 
@@ -184,6 +238,14 @@ if (result case FireFailure(:final error)) {
   print('Not subscribed: $error');
 }
 ```
+
+```dart
+final ended = await messaging.unsubscribeFromTopic('news');
+if (ended.isSuccess) print('No more news.');
+```
+
+Both need the network. After `timeout` and `unavailable` the SDK tries again by itself, so it can
+still happen later. `unsubscribeFromTopic` also works for a topic that the device does not have.
 
 A name has 1 to 900 letters, digits or the characters `-_.~%`. Anything else fails with
 `invalidTopic` before the call. Everybody can subscribe to every topic, so do not send private
@@ -218,8 +280,9 @@ The package adds `firebase_messaging` to your app. That acts before you call any
 - **It registers the app at the start.** As soon as Firebase is initialized, the SDK creates a
   token and sends data about the app and the device to Firebase. On iOS it also registers with
   Apple.
-- **Android:** the app gets the permissions `POST_NOTIFICATIONS`, `WAKE_LOCK` and
-  `com.google.android.c2dm.permission.RECEIVE`, and 9 more components in its manifest.
+- **Android:** the app gets the permissions `POST_NOTIFICATIONS`, `WAKE_LOCK`,
+  `com.google.android.c2dm.permission.RECEIVE` and the two for the network, and 9 more components in
+  its manifest.
 - **iOS:** the plugin can take over the delegate of the notification center. Other code that sets
   `UNUserNotificationCenter.delegate` can be affected.
 - **Size:** about 0.3 MB in an Android app and 0.6 MB in an iOS app that has `firebase_core`
@@ -240,7 +303,9 @@ In `android/app/src/main/AndroidManifest.xml`, inside of `<application>`:
     android:value="false" />
 ```
 
-And switch it on when the user agrees. The device remembers it:
+Do not call `watchToken()` or `getToken()` before the user agrees: on Android they create a token all
+the same. On iOS and macOS they fail with `apnsTokenMissing` until then. Switch it on when the user
+agrees. The device remembers it:
 
 ```dart
 await messaging.nativeMessaging.setAutoInitEnabled(true);
@@ -249,16 +314,48 @@ await messaging.nativeMessaging.setAutoInitEnabled(true);
 If your app has Firebase Analytics, switch that off in the same way: the
 [Firebase guide](https://firebase.google.com/docs/cloud-messaging/flutter/get-started) says how.
 
+## Settings
+
+```dart
+final withSettings = WonzyMessaging(
+  FirebaseMessaging.instance,
+  config: MessagingConfig(
+    timeout: const Duration(seconds: 30),
+    onUnexpectedError: (error) => report(error, error.stackTrace),
+  ),
+);
+```
+
+| Setting of `MessagingConfig` | Default | What it does |
+|---|---|---|
+| `timeout` | 15 seconds | How long a call waits. Asking for the permission has no limit |
+| `webVapidKey` | Nothing | The public key for the web. Without it, `getToken` fails there with `misconfigured` |
+| `onUnexpectedError` | Nothing | Hears of every error with `isUnexpected`, and of an error in a stream once for each listener |
+
+`messaging.nativeMessaging` is the `FirebaseMessaging` of the SDK, for what is not covered here. Its
+calls throw a `FirebaseException`. A `timeout` of zero throws an `ArgumentError`.
+
 ## Errors
 
-Every failure has a `MessagingError` with a `code`. `error.isUnexpected` is true for what you have
-to fix: `invalidTopic`, `parse`, `misconfigured` and `unknown`. Send those to a crash
-reporting service with `MessagingConfig(onUnexpectedError: ...)`.
+Every call returns a `MessagingResult`, short for `FireResult<T, MessagingError>`. None of them
+throws. The `MessagingError` has a `code`, and for your logs `message`, `cause` and `stackTrace`:
 
-Calls fail with `timeout` after 15 seconds. The native SDK can still finish its work later.
+| Code | Means | `isUnexpected` |
+|---|---|---|
+| `apnsTokenMissing` | Apple has not given this device an address yet. Normal in the first seconds. It stays without the capability "Push Notifications", and while the automatic start is off | |
+| `permissionDenied` | The web gives no token without the permission | |
+| `unavailable` | The server cannot be reached, or asks to slow down | |
+| `timeout` | No answer in time. The SDK can still finish its work later | |
+| `unsupportedPlatform` | There are no push messages here, or no topics, as on the web | |
+| `invalidTopic` | The name of the topic is not allowed. Nothing was sent | yes |
+| `parse` | Your decoder could not read the message. `cause` can hold a part of it | yes |
+| `misconfigured` | Something is missing in the console or in the app. `message` says what | yes |
+| `unknown` | Anything else | yes |
+
+Send the unexpected ones to a crash reporting service, as above.
 
 On iOS and the web, a missing network often has no code of its own. It is `unknown` then, with the
-text of the system.
+text of the system, and counts as unexpected.
 
 ## Limits
 

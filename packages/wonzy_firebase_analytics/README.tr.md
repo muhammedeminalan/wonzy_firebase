@@ -16,6 +16,17 @@ ailesinin parçasıdır ve onsuz da çalışır.
 **Kurmadan önce [kendiliğinden ne yaptığını](#kendiliğinden-ne-yapar) okuyun.** Analytics, siz tek satır kod
 yazmadan, uygulama açılır açılmaz veri toplamaya başlar.
 
+**Bu sayfada:**
+[Hızlı başlangıç](#hızlı-başlangıç) ·
+[Bütün çağrılar](#bütün-çağrılar) ·
+[Loglama hata verdiğinde](#loglama-hata-verdiğinde) ·
+[Analytics'in yine de dışarıda bıraktıkları](#analyticsin-yine-de-dışarıda-bıraktıkları) ·
+[Ekranlar](#ekranlar) ·
+[Kullanıcı](#kullanıcı) ·
+[Kendiliğinden ne yapar?](#kendiliğinden-ne-yapar) ·
+[Uygulamayı veri toplama kapalıyken başlatma](#uygulamayı-veri-toplama-kapalıyken-başlatma) ·
+[Diğer her şey](#diğer-her-şey)
+
 ## Hızlı başlangıç
 
 ```sh
@@ -53,6 +64,28 @@ analytics.log(searchOpened);
 analytics.log(ClubJoined(kind: 'chess', members: 12));
 ```
 
+## Bütün çağrılar
+
+| Çağrı | Ne yapar? | Sınırlar. Aşılırsa hiçbir şey gönderilmez |
+|---|---|---|
+| `log(event)` | Bir `AnalyticsEvent`'i `name`'i ve `parameters`'ı ile gönderir | Aşağıya bakın |
+| `logScreenView(name, screenClass: ...)` | Kullanıcının bu ekranı gördüğünü söyler | 1 ile 500 karakter arası metinler |
+| `setUserId(id)` | Bundan sonrasını uygulamanızın bir kullanıcısına bağlar | 1 ile 256 karakter arası |
+| `setUserProperty(name, value: ...)` | Grupları karşılaştırmak için kullanıcıyı tanımlar | En fazla 24 karakterlik bir ad, en fazla 36 karakterlik bir değer |
+| `setConsent(...)` | Kullanıcının neyi kabul ettiğini Google'a söyler | |
+| `setCollection(enabled: ...)` | Her şeyi açar ya da kapatır | |
+
+Her biri bir `AnalyticsResult` döndürür, yani `FireResult<T, AnalyticsError>`'ın kısasını. Bir event için:
+
+- Ad 1 ile 40 arası harf, rakam ve `_`'den oluşur ve harfle başlar. Her dilin harfleri olur. `Share` ile `share`
+  iki ayrı event'tir. Aynısı parametre adları için de geçerlidir.
+- Adlar `firebase_`, `google_` ya da `ga_` ile başlayamaz; `error` ve `session_start` gibi bazı adlar da
+  Firebase'e ayrılmıştır.
+- Değer bir metin ya da sayıdır. `bool` için 1 ve 0 gönderin. `null` olan bir parametre dışarıda bırakılır.
+
+Bir user property'nin adı da aynı kurallara uyar, ama yalnızca a'dan z'ye harflerle. Burada da bazı adlar ayrılmıştır,
+örneğin `user_id`.
+
 ## Loglama hata verdiğinde
 
 Loglama uygulamayı asla bozmaz. Hiçbir çağrı exception fırlatmaz, hiçbir future hatayla bitmez ve linter
@@ -67,20 +100,26 @@ AnalyticsError(invalidValue, message: Event "club_joined": "isNew" is a bool. On
 
 | Kod | Sebep |
 |---|---|
-| `invalidName` | Ad çok uzun ya da içinde harf, rakam ve `_` dışında bir şey var |
+| `invalidName` | Ad boş ya da çok uzun, harfle başlamıyor ya da içinde harf, rakam ve `_` dışında bir şey var |
 | `reservedName` | Ad ya da `firebase_` gibi başlangıcı Firebase'e ait |
 | `tooManyParameters` | 100'den fazla |
-| `invalidValue` | Metin çok uzun ya da değer ne metin ne sayı |
+| `invalidValue` | Metin çok uzun, kullanıcı id'si ya da ekran adı boş, ya da değer ne metin ne sayı |
 | `unsupportedPlatform` | Uygulama Windows'ta çalışıyor. Beklenen bir durum, bu yüzden raporlanmaz |
-| `unknown` | SDK bir şey fırlattı. `cause`'a bakın |
+| `unknown` | SDK bir şey fırlattı. `message` ve `cause`'a bakın |
+
+Bunlar, hatanın `code`'unda olan `AnalyticsErrorCode` değerleridir. `isUnexpected`, `unsupportedPlatform`
+dışında hepsi için `true`'dur. Bu paketin bulduğu bir yanlışta `message` event'in, parametrenin ya da user
+property'nin adını söyler, yanlış bir event'te `stackTrace` onu loglayan satıra götürür. `unknown`'da `message`
+SDK'nın metnidir, exception Firebase'den değilse `cause` `null` olur.
 
 - **Hata, hiçbir şeyin gönderilmediği anlamına gelir.** Analytics, event'i yanlış parametre olmadan
   gönderirdi ve raporunuzda bir boşluk kalırdı.
 - **Başarı, event'in SDK'da olduğu anlamına gelir.** Daha sonra gönderilir, çevrimdışı kaldıktan sonra da.
   Ulaşıp ulaşmadığını kimse söylemez. Event'lerin ulaştığını görmek için
   [DebugView](https://firebase.google.com/docs/analytics/debugview) kullanın.
-- **Hatada kullanıcınızın verisi yoktur.** Event'in ve parametrenin adını söyler, değeri asla. Kuralları
-  çiğneyen bir ad da hatada yer almaz, çünkü o ad veriden oluşmuş olabilir.
+- **Hatada kullanıcınızın verisi yoktur.** Event'in ve parametrenin adını söyler, değeri asla. Yalnızca
+  `unknown`'da SDK'nın metni olduğu gibi iletilir. Kuralları çiğneyen bir ad da hatada yer almaz, çünkü o ad
+  veriden oluşmuş olabilir.
 
 ## Analytics'in yine de dışarıda bıraktıkları
 
@@ -91,6 +130,9 @@ gönderilir ve Analytics bir kısmını sessizce atar:
 |---|---|---|
 | Bir event'in parametre sayısı | 25 | 100 |
 | Bir metnin karakter sayısı | 100 | 500 |
+
+Bir web sayfası hakkındaki üç metin Analytics 360 olmadan da daha uzun olabilir: `page_title` 300 karakter,
+`page_referrer` 420, `page_location` 1000.
 
 - **Debug build ikisi için de uyarı yazar.** Release build hiçbir şey söylemez. Bu yüzden uzun olabilecek bir
   metni, örneğin kullanıcının yazdığını, event'i tanımlarken kısaltın.
@@ -154,8 +196,8 @@ SDK Firebase ile birlikte başladığı için aşağıdakilerin olması için pa
 
 ## Uygulamayı veri toplama kapalıyken başlatma
 
-Yasanın onay istediği yerlerde, kullanıcı kabul etmeden hiçbir şey toplanamaz. Android, iOS ve macOS'ta bunun
-için kod çok geçtir, bu yüzden uygulamanın dosyalarında kapatın.
+Yasanın onay istediği yerlerde, kullanıcı kabul etmeden hiçbir şey toplanamaz. Android, iOS ve macOS'ta bunu
+kodla yapmak için çok geçtir, bu yüzden uygulamanın dosyalarında kapatın.
 
 `android/app/src/main/AndroidManifest.xml`, `<application>` içinde:
 

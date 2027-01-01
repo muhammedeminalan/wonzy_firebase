@@ -6,6 +6,16 @@
 için kod üreteci. Annotation eklediğiniz Dart sınıflarından tipli Firestore koleksiyonları, filtreler ve
 güncellemeler yazar.
 
+**Bu sayfada:**
+[Kurulum](#kurulum) ·
+[Kullanım](#kullanım) ·
+[Ne üretilir?](#ne-üretilir) ·
+[Modeller](#modeller) ·
+[Security Rules](#security-rules) ·
+[Sınırlar](#sınırlar) ·
+[Build seçenekleri](#build-seçenekleri) ·
+[Build süresi](#build-süresi)
+
 ## Kurulum
 
 ```sh
@@ -83,7 +93,8 @@ sınıfları da, aynı sınıf üzerindeki `json_serializable` da çalışır.
 - Bir alan eksikse ya da başka bir tipteyse okuma hata verir. Eski dokümanlar varken yeni bir alana
   varsayılan değer ya da `null` kabul eden bir tip verin.
 - `createdAt` ve `updatedAt` okunur ama model tarafından asla yazılmaz: onları paket yazar.
-  `@FireCollection(times: FireTimes.created)` diğerini, `FireTimes.none` ise ikisini de size bırakır.
+  `@FireCollection(times: FireTimes.created)` ya da `FireTimes.updated` o zamanı yazar ve diğerini size bırakır,
+  `FireTimes.none` ise ikisini de.
   `softDelete: true` ile aynı şey `isDeleted`, `deletedAt` ve `deletedBy` için de geçerlidir.
   `int createdAt` gibi başka bir tip build hatasıdır. Generator `FireConfig`'in verdiği adları bilmez,
   yani bu kural adları değiştirdiğinizde de geçerlidir.

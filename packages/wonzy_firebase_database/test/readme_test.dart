@@ -2,7 +2,7 @@
 // has a block that is not in this file.
 //
 // The code prints and names things that it does not use, as examples do.
-// ignore_for_file: avoid_print, unused_local_variable
+// ignore_for_file: avoid_print, unused_local_variable, unused_result
 
 import 'dart:async';
 
@@ -171,6 +171,22 @@ void main() {
     expect((await messages.child(key).get()).dataOrNull?.text, 'Hi');
   });
 
+  test('changes and removes one child', () async {
+    final messageKey = messages.newKey();
+    await messages
+        .child(messageKey)
+        .set(const Message(author: 'Ada', text: 'Hi'));
+    stub.sent.clear();
+    final child = messages.child(messageKey);
+    await child.update({'text': 'Hello', 'likes': ServerValue.increment(1)});
+    await child.remove();
+    expect(stub.sent, [
+      'update ${child.path} {text: Hello, likes: {.sv: {increment: 1}}}',
+      'set ${child.path} null',
+    ]);
+    expect((await child.get()).dataOrNull, isNull);
+  });
+
   test('transactions', () async {
     stub.transactionValues = [null, 2];
     final seats = valueAt<int>(db, 'seats');
@@ -186,9 +202,40 @@ void main() {
     final adults = messages.orderByChild('age', startAt: 18, limitToLast: 50);
     final recent = messages.orderByKey(limitToLast: 50);
     final best = scores.orderByValue(startAt: 100);
-    for (final query in [adults, recent, best]) {
+    Future<List<Object?>> sent(DatabaseQuery<Message> query) async {
       expect((await query.getList()).isSuccess, isTrue);
+      return [
+        for (final part in stub.queries.last)
+          '${part['name']} ${part['path'] ?? part['value'] ?? part['limit']}',
+      ];
     }
+
+    expect(await sent(adults), [
+      'orderByChild age',
+      'startAt 18',
+      'limitToLast 50',
+    ]);
+    expect(await sent(recent), ['orderByKey null', 'limitToLast 50']);
+    expect(await sent(best), ['orderByValue null', 'startAt 100']);
+
+    final clubs = messages;
+    final chess = clubs.orderByChild(
+      'kind',
+      equalTo: 'chess',
+      limitToFirst: 10,
+    );
+    final inTown = clubs.orderByChild('address/city', equalTo: 'Ankara');
+    expect(await sent(chess), [
+      'orderByChild kind',
+      'startAt chess',
+      'endAt chess',
+      'limitToFirst 10',
+    ]);
+    expect(await sent(inTown), [
+      'orderByChild address/city',
+      'startAt Ankara',
+      'endAt Ankara',
+    ]);
 
     final first = await messages.getPage(limit: 20, isDescending: true);
     final second = await messages.getPage(
@@ -212,6 +259,20 @@ void main() {
       'onDisconnect presence/ada offline',
       'set presence/ada online',
     ]);
+  });
+
+  test('presence ends with the sign out', () async {
+    final presence = valueAt<String>(db, 'presence/ada');
+    final subscription = db.watchConnection().listen((_) {});
+    stub.sent.clear();
+    await subscription.cancel();
+    await presence.cancelOnDisconnect();
+    await presence.remove();
+    expect(stub.sent, [
+      'cancelOnDisconnect presence/ada null',
+      'set presence/ada null',
+    ]);
+    expect((await presence.removeOnDisconnect()).isSuccess, isTrue);
   });
 
   test('every error code is in the table', () {

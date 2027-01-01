@@ -26,6 +26,20 @@ messaging.watchOpened(Push.fromJson).listen((event) {
 [`wonzy_firebase`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.tr.md)
 ailesinin parçasıdır ve onsuz da çalışır. Bu erken bir sürüm: API 1.0'dan önce değişebilir.
 
+**Bu sayfada:**
+[Hızlı başlangıç](#hızlı-başlangıç) ·
+[İzin isteme](#izin-isteme) ·
+[Token'ı sunucunuza gönderme](#tokenı-sunucunuza-gönderme) ·
+[Açılan bir bildirime tepki verme](#açılan-bir-bildirime-tepki-verme) ·
+[Uygulama açıkken gelen mesajlar](#uygulama-açıkken-gelen-mesajlar) ·
+[Topic'ler](#topicler) ·
+[Daha fazlası](#daha-fazlası) ·
+[Kurulum](#kurulum) ·
+[Paketi eklemek ne yapar?](#paketi-eklemek-ne-yapar) ·
+[Ayarlar](#ayarlar) ·
+[Hatalar](#hatalar) ·
+[Sınırlar](#sınırlar)
+
 ## Hızlı başlangıç
 
 Uygulamanızın bir [Firebase projesine](https://firebase.google.com/docs/flutter/setup) ve aşağıdaki
@@ -80,7 +94,23 @@ switch (result.dataOrNull) {
 }
 ```
 
-`getPermission()` durumu okur ve hiçbir şey sormaz. Kullanıcı reddettikten sonra ne olur:
+`getPermission()` durumu okur ve hiçbir şey sormaz. `isAllowed`, bir bildirimin kullanıcıya ulaşıp ulaşamayacağını
+sormanın kısa yoludur:
+
+```dart
+final permission = (await messaging.getPermission()).dataOrNull;
+if (permission?.isAllowed ?? false) print('Notifications are on.');
+```
+
+| `MessagingPermission` | Anlamı | `isAllowed` |
+|---|---|---|
+| `notAsked` | Kullanıcıya henüz sorulmadı. Android'de başka bir plugin sorduysa da | |
+| `granted` | Uygulama bildirim gösterebilir | evet |
+| `provisional` | Bildirimler soru sorulmadan, sessizce gelir. Yalnızca iOS ve macOS | evet |
+| `denied` | Reddedildi. Android 13 ve üstü bir kez daha sorabilir, eski sürümler hiç sormaz. Yalnızca Android | |
+| `blocked` | Reddedildi, yalnızca ayarlar yardımcı olur. Android'de pencere kaydırılıp kapatıldığında da: yeniden sormak onu gösterir | |
+
+Kullanıcı reddettikten sonra ne olur:
 
 | Platform | Durum | `requestPermission()` |
 |---|---|---|
@@ -114,7 +144,16 @@ messaging.watchToken().listen((event) {
 });
 ```
 
-Kullanıcı çıkış yaptığında token'ı sunucunuzdan silin, ardından `deleteToken()` çağırın.
+Kullanıcı çıkış yaptığında token'ı sunucunuzdan silin, ardından `deleteToken()` çağırın:
+
+```dart
+final deleted = await messaging.deleteToken();
+if (!deleted.isSuccess) print('The old token may still work.');
+```
+
+Bundan sonra uygulamanın ne token'ı ne de topic'leri vardır. Biri yeniden giriş yaptığında `getToken()` çağırın
+ve topic'lere yeniden abone olun. `getToken()` token'ı bir kez, stream olmadan döndürür. Ona burada ve aşağıda
+anlatıldığı gibi web'de ihtiyacınız olur.
 
 **Apple platformlarında** Firebase'in önce Apple'dan bir adres (APNs token) alması gerekir ve Apple bunu
 açılıştan bir süre sonra verir. O zamana kadar `getToken`, `deleteToken` ve topic çağrıları hemen
@@ -146,6 +185,17 @@ Sonra bu sayfanın başındaki gibi `watchOpened(Push.fromJson)` kullanın.
 - **`getInitialMessage()`'ı kendiniz çağırmayın.** iOS'ta mesajı yalnızca ilk çağrı alır; siz çağırırsanız
   mesaj `watchOpened`'a gelmez. Android'de ise uygulamanız onu iki kez işler.
 
+`watchOpened` ve `watchForeground` her mesaj için bir `FireMessage` verir:
+
+| Özellik | Nedir? |
+|---|---|
+| `payload` | Decoder'ınızın `data`'dan yaptığı şey |
+| `title`, `body` | Bildirimin metinleri. Bildirim yoksa ya da sunucu bir çevirinin key'ini gönderdiyse `null` |
+| `imageUrl` | Görselinin adresi, her platformda |
+| `nativeMessage` | SDK'nın `RemoteMessage`'ı; id, zaman ve geri kalanı onda |
+
+Decoder exception fırlatırsa event, `parse` ile bir hatadır ve stream devam eder.
+
 ## Uygulama açıkken gelen mesajlar
 
 Uygulama görünürken gelen bir mesaj için sistem bildirim göstermez. Kendiniz bir şey gösterin:
@@ -157,6 +207,10 @@ messaging.watchForeground(Push.fromJson).listen((event) {
   }
 });
 ```
+
+Kimse dinlemezken gelen bir mesaj kaybolur. Android'de `firebase_messaging` 17.1 veya üstü bunun dışındadır:
+orada bir sonraki dinleyici son 60 saniyenin mesajlarını alır, en fazla 50 tane. Web'de mesajlar, aynı oturumda
+başarılı bir `getToken()`'dan sonra gelir.
 
 iOS ve macOS'ta sistem de gösterebilir:
 
@@ -180,6 +234,14 @@ if (result case FireFailure(:final error)) {
   print('Not subscribed: $error');
 }
 ```
+
+```dart
+final ended = await messaging.unsubscribeFromTopic('news');
+if (ended.isSuccess) print('No more news.');
+```
+
+İkisi de ağa ihtiyaç duyar. `timeout` ve `unavailable`'dan sonra SDK kendisi yeniden dener, yani bu sonradan yine de
+olabilir. `unsubscribeFromTopic`, cihazın abone olmadığı bir topic için de çalışır.
 
 Bir ad 1 ile 900 arasında karakterden oluşur: harf, rakam ya da `-_.~%`. Başka her şey, çağrı yapılmadan
 `invalidTopic` ile hata verir. Herkes her topic'e abone olabilir, bu yüzden gizli kalması gereken mesajları
@@ -213,8 +275,8 @@ Paket, uygulamanıza `firebase_messaging`'i ekler. O da siz hiçbir şey çağı
 
 - **Uygulamayı açılışta kaydeder.** Firebase başlatılır başlatılmaz SDK bir token oluşturur ve uygulama ile
   cihaz hakkındaki verileri Firebase'e gönderir. iOS'ta Apple'a da kayıt olur.
-- **Android:** uygulamaya `POST_NOTIFICATIONS`, `WAKE_LOCK` ve `com.google.android.c2dm.permission.RECEIVE`
-  izinleri, manifest'ine de 9 bileşen daha eklenir.
+- **Android:** uygulamaya `POST_NOTIFICATIONS`, `WAKE_LOCK`, `com.google.android.c2dm.permission.RECEIVE` ve ağ
+  için iki izin, manifest'ine de 9 bileşen daha eklenir.
 - **iOS:** plugin, notification center'ın delegate'ini devralabilir. `UNUserNotificationCenter.delegate`
   atayan başka kodlar bundan etkilenebilir.
 - **Boyut:** `firebase_core` zaten varsa bir Android uygulamasında yaklaşık 0,3 MB, bir iOS uygulamasında
@@ -235,7 +297,9 @@ Kullanıcının onayını beklemek için otomatik başlatmayı kapatın. `ios/Ru
     android:value="false" />
 ```
 
-Kullanıcı kabul ettiğinde açın. Cihaz bunu hatırlar:
+Kullanıcı kabul etmeden `watchToken()` ya da `getToken()` çağırmayın: Android'de yine de bir token oluştururlar.
+iOS ve macOS'ta o zamana kadar `apnsTokenMissing` ile başarısız olurlar. Kullanıcı kabul ettiğinde açın. Cihaz
+bunu hatırlar:
 
 ```dart
 await messaging.nativeMessaging.setAutoInitEnabled(true);
@@ -244,16 +308,48 @@ await messaging.nativeMessaging.setAutoInitEnabled(true);
 Uygulamanızda Firebase Analytics varsa onu da aynı şekilde kapatın. Nasıl yapılacağını
 [Firebase rehberi](https://firebase.google.com/docs/cloud-messaging/flutter/get-started) anlatıyor.
 
+## Ayarlar
+
+```dart
+final withSettings = WonzyMessaging(
+  FirebaseMessaging.instance,
+  config: MessagingConfig(
+    timeout: const Duration(seconds: 30),
+    onUnexpectedError: (error) => report(error, error.stackTrace),
+  ),
+);
+```
+
+| `MessagingConfig` ayarı | Varsayılan | Ne yapar? |
+|---|---|---|
+| `timeout` | 15 saniye | Bir çağrı ne kadar bekler? İzin istemenin sınırı yoktur |
+| `webVapidKey` | Yok | Web için public key. O olmadan `getToken` orada `misconfigured` ile başarısız olur |
+| `onUnexpectedError` | Yok | `isUnexpected` olan her hatayı, bir stream'deki hatayı da her dinleyici için bir kez alır |
+
+`messaging.nativeMessaging`, burada olmayan şeyler için SDK'nın `FirebaseMessaging`'idir. Çağrıları
+`FirebaseException` fırlatır. Sıfır olan bir `timeout` `ArgumentError` fırlatır.
+
 ## Hatalar
 
-Her hatada `code`'u olan bir `MessagingError` bulunur. `error.isUnexpected`, sizin düzeltmeniz gerekenler
-için true olur: `invalidTopic`, `parse`, `misconfigured` ve `unknown`. Bunları
-`MessagingConfig(onUnexpectedError: ...)` ile bir çökme raporlama servisine gönderin.
+Her çağrı bir `MessagingResult` döndürür, yani `FireResult<T, MessagingError>`'ın kısasını. Hiçbiri exception
+fırlatmaz. `MessagingError`'da bir `code`, loglarınız için de `message`, `cause` ve `stackTrace` vardır:
 
-Çağrılar 15 saniye sonra `timeout` ile hata verir. Native SDK işini daha sonra yine de bitirebilir.
+| Kod | Anlamı | `isUnexpected` |
+|---|---|---|
+| `apnsTokenMissing` | Apple bu cihaza henüz bir adres vermedi. İlk saniyelerde normaldir. "Push Notifications" capability'si yoksa ya da otomatik başlatma kapalıysa böyle kalır | |
+| `permissionDenied` | Web, izin olmadan token vermez | |
+| `unavailable` | Sunucuya ulaşılamıyor ya da sunucu yavaşlamanızı istiyor | |
+| `timeout` | Zamanında cevap gelmedi. SDK işini sonradan yine de bitirebilir | |
+| `unsupportedPlatform` | Burada push mesajı yok, ya da web'deki gibi topic yok | |
+| `invalidTopic` | Topic'in adına izin verilmiyor. Hiçbir şey gönderilmedi | evet |
+| `parse` | Decoder'ınız mesajı okuyamadı. `cause` mesajın bir kısmını içerebilir | evet |
+| `misconfigured` | Konsolda ya da uygulamada bir şey eksik. Ne olduğunu `message` söyler | evet |
+| `unknown` | Diğer her şey | evet |
 
-iOS'ta ve web'de bağlantı olmaması için çoğu zaman ayrı bir kod yoktur. O durumda kod `unknown` olur ve
-sistemin metnini taşır.
+Beklenmeyenleri yukarıdaki gibi bir çökme raporlama servisine gönderin.
+
+iOS'ta ve web'de bağlantı olmaması için çoğu zaman ayrı bir kod yoktur. O durumda kod `unknown` olur, sistemin
+metnini taşır ve beklenmeyen bir hata sayılır.
 
 ## Sınırlar
 
