@@ -1,0 +1,122 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// What the stubs answer, and what they were asked.
+class SdkScript {
+  /// One line for every call, in order.
+  final calls = <String>[];
+
+  /// Thrown by every call while it is set.
+  Object? error;
+
+  /// Whether the server never answers.
+  bool hangs = false;
+
+  Future<T> answer<T>(String call, T Function() value) async {
+    calls.add(call);
+    if (hangs) return Completer<T>().future;
+    if (error case final error?) {
+      Error.throwWithStackTrace(error, StackTrace.current);
+    }
+    return value();
+  }
+}
+
+/// The SDK. Whatever is not overridden throws.
+class StubAuth extends Fake implements FirebaseAuth {
+  StubAuth({this.currentUser, SdkScript? script})
+    : script = script ?? SdkScript();
+
+  final SdkScript script;
+
+  /// The events of [userChanges] after the first one.
+  final changes = StreamController<User?>.broadcast(sync: true);
+
+  @override
+  User? currentUser;
+
+  /// Like the SDK: a stream that starts with the current user, and that is done
+  /// when it is listened to again after a cancel.
+  @override
+  Stream<User?> userChanges() {
+    Stream<User?> events() async* {
+      yield currentUser;
+      yield* changes.stream;
+    }
+
+    return events().asBroadcastStream(onCancel: (sub) => sub.cancel());
+  }
+
+  @override
+  Future<void> signOut() => script.answer('signOut', () => currentUser = null);
+}
+
+/// A user of the SDK. Whatever is not overridden throws.
+class StubUser extends Fake implements User {
+  StubUser({
+    SdkScript? script,
+    this.claims,
+    this.uid = 'u1',
+    this.email,
+    this.emailVerified = false,
+    this.isAnonymous = false,
+    this.displayName,
+    this.photoURL,
+    this.phoneNumber,
+    List<String> providers = const [],
+  }) : script = script ?? SdkScript(),
+       providerData = [for (final id in providers) StubUserInfo(id)];
+
+  final SdkScript script;
+
+  /// What the token of this user says.
+  final Map<String, Object?>? claims;
+
+  @override
+  final String uid;
+
+  @override
+  final String? email;
+
+  @override
+  final bool emailVerified;
+
+  @override
+  final bool isAnonymous;
+
+  @override
+  final String? displayName;
+
+  @override
+  final String? photoURL;
+
+  @override
+  final String? phoneNumber;
+
+  @override
+  final List<UserInfo> providerData;
+
+  @override
+  Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) =>
+      script.answer(
+        'getIdTokenResult $forceRefresh',
+        () => StubIdTokenResult(claims),
+      );
+}
+
+class StubIdTokenResult extends Fake implements IdTokenResult {
+  StubIdTokenResult(this.claims);
+
+  @override
+  final Map<String, dynamic>? claims;
+}
+
+/// One way in which a [StubUser] can sign in.
+class StubUserInfo extends Fake implements UserInfo {
+  StubUserInfo(this.providerId);
+
+  @override
+  final String providerId;
+}

@@ -22,6 +22,9 @@ dependencies:
   # cloud_firestore depends on it too. FakeFirestore needs it: nothing else
   # tells what a FieldValue does.
   cloud_firestore_platform_interface: ">=8.0.7 <9.0.0"
+  # The same two majors, for the same reason. Both lower bounds need firebase_core
+  # 4.14.0. Not 6.7.0: with the lowest versions it allows, it does not compile.
+  firebase_auth: ">=6.6.1 <8.0.0"
   flutter:
     sdk: flutter
   # Flutter depends on it too, so it adds nothing to an app.
