@@ -99,6 +99,8 @@ jobs:
       - name: Show the scores
         if: ${{ !cancelled() }}
         run: |
+          # pana_workspace skips packages that are not published, without a word.
+          test "$(ls "$RUNNER_TEMP/scores" | wc -l)" -eq "$(ls -d packages/*/ | wc -l)"
           for report in "$RUNNER_TEMP"/scores/*.json; do
             jq -r --arg name "$(basename "$report" .json)" \
               '"::notice title=\($name)::\(.scores.grantedPoints)/\(.scores.maxPoints) points"' "$report"
