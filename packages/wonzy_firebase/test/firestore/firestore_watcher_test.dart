@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/firestore.dart';
@@ -21,6 +22,7 @@ void main() {
   const guard = FirestoreGuard(FireConfig(retry: RetryPolicy.none));
   const watcher = FirestoreWatcher(guard, FirestoreReader(guard));
   const unavailable = FirestoreErrorCode.unavailable;
+  const patience = FirestoreWatcher.patience;
 
   group('watchDocument', () {
     late StreamController<DocumentSnapshot<Json>> events;
@@ -72,16 +74,59 @@ void main() {
       expect(heard, ['Chess']);
     });
 
-    test('offline and not cached is unavailable, until it is known', () async {
-      listen();
-      await send([
-        StubDocumentSnapshot(null, isFromCache: true),
-        StubDocumentSnapshot(null, isFromCache: true),
-      ]);
-      expect(heard, [unavailable]);
+    test('offline and not cached is unavailable, until it is known', () {
+      fakeAsync((async) {
+        listen();
+        events
+          ..add(StubDocumentSnapshot(null, isFromCache: true))
+          ..add(StubDocumentSnapshot(null, isFromCache: true));
+        async.elapse(patience - const Duration(milliseconds: 1));
+        expect(heard, isEmpty);
 
-      await send([StubDocumentSnapshot(null)]);
-      expect(heard, [unavailable, null]);
+        async.elapse(const Duration(milliseconds: 1));
+        expect(heard, [unavailable]);
+
+        events.add(StubDocumentSnapshot(null));
+        async.elapse(patience);
+        expect(heard, [unavailable, null]);
+      });
+    });
+
+    test('an answer in time replaces the unknown one', () {
+      // Online, the SDK starts like this when it has seen the document missing.
+      fakeAsync((async) {
+        listen();
+        events.add(StubDocumentSnapshot(null, isFromCache: true));
+        async.elapse(patience ~/ 2);
+        events.add(StubDocumentSnapshot(null));
+        async.elapse(patience * 2);
+
+        expect(heard, [null]);
+      });
+    });
+
+    test('an error in time replaces the unknown answer', () {
+      fakeAsync((async) {
+        listen();
+        events.add(StubDocumentSnapshot(null, isFromCache: true));
+        async.elapse(patience ~/ 2);
+        events.addError(sdkError('permission-denied'));
+        async.elapse(patience * 2);
+
+        expect(heard, [FirestoreErrorCode.permissionDenied]);
+      });
+    });
+
+    test('nothing waits after cancelling', () {
+      fakeAsync((async) {
+        listen();
+        events.add(StubDocumentSnapshot(null, isFromCache: true));
+        async.flushMicrotasks();
+        unawaited(subscription.cancel());
+        async.flushMicrotasks();
+
+        expect(async.pendingTimers, isEmpty);
+      });
     });
 
     test('a document that is deleted offline is null', () async {
@@ -418,15 +463,41 @@ void main() {
       );
     });
 
-    test('offline and empty is unavailable, until it is known', () async {
+    test('offline and empty is unavailable, until it is known', () {
+      fakeAsync((async) {
+        final events = StreamController<QuerySnapshot<Json>>();
+        final heard = <Object?>[];
+        watcher
+            .watchList(StubQuery(events: events.stream), _name)
+            .listen((result) => heard.add(_short(result)));
+        events.add(StubQuerySnapshot([], isFromCache: true));
+        async.elapse(patience);
+        expect(heard, [unavailable]);
+
+        // The list is really empty: only the metadata says so.
+        events.add(StubQuerySnapshot([]));
+        async.flushMicrotasks();
+        expect(heard, [unavailable, isEmpty]);
+      });
+    });
+
+    test('an answer in time replaces the unknown one', () async {
       expect(
         await heard([
           StubQuerySnapshot([], isFromCache: true),
-          // The list is really empty: only the metadata says so.
           StubQuerySnapshot([]),
         ]),
-        [unavailable, isEmpty],
+        [isEmpty],
       );
+    });
+
+    test('a stream that ends says nothing more', () {
+      fakeAsync((async) {
+        unawaited(heard([StubQuerySnapshot([], isFromCache: true)]));
+        async.flushMicrotasks();
+
+        expect(async.pendingTimers, isEmpty);
+      });
     });
 
     test('a list that becomes empty offline is an empty list', () async {

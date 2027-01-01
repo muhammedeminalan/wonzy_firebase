@@ -22,6 +22,13 @@ final class FirestoreWatcher {
   final FirestoreGuard _guard;
   final FirestoreReader _reader;
 
+  /// How long the server has to answer before an empty cache is a failure.
+  ///
+  /// Online, the SDK can start with an empty answer of the cache too, for
+  /// example when a list that was empty is opened again. Nothing tells it apart
+  /// from being offline, except that the answer of the server follows.
+  static const patience = Duration(seconds: 2);
+
   /// Listens to the document [id] of [collection]. `null` when it does not
   /// exist or [filter] does not let it pass.
   Stream<FirestoreResult<T?>> watchDocument<T extends Object>(
@@ -69,6 +76,7 @@ final class FirestoreWatcher {
     // that, an empty list is what the device knows, for example because the
     // user deleted the last document while offline.
     var isKnown = false;
+    Timer? waiting;
     final Stream<S> snapshots;
     try {
       snapshots = open();
@@ -85,16 +93,26 @@ final class FirestoreWatcher {
               final wasKnown = isKnown;
               last = snapshot;
               isKnown = isKnown || !isUnknown(snapshot);
-              if (before == null ||
-                  isKnown != wasKnown ||
-                  isChanged(before, snapshot)) {
-                sink.add(isKnown ? snapshot : null);
+              if (!isKnown) {
+                if (before == null) {
+                  waiting = Timer(patience, () => sink.add(null));
+                }
+                return;
+              }
+              waiting?.cancel();
+              if (before == null || !wasKnown || isChanged(before, snapshot)) {
+                sink.add(snapshot);
               }
             },
             handleError: (error, stackTrace, sink) {
+              waiting?.cancel();
               // Whatever follows an error is news, even when it is the same.
               last = null;
               sink.addError(error, stackTrace);
+            },
+            handleDone: (sink) {
+              waiting?.cancel();
+              sink.close();
             },
           ),
         )
@@ -102,7 +120,8 @@ final class FirestoreWatcher {
           (snapshot) async => snapshot == null
               ? FireFailure<R, FirestoreError>(
                   FirestoreReader.notInCache(
-                    'The device is offline and the local cache has no answer.',
+                    'The server has not answered, and the local cache has no '
+                    'answer.',
                   ),
                 )
               : await read(snapshot),
@@ -116,7 +135,10 @@ final class FirestoreWatcher {
     listener
       ..onPause = subscription.pause
       ..onResume = subscription.resume
-      ..onCancel = subscription.cancel;
+      ..onCancel = () {
+        waiting?.cancel();
+        return subscription.cancel();
+      };
   });
 
   /// Streams of the SDK have `null` for a time that the server has not set
