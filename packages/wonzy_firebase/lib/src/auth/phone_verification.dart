@@ -92,7 +92,8 @@ Future<PhoneVerification> verifyPhone(
     verificationFailed: (error) {
       finish(null);
       if (sent.isCompleted) return;
-      sent.completeError(error, error.stackTrace ?? StackTrace.current);
+      // The SDK has no stack trace for it.
+      sent.completeError(error, StackTrace.current);
     },
     codeAutoRetrievalTimeout: (_) => finish(null),
   );
