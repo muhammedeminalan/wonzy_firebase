@@ -1,0 +1,136 @@
+// Hand-written doubles of the SDK. `fake_cloud_firestore` cannot hang, answer
+// from the cache or show which options it was called with.
+//
+// The SDK marks its classes as sealed with an annotation. A double has to
+// implement them.
+// ignore_for_file: subtype_of_sealed_class
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+typedef Json = Map<String, Object?>;
+
+/// An error of the SDK.
+FirebaseException sdkError(String code, [String? message]) =>
+    FirebaseException(plugin: 'cloud_firestore', code: code, message: message);
+
+/// A collection that returns the same [document] for every id.
+final class StubCollection implements CollectionReference<Json> {
+  StubCollection(this.document);
+
+  final StubDocument document;
+  final ids = <String?>[];
+
+  @override
+  String get path => 'clubs';
+
+  @override
+  DocumentReference<Json> doc([String? path]) {
+    ids.add(path);
+    return document;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A document whose calls do what the test says.
+final class StubDocument implements DocumentReference<Json> {
+  StubDocument({this.onGet});
+
+  final Future<DocumentSnapshot<Json>> Function(GetOptions options)? onGet;
+
+  @override
+  String get path => 'clubs/a';
+
+  @override
+  String get id => 'a';
+
+  @override
+  Future<DocumentSnapshot<Json>> get([GetOptions? options]) =>
+      onGet!(options ?? const GetOptions());
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A query whose calls do what the test says.
+final class StubQuery implements Query<Json> {
+  StubQuery({this.onGet});
+
+  final Future<QuerySnapshot<Json>> Function(GetOptions options)? onGet;
+
+  @override
+  Future<QuerySnapshot<Json>> get([GetOptions? options]) =>
+      onGet!(options ?? const GetOptions());
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// What a read returns. Without [fields] the document does not exist.
+final class StubSnapshot implements QueryDocumentSnapshot<Json> {
+  StubSnapshot(
+    this.fields, {
+    this.id = 'a',
+    bool isFromCache = false,
+    bool hasPendingWrites = false,
+  }) : metadata = StubMetadata(
+         isFromCache: isFromCache,
+         hasPendingWrites: hasPendingWrites,
+       );
+
+  final Json? fields;
+
+  @override
+  final String id;
+
+  @override
+  final SnapshotMetadata metadata;
+
+  @override
+  bool get exists => fields != null;
+
+  @override
+  Json data() => fields!;
+
+  @override
+  DocumentReference<Json> get reference => _Reference('clubs/$id');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// What a query returns.
+final class StubQuerySnapshot implements QuerySnapshot<Json> {
+  StubQuerySnapshot(this.docs, {bool isFromCache = false})
+    : metadata = StubMetadata(isFromCache: isFromCache);
+
+  @override
+  final List<StubSnapshot> docs;
+
+  @override
+  final SnapshotMetadata metadata;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class StubMetadata implements SnapshotMetadata {
+  StubMetadata({this.isFromCache = false, this.hasPendingWrites = false});
+
+  @override
+  final bool isFromCache;
+
+  @override
+  final bool hasPendingWrites;
+}
+
+final class _Reference implements DocumentReference<Json> {
+  _Reference(this.path);
+
+  @override
+  final String path;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
