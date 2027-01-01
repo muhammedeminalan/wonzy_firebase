@@ -153,6 +153,24 @@ final class ClubFields extends TypedFields {
   FieldRef<DateTime?> get updatedAt => const FieldRef(['updatedAt']);
 }
 
+/// The collection of [Club].
+final class ClubCollection extends TypedSoftDeleteCollection<Club, ClubFields> {
+  /// Creates the collection. A [cache] keeps single documents in memory.
+  ClubCollection(super.fire, {super.cache})
+    : super(
+        path: 'clubs',
+        fields: const ClubFields(),
+        fromDoc: _$ClubFromDoc,
+        toMap: _$ClubToMap,
+      );
+}
+
+/// The accessor of [ClubCollection].
+extension ClubWonzyFire on WonzyFire {
+  /// The collection of [Club], without a cache in memory.
+  ClubCollection get clubs => ClubCollection(this);
+}
+
 @wonzyCodegenV1
 Address _$AddressFromMap(Map<String, Object?> $map, [FireValueReader? $place]) {
   final $fields = FireMapReader('Address', $map, $place);

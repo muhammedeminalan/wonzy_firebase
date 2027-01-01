@@ -1,6 +1,7 @@
 import 'package:build/build.dart';
 import 'package:source_gen/source_gen.dart';
 import 'package:wonzy_firebase_generator/src/analysis/model_reader.dart';
+import 'package:wonzy_firebase_generator/src/emitters/collection_emitter.dart';
 import 'package:wonzy_firebase_generator/src/emitters/converter_emitter.dart';
 import 'package:wonzy_firebase_generator/src/emitters/field_emitter.dart';
 
@@ -18,7 +19,12 @@ final class WonzyFirebaseCodegen extends GeneratorForAnnotation<Never> {
     final models = readModels(library.element);
     return [
       if (models.any((model) => model.usesDeprecated)) _deprecated,
-      for (final model in models) ...[emitConverters(model), emitFields(model)],
+      for (final model in models) ...[
+        emitConverters(model),
+        emitFields(model),
+        if (model.collection case final collection?)
+          emitCollection(model, collection),
+      ],
     ].join('\n\n');
   }
 }

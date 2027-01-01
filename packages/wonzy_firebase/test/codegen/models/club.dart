@@ -49,16 +49,6 @@ class Club {
   final DateTime? updatedAt;
 }
 
-/// The collection with the generated converters and fields.
-TypedSoftDeleteCollection<Club, ClubFields> clubsOf(WonzyFire fire) =>
-    TypedSoftDeleteCollection(
-      fire,
-      path: 'clubs',
-      fields: const ClubFields(),
-      fromDoc: _$ClubFromDoc,
-      toMap: _$ClubToMap,
-    );
-
 /// A map in a document, with one more inside.
 @FireModel()
 class Address {

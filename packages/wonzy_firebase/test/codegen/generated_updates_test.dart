@@ -22,11 +22,11 @@ const Map<String, Object?> _storedHome = {
 
 void main() {
   late FakeFirebaseFirestore db;
-  late TypedSoftDeleteCollection<Club, ClubFields> clubs;
+  late ClubCollection clubs;
 
   setUp(() async {
     db = FakeFirebaseFirestore();
-    clubs = clubsOf(WonzyFire(db));
+    clubs = WonzyFire(db).clubs;
     await clubs.set(
       'a',
       const Club(
