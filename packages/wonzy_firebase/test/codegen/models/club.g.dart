@@ -59,22 +59,12 @@ Map<String, Object?> _$ClubToMap(Club $model) => {
   'name': $model.name,
   'member_count': $model.memberCount,
   'rating': $model.rating,
-  'sport': EnumName($model.sport).name,
-  'secondSport': switch ($model.secondSport) {
-    final $value? => EnumName($value).name,
-    null => null,
-  },
+  'sport': FireValueReader.nameOf($model.sport),
+  'secondSport': FireValueReader.nameOf($model.secondSport),
   'openedAt': $model.openedAt,
   'web.site': $model.website,
   'tags': $model.tags,
-  'days': $model.days
-      .map(
-        ($value) => switch ($value) {
-          final $value? => EnumName($value).name,
-          null => null,
-        },
-      )
-      .toList(),
+  'days': $model.days.map(FireValueReader.nameOf).toList(),
   'address': switch ($model.address) {
     final $value? => AddressFireModel($value).toFireMap(),
     null => null,
@@ -83,7 +73,7 @@ Map<String, Object?> _$ClubToMap(Club $model) => {
       .map(($value) => AddressFireModel($value).toFireMap())
       .toList(),
   'hours': $model.hours.map(
-    ($key, $value) => MapEntry($key, EnumName($value).name),
+    ($key, $value) => MapEntry($key, FireValueReader.nameOf($value)),
   ),
   'owner': $model.owner,
   'createdAt': $model.createdAt,
@@ -106,12 +96,11 @@ final class ClubFields extends TypedFields {
 
   /// [Club.sport]
   FieldRef<Sport> get sport =>
-      FieldRef(const ['sport'], encode: ($value) => EnumName($value).name);
+      const FieldRef(['sport'], encode: FireValueReader.nameOf);
 
   /// [Club.secondSport]
-  FieldRef<Sport?> get secondSport => FieldRef(const [
-    'secondSport',
-  ], encode: ($value) => EnumName($value!).name);
+  FieldRef<Sport?> get secondSport =>
+      const FieldRef(['secondSport'], encode: FireValueReader.nameOf);
 
   /// [Club.openedAt]
   FieldRef<DateTime?> get openedAt => const FieldRef(['openedAt']);
@@ -123,9 +112,8 @@ final class ClubFields extends TypedFields {
   ListFieldRef<String, List<String>> get tags => ListFieldRef(const ['tags']);
 
   /// [Club.days]
-  ListFieldRef<Sport?, Set<Sport?>> get days => ListFieldRef(const [
-    'days',
-  ], encodeItem: ($value) => EnumName($value!).name);
+  ListFieldRef<Sport?, Set<Sport?>> get days =>
+      ListFieldRef(const ['days'], encodeItem: FireValueReader.nameOf);
 
   /// [Club.address]
   AddressFieldRef<Address?> get address => const AddressFieldRef(['address']);
@@ -138,8 +126,9 @@ final class ClubFields extends TypedFields {
   /// [Club.hours]
   FieldRef<Map<String, Sport>> get hours => FieldRef(
     const ['hours'],
-    encode: ($value) =>
-        $value.map(($key, $value) => MapEntry($key, EnumName($value).name)),
+    encode: ($value) => $value.map(
+      ($key, $value) => MapEntry($key, FireValueReader.nameOf($value)),
+    ),
   );
 
   /// [Club.owner]
@@ -192,7 +181,7 @@ Map<String, Object?> _$AddressToMap(Address $model) => {
   'city': $model.city,
   'place': PlaceFireModel($model.place).toFireMap(),
   'street name': $model.street,
-  'sports': $model.sports.map(($value) => EnumName($value).name).toList(),
+  'sports': $model.sports.map(FireValueReader.nameOf).toList(),
   'previous': switch ($model.previous) {
     final $value? => AddressFireModel($value).toFireMap(),
     null => null,
@@ -232,10 +221,8 @@ final class AddressFieldRef<V extends Address?> extends MapFieldRef<V> {
   FieldRef<String?> get street => FieldRef(pathOf('street name'));
 
   /// [Address.sports]
-  ListFieldRef<Sport, List<Sport>> get sports => ListFieldRef(
-    pathOf('sports'),
-    encodeItem: ($value) => EnumName($value).name,
-  );
+  ListFieldRef<Sport, List<Sport>> get sports =>
+      ListFieldRef(pathOf('sports'), encodeItem: FireValueReader.nameOf);
 
   /// [Address.previous]
   AddressFieldRef<Address?> get previous => AddressFieldRef(pathOf('previous'));

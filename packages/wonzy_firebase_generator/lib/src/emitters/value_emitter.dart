@@ -54,11 +54,12 @@ const Map<ScalarKind, String> _scalarReaders = {
 /// A `DateTime` stays one: the runtime makes a `Timestamp` of it, also inside
 /// of lists and maps.
 String emitWrite(TypeSpec type, String value) => switch (type) {
+  EnumTypeSpec() => emitWriteNonNull(type, value),
   _ when !type.isNullable || _isStoredAsIs(type) => emitWriteNonNull(
     type,
     value,
   ),
-  EnumTypeSpec() || ModelTypeSpec() =>
+  ModelTypeSpec() =>
     'switch ($value) { final \$value? => '
         '${emitWriteNonNull(type, r'$value')}, null => null }',
   _ => emitWriteNonNull(type, '$value?'),
@@ -68,17 +69,25 @@ String emitWrite(TypeSpec type, String value) => switch (type) {
 String emitWriteNonNull(TypeSpec type, String value) => switch (type) {
   _ when _isStoredAsIs(type) => value,
   // `x.name` and `x.toFireMap()` can be members of the class or of an extension
-  // of the user, so these name the extension.
-  EnumTypeSpec() => 'EnumName($value).name',
+  // of the user. So can `EnumName`, which the runtime therefore calls.
+  EnumTypeSpec() => '$enumWriter($value)',
   ModelTypeSpec(:final code) => '${converterOf(code)}($value).toFireMap()',
   SetTypeSpec(:final item) when _isStoredAsIs(item) => '$value.toList()',
-  ListTypeSpec(:final item) || SetTypeSpec(:final item) =>
-    '$value.map((\$value) => ${emitWrite(item, r'$value')}).toList()',
+  ListTypeSpec(:final item) ||
+  SetTypeSpec(:final item) => '$value.map(${_writer(item)}).toList()',
   MapTypeSpec(value: final item) =>
     '$value.map((\$key, \$value) => '
         'MapEntry(\$key, ${emitWrite(item, r'$value')}))',
   ScalarTypeSpec() => value,
 };
+
+/// The function of the runtime that turns an enum, or `null`, into what is
+/// stored.
+const enumWriter = 'FireValueReader.nameOf';
+
+String _writer(TypeSpec type) => type is EnumTypeSpec
+    ? enumWriter
+    : '(\$value) => ${emitWrite(type, r'$value')}';
 
 bool _isStoredAsIs(TypeSpec type) => switch (type) {
   ScalarTypeSpec() => true,
