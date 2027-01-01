@@ -263,6 +263,57 @@ void testQueries(FirebaseFirestore Function() db) {
     expect(tooMany.errorOrNull?.code, FirestoreErrorCode.invalidArgument);
   });
 
+  test('a collection group', () async {
+    final fire = newFire(db());
+    final posts = [
+      newCollection(fire, rules: 'posts'),
+      newCollection(fire, rules: 'posts'),
+    ];
+    (await fire.runBatch((batch) {
+      for (final (i, collection) in posts.indexed) {
+        collection.inBatch(batch)
+          ..set('a$i', {'n': i})
+          ..set('b$i', {'n': i + 10});
+      }
+    })).okay;
+    (await posts.first.softDelete('b0', actorId: 'me')).okay;
+
+    final group = posts.first.collectionGroup();
+    final ranked = group.orderBy((f) => f['n'].ascending());
+    expect((await ranked.getList()).ids, ['a0', 'a1', 'b1']);
+    expect((await group.count()).okay, 3);
+    final first = (await ranked.getPage(limit: 2)).okay;
+    final second = (await ranked.getPage(limit: 2, after: first.next)).okay;
+    expect([for (final post in second.items) post['id']], ['b1']);
+
+    final written = await group
+        .where((f) => f['n'].isLessThan(5))
+        .updateAll((f) => [f['n'].increment(1)]);
+    expect(written.okay.count, 2);
+    expect((await posts.last.get('a1')).okay!['n'], 2);
+  });
+
+  test('two databases have nothing in common', () async {
+    final second = FirebaseFirestore.instanceFor(
+      app: db().app,
+      databaseId: 'second',
+    )..useFirestoreEmulator('localhost', 8080);
+    addTearDown(second.terminate);
+    final things = newCollection(newFire(db()));
+    SoftDeleteCollectionRef<Fields> there() => SoftDeleteCollectionRef(
+      newFire(second),
+      path: things.nativeReference.path,
+      fromDoc: (doc) => doc.data,
+      toMap: (fields) => fields,
+    );
+    (await things.set('a', {'n': 1})).okay;
+    expect((await there().get('a')).okay, isNull);
+
+    (await there().set('a', {'n': 2})).okay;
+    expect((await things.get('a')).okay!['n'], 1);
+    expect((await there().get('a')).okay!['n'], 2);
+  });
+
   test('pages of a range without orderBy lose nothing', () async {
     // The ids are in the opposite order of the values.
     final things = newCollection(newFire(db()));

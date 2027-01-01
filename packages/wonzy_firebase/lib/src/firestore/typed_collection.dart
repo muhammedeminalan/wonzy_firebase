@@ -262,6 +262,36 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   TransactionCollection<T, F> inTransaction(FireTransaction transaction) =>
       TransactionCollection._(this, transaction._scopeFor(_fire));
 
+  /// The documents of every collection that has the same name as this one,
+  /// wherever it is.
+  ///
+  /// ```dart
+  /// // The posts of all clubs. Only the name "posts" counts, not the id.
+  /// fire.posts(clubId: 'any')
+  ///     .collectionGroup()
+  ///     .where((p) => p.authorId.isEqualTo(userId))
+  /// ```
+  ///
+  /// It needs two things that other queries do not need:
+  ///
+  /// - An index with the scope "collection group" for every filter and every
+  ///   order, also for a single field. With soft delete there always is a
+  ///   filter. Without the index it fails with
+  ///   [FirestoreErrorCode.failedPrecondition].
+  /// - Security Rules for the name at any depth, in version 2:
+  ///   `match /{path=**}/posts/{postId}`. Without them it fails with
+  ///   [FirestoreErrorCode.permissionDenied].
+  ///
+  /// The id of a parent is only in [FireDoc.path], so store it in a field when
+  /// the model needs it. A filter on the id of the document takes its whole
+  /// path.
+  FireQuery<T, F> collectionGroup() => FireQuery._(
+    _Source(_fire, nativeReference.id, _live, isGroup: true),
+    _fields,
+    _fromDoc,
+    _payloads,
+  );
+
   /// Runs [build], which calls code of the app, and turns what it throws into a
   /// failure.
   Future<FirestoreResult<R>> _send<I, R>(
@@ -316,6 +346,10 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
   @override
   Stream<FirestoreResult<T?>> watch(String id, {bool includeDeleted = false}) =>
       _watch(id, includeDeleted ? null : _live);
+
+  @override
+  SoftDeleteQuery<T, F> collectionGroup() =>
+      SoftDeleteQuery._(super.collectionGroup());
 
   /// Every document, also the soft deleted ones.
   FireQuery<T, F> includeDeleted() => _query(DeletedDocuments.include);

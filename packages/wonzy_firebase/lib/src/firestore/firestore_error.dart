@@ -30,7 +30,23 @@ enum FirestoreErrorCode {
   invalidArgument,
 
   /// The database is not ready for the call. For a query this usually means a
-  /// missing index: the message has a link that creates it.
+  /// missing index.
+  ///
+  /// The message has a link that creates it. It takes some minutes until the
+  /// index is ready. Put it into `firestore.indexes.json` too, so that other
+  /// Firebase projects get it with `firebase deploy --only firestore:indexes`.
+  ///
+  /// These queries need one:
+  ///
+  /// - Filters and orders on several fields, such as
+  ///   `where((c) => c.city.isEqualTo('Izmir')).orderBy((c) => c.name...)`.
+  ///   Filters with `isEqualTo` only do not. In a collection with soft delete,
+  ///   the field `isDeleted` is always one of them.
+  /// - Every filter and order of a collection group, also on a single field.
+  ///   The index has the scope "collection group".
+  ///
+  /// The emulator does not need any, so try new queries with a real project
+  /// before you publish the app.
   failedPrecondition,
 
   /// A quota is used up.
