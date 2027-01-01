@@ -6,6 +6,7 @@
 // ignore_for_file: subtype_of_sealed_class
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 
 typedef Json = Map<String, Object?>;
 
@@ -220,6 +221,11 @@ final class StubFirestore implements FirebaseFirestore {
   onTransaction;
 
   final batches = <StubBatch>[];
+  final _collections = FakeFirebaseFirestore();
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String collectionPath) =>
+      _collections.collection(collectionPath);
 
   @override
   WriteBatch batch() {
