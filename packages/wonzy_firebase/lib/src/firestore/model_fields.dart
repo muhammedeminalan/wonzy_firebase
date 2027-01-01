@@ -10,11 +10,13 @@ base class ListFieldRef<E, V extends Iterable<E>?> extends FieldRef<V> {
   ListFieldRef(super.segments, {Object? Function(E item)? encodeItem})
     : _encodeItem = encodeItem,
       super(
-        encode: encodeItem == null
-            ? null
-            : (items) => items
-                  ?.map((item) => item == null ? null : encodeItem(item))
-                  .toList(),
+        // A set becomes a list, which is what Firestore stores.
+        encode: (items) => items
+            ?.map(
+              (item) =>
+                  item == null || encodeItem == null ? item : encodeItem(item),
+            )
+            .toList(),
       );
 
   final Object? Function(E item)? _encodeItem;
@@ -71,6 +73,8 @@ extension NumberFieldChanges on FieldRef<num?> {
 /// Changes of a field that holds a [DateTime].
 extension TimeFieldChanges on FieldRef<DateTime?> {
   /// Sets the time at which the server applies the change.
+  ///
+  /// For a field in a map that is `null` or missing, see [MapFieldRef].
   FieldChange serverTimestamp() =>
       FieldChange._(this, FieldValue.serverTimestamp());
 }
@@ -78,6 +82,19 @@ extension TimeFieldChanges on FieldRef<DateTime?> {
 /// A field that holds a map with fields of its own, as a model of type [V].
 ///
 /// The generator writes a subclass with a getter for each of them.
+///
+/// A change of one of them, when the map is `null` or missing, creates a map
+/// with only this field. The document cannot be read afterwards if the model
+/// needs more, and fails with [FirestoreErrorCode.parse]. Set the whole map
+/// instead:
+///
+/// ```dart
+/// (c) => [c.address.city.set('Ankara')] // c.address must exist.
+/// (c) => [c.address.set(const Address(city: 'Ankara'))]
+/// ```
+///
+/// A whole map cannot have the time of the server. Set the map first, and
+/// then the time in another update.
 abstract base class MapFieldRef<V> extends FieldRef<V> {
   /// Lets generated code extend this class.
   const MapFieldRef(super.segments, {super.encode});

@@ -45,7 +45,7 @@ void main() {
 
   for (final guide in ['soft-delete', 'offline-writes', 'cost', 'errors']) {
     test('every block of $guide.md is in this file', () {
-      expectSnippets('doc/$guide.md', source: 'test/guides_test.dart');
+      expectSnippets('doc/$guide.md', sources: ['test/guides_test.dart']);
     });
   }
 

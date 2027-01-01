@@ -62,6 +62,14 @@ String? freezedDefaultOf(FormalParameterElement parameter) {
   return null;
 }
 
+/// Whether [element] has an annotation that lets freezed complete it.
+bool isFreezed(ClassElement element) => element.metadata.annotations.any((it) {
+  final type = it.computeConstantValue()?.type?.element;
+  return type != null &&
+      type.name == 'Freezed' &&
+      isInPackage(type, const {'freezed_annotation'});
+});
+
 /// Whether one of [packages] declares [element].
 bool isInPackage(Element element, Set<String> packages) =>
     packages.contains(packageOf(element));
