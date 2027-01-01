@@ -1,0 +1,7 @@
+/// Firebase Authentication with typed results.
+///
+/// Not part of `wonzy_firebase.dart`, because not every app needs it.
+library;
+
+export 'core.dart';
+export 'src/auth/auth_error.dart' show AuthError, AuthErrorCode, AuthResult;
