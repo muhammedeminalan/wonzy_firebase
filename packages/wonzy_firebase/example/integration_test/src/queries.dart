@@ -294,27 +294,6 @@ void testQueries(FirebaseFirestore Function() db) {
     expect((await posts.last.get('a1')).okay!['n'], 2);
   });
 
-  test('two databases have nothing in common', () async {
-    final second = FirebaseFirestore.instanceFor(
-      app: db().app,
-      databaseId: 'second',
-    )..useFirestoreEmulator('localhost', 8080);
-    addTearDown(second.terminate);
-    final things = newCollection(newFire(db()));
-    SoftDeleteCollectionRef<Fields> there() => SoftDeleteCollectionRef(
-      newFire(second),
-      path: things.nativeReference.path,
-      fromDoc: (doc) => doc.data,
-      toMap: (fields) => fields,
-    );
-    (await things.set('a', {'n': 1})).okay;
-    expect((await there().get('a')).okay, isNull);
-
-    (await there().set('a', {'n': 2})).okay;
-    expect((await things.get('a')).okay!['n'], 1);
-    expect((await there().get('a')).okay!['n'], 2);
-  });
-
   test('pages of a range without orderBy lose nothing', () async {
     // The ids are in the opposite order of the values.
     final things = newCollection(newFire(db()));

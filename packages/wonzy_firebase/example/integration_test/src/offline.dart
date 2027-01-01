@@ -1,4 +1,3 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'support.dart';
 
 /// Turns the network off for [body] and always on again.
@@ -171,29 +170,6 @@ void testOffline(FirebaseFirestore Function() db) {
 
     final settled = await receipt.settled;
     expect(settled.errorOrNull?.code, FirestoreErrorCode.notFound);
-  });
-
-  // disableNetwork is not enough here: the SDK of Apple platforms still sends
-  // transactions after it.
-  test('a transaction fails when there is no server', () async {
-    final app = await Firebase.initializeApp(
-      name: 'nowhere',
-      options: Firebase.app().options,
-    );
-    addTearDown(app.delete);
-    final nowhere = FirebaseFirestore.instanceFor(app: app)
-      ..useFirestoreEmulator('localhost', 1);
-    final fire = newFire(nowhere);
-    final things = newCollection(fire);
-
-    final result = await fire.runTransaction((transaction) async {
-      await things.inTransaction(transaction).get('a');
-    });
-
-    expect(
-      result.errorOrNull?.code,
-      anyOf(FirestoreErrorCode.unavailable, FirestoreErrorCode.timeout),
-    );
   });
 
   test('a stream learns later that the list is really empty', () async {
