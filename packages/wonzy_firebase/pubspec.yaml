@@ -21,6 +21,8 @@ dependencies:
   cloud_firestore: ">=6.10.0 <8.0.0"
   flutter:
     sdk: flutter
+  # Flutter depends on it too, so it adds nothing to an app.
+  meta: ^1.16.0
 
 dev_dependencies:
   flutter_test:
