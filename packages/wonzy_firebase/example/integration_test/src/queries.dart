@@ -270,6 +270,52 @@ void testQueries(FirebaseFirestore Function() db) {
     expect(tooMany.errorOrNull?.code, FirestoreErrorCode.invalidArgument);
   });
 
+  test('queries that Firestore refuses', () async {
+    final things = newCollection(newFire(db()));
+    final refused = {
+      'two of contains': things.where(
+        (f) => f['tags'].contains('a') & f['more'].contains('b'),
+      ),
+      'contains and containsAny': things.where(
+        (f) => f['tags'].contains('a') & f['more'].containsAny(['b']),
+      ),
+      'isNotIn and or': things.where(
+        (f) =>
+            f['n'].isNotIn([1]) & (f['a'].isEqualTo(1) | f['b'].isEqualTo(1)),
+      ),
+      'isNotIn and in': things.where(
+        (f) => f['n'].isNotIn([1]) & f['a'].isIn([1, 2]),
+      ),
+      'isNotIn and containsAny': things.where(
+        (f) => f['n'].isNotIn([1]) & f['tags'].containsAny(['a']),
+      ),
+      'two of isNotEqualTo': things.where(
+        (f) => f['n'].isNotEqualTo(1) & f['m'].isNotEqualTo(1),
+      ),
+      'one field twice in the order': things
+          .orderBy((f) => f['n'].ascending())
+          .orderBy((f) => f['n'].descending()),
+      'limitToLast without an order': things.limitToLast(1),
+    };
+    for (final MapEntry(key: name, value: query) in refused.entries) {
+      expect(
+        (await query.getList()).errorOrNull?.code,
+        // Some are refused by the SDK and some by the server, each in its way.
+        isIn([
+          FirestoreErrorCode.invalidArgument,
+          FirestoreErrorCode.failedPrecondition,
+          FirestoreErrorCode.unknown,
+        ]),
+        reason: name,
+      );
+    }
+    // Each alternative can look into one list.
+    final allowed = things.where(
+      (f) => f['tags'].contains('a') | f['more'].contains('b'),
+    );
+    expect((await allowed.getList()).ids, isEmpty);
+  });
+
   test('a collection group', () async {
     final fire = newFire(db());
     final posts = [

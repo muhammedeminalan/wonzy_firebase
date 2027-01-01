@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
@@ -94,13 +96,70 @@ final class QueryParts {
     };
   }
 
-  /// With more alternatives the server refuses a query. Each value of an `in`
-  /// is one, and groups that are joined with "and" multiply theirs.
-  static const maxAlternatives = 30;
+  /// Why the SDK or the server would refuse the query, or `null`.
+  ///
+  /// See https://firebase.google.com/docs/firestore/query-data/queries
+  String? get problem {
+    // Each value of an `in` is one, and groups that are joined with "and"
+    // multiply theirs.
+    if (_alternativesOf(filters, isOr: false) > 30) {
+      return 'a query can have 30 alternatives';
+    }
+    final operators = [
+      for (final filter in filters) ..._leavesOf(filter),
+    ].map((filter) => filter['op']).toList();
+    if (operators.where((op) => op == '!=' || op == 'not-in').length > 1) {
+      return 'a query can have one of != and not-in';
+    }
+    if (operators.contains('not-in') &&
+        (operators.contains('in') ||
+            operators.contains('array-contains-any') ||
+            filters.any(_hasOr))) {
+      return 'not-in cannot be with in, array-contains-any and or';
+    }
+    if (_containsIn(filters, isOr: false) > 1) {
+      return 'only one condition can look into lists';
+    }
+    if (isLimitToLast && orders.isEmpty) return 'limitToLast needs an order';
+    for (final (i, order) in orders.indexed) {
+      if (orders.take(i).any((it) => _isSameField(it.field, order.field))) {
+        return 'a query can sort by a field once';
+      }
+    }
+    return null;
+  }
 
-  /// Whether the server would refuse the query.
-  bool get hasTooManyAlternatives =>
-      _alternativesOf(filters, isOr: false) > maxAlternatives;
+  static Iterable<Map<String, Object?>> _leavesOf(
+    Map<String, Object?> filter,
+  ) => switch (filter['queries']) {
+    final List<Object?> parts => parts.cast<Map<String, Object?>>().expand(
+      _leavesOf,
+    ),
+    _ => [filter],
+  };
+
+  static bool _hasOr(Map<String, Object?> filter) =>
+      switch (filter['queries']) {
+        final List<Object?> parts =>
+          filter['op'] == 'OR' && parts.length > 1 ||
+              parts.cast<Map<String, Object?>>().any(_hasOr),
+        _ => false,
+      };
+
+  /// How many conditions look into lists, in the alternative that has most.
+  static int _containsIn(List<Object?> filters, {required bool isOr}) => filters
+      .cast<Map<String, Object?>>()
+      .map(
+        (filter) => switch (filter) {
+          {'queries': final List<Object?> parts, 'op': final op} => _containsIn(
+            parts,
+            isOr: op == 'OR',
+          ),
+          {'op': 'array-contains' || 'array-contains-any'} => 1,
+          _ => 0,
+        },
+      )
+      .fold(0, (all, one) => isOr ? max(all, one) : all + one);
 
   static int _alternativesOf(List<Object?> filters, {required bool isOr}) =>
       filters
@@ -145,7 +204,7 @@ final class QueryParts {
     final op = filter['op']! as String;
     switch (op) {
       case 'in':
-        return equalsAny(value);
+        return !_isNaN(value) && equalsAny(value);
       case 'not-in':
         return value != null && !operands().contains(null) && !equalsAny(value);
       case 'array-contains-any':
@@ -158,6 +217,7 @@ final class QueryParts {
       'array-contains' =>
         value is List<Object?> && value.any((item) => isSame(item, operand)),
       _ when !isComparable(value, operand) => false,
+      _ when _isNaN(value) || _isNaN(operand) => false,
       '<' => compareValues(value, operand) < 0,
       '<=' => compareValues(value, operand) <= 0,
       '>' => compareValues(value, operand) > 0,
@@ -165,6 +225,8 @@ final class QueryParts {
       _ => throw UnimplementedError('FakeFirestore does not support $op.'),
     };
   }
+
+  static bool _isNaN(Object? value) => value is num && value.isNaN;
 
   static const _sortingOperators = {'<', '<=', '>', '>=', '!=', 'not-in'};
 

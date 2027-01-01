@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/firestore.dart';
@@ -22,13 +23,16 @@ void main() {
 
   WonzyFire fireWith(FirebaseFirestore db) => WonzyFire(
     db,
-    config: FireConfig(
-      readTimeout: const Duration(milliseconds: 50),
-      writeTimeout: const Duration(milliseconds: 50),
-      retry: RetryPolicy.none,
-      observer: calls.add,
-    ),
+    config: FireConfig(retry: RetryPolicy.none, observer: calls.add),
   );
+
+  /// Returns when the real clock has moved on, and says how far. Durations are
+  /// measured with it, also inside [fakeAsync].
+  Duration passTime() {
+    final time = Stopwatch()..start();
+    while (time.elapsed == Duration.zero) {}
+    return time.elapsed;
+  }
 
   SoftDeleteCollectionRef<String> postsOf(WonzyFire fire, {FireCache? cache}) =>
       SoftDeleteCollectionRef<String>(
@@ -166,24 +170,36 @@ void main() {
   });
 
   group('of the SDK', () {
-    CollectionRef<String> clubsOf(StubDocument document) => CollectionRef(
-      fireWith(StubFirestore(onCollection: () => StubCollection(document))),
-      path: 'clubs',
-      fromDoc: (doc) => doc.id,
-      toMap: (_) => {},
-    );
+    CollectionRef<String> clubsOf(StubDocument document, {StubQuery? query}) =>
+        CollectionRef(
+          fireWith(
+            StubFirestore(
+              onCollection: () => StubCollection(document, query: query),
+            ),
+          ),
+          path: 'clubs',
+          fromDoc: (doc) => doc.id,
+          toMap: (_) => {},
+        );
 
     test('what the cache answers is local and free', () async {
       final clubs = clubsOf(
         StubDocument(onGet: (_) async => StubSnapshot({}, isFromCache: true)),
+        query: StubQuery(
+          onGet: (options) async => StubQuerySnapshot([
+            StubSnapshot({}),
+          ], isFromCache: options.source == Source.cache),
+        ),
       );
       await clubs.get('a');
       await clubs.get('a', policy: ReadPolicy.cacheOnly);
+      await clubs.getList(policy: ReadPolicy.cacheOnly);
 
-      expect(
-        told(),
-        List.filled(2, 'get, clubs/{id}, 1 documents, 0 reads, local)'),
-      );
+      expect(told(), [
+        'get, clubs/{id}, 1 documents, 0 reads, local)',
+        'get, clubs/{id}, 1 documents, 0 reads, local)',
+        'getList, clubs, 1 documents, 0 reads, local)',
+      ]);
     });
 
     test('cacheFirst tells the one that answered', () async {
@@ -219,17 +235,23 @@ void main() {
       ]);
     });
 
-    test('a queued write is local', () async {
+    test('a queued write is local', () {
+      late Duration passed;
       final clubs = clubsOf(
-        StubDocument(onWrite: (_) => Completer<void>().future),
+        StubDocument(
+          onWrite: (_) {
+            passed = passTime();
+            return Completer<void>().future;
+          },
+        ),
       );
-      await clubs.hardDelete('a');
+      fakeAsync((async) {
+        unawaited(clubs.hardDelete('a'));
+        async.elapse(const FireConfig().writeTimeout);
+      });
 
       expect(told(), ['hardDelete, clubs/{id}, 1 documents, 0 reads, local)']);
-      expect(
-        calls.single.duration,
-        greaterThanOrEqualTo(const Duration(milliseconds: 45)),
-      );
+      expect(calls.single.duration, greaterThanOrEqualTo(passed));
     });
 
     test('equal reads at the same time are one call', () async {
@@ -239,18 +261,24 @@ void main() {
       expect(calls, hasLength(1));
     });
 
-    test('an observer that throws changes nothing', () async {
-      final clubs = CollectionRef<String>(
-        WonzyFire(
-          FakeFirebaseFirestore(),
-          config: FireConfig(observer: (_) => throw StateError('no')),
-        ),
-        path: 'clubs',
-        fromDoc: (doc) => doc.id,
-        toMap: (_) => {},
-      );
+    test('an observer that throws changes nothing, also later', () async {
+      for (final observer in <FireObserver>[
+        (_) => throw StateError('no'),
+        (_) async => throw StateError('no'),
+      ]) {
+        final clubs = CollectionRef<String>(
+          WonzyFire(
+            FakeFirebaseFirestore(),
+            config: FireConfig(observer: observer),
+          ),
+          path: 'clubs',
+          fromDoc: (doc) => doc.id,
+          toMap: (_) => {},
+        );
 
-      expect((await clubs.add('x')).isSuccess, isTrue);
+        expect((await clubs.add('x')).isSuccess, isTrue);
+        await pumpEventQueue();
+      }
     });
   });
 
@@ -281,6 +309,7 @@ void main() {
 
     test('of a document costs what the server sends', () async {
       await listenToDocument();
+      final passed = passTime();
       documents
         ..add(StubSnapshot({'n': 1}, isFromCache: true))
         ..add(StubSnapshot({'n': 1})) // Nothing new, but it was paid for.
@@ -297,15 +326,20 @@ void main() {
         'watch, clubs/{id}, 0 documents, 0 reads, local)',
         'watch, clubs/{id}, 0 documents, 0 reads, failed: permissionDenied)',
       ]);
+      expect(calls.first.duration, greaterThanOrEqualTo(passed));
       expect(
         calls.skip(1).map((call) => call.duration),
         everyElement(Duration.zero),
       );
     });
 
-    test('of a list costs its changes', () async {
+    FirestoreWatcher watcher() {
       final guard = FirestoreGuard(FireConfig(observer: calls.add));
-      final subscription = FirestoreWatcher(guard, FirestoreReader(guard))
+      return FirestoreWatcher(guard, FirestoreReader(guard));
+    }
+
+    void listenToList() {
+      final subscription = watcher()
           .watchList(
             StubQuery(events: lists.stream),
             (doc) => doc.id,
@@ -313,6 +347,10 @@ void main() {
           )
           .listen((_) {});
       addTearDown(subscription.cancel);
+    }
+
+    test('of a list costs its changes', () async {
+      listenToList();
       final two = [StubSnapshot({}), StubSnapshot({}, id: 'b')];
       lists
         ..add(StubQuerySnapshot(two, isFromCache: true))
@@ -325,6 +363,47 @@ void main() {
         'watchList, clubs, 2 documents, 0 reads, local)',
         'watchList, clubs, 2 documents, 2 reads)',
         'watchList, clubs, 1 documents, 1 reads)',
+      ]);
+    });
+
+    test('of an empty list fails without an answer, and costs one read '
+        'with it', () {
+      fakeAsync((async) {
+        listenToList();
+        lists.add(StubQuerySnapshot([], isFromCache: true));
+        async.elapse(FirestoreWatcher.patience);
+        lists.add(StubQuerySnapshot([]));
+        async.flushMicrotasks();
+      });
+
+      expect(told(), [
+        'watchList, clubs, 0 documents, 0 reads, failed: unavailable)',
+        'watchList, clubs, 0 documents, 1 reads)',
+      ]);
+    });
+
+    test('of live pages costs nothing when the device is back', () async {
+      final subscription = watcher()
+          .watchPages(
+            StubQuery(events: lists.stream),
+            (doc) => doc.id,
+            path: 'clubs',
+            limit: 1,
+            probe: PageProbe.lookahead,
+          )
+          .listen((_) {});
+      addTearDown(subscription.cancel);
+      final one = [StubSnapshot({})];
+      lists
+        ..add(StubQuerySnapshot(one))
+        ..add(StubQuerySnapshot(one, isFromCache: true, changed: 0))
+        ..add(StubQuerySnapshot(one, changed: 0));
+      await pumpEventQueue();
+
+      expect(told(), [
+        'watchList, clubs, 1 documents, 1 reads)',
+        'watchList, clubs, 0 documents, 0 reads, local)',
+        'watchList, clubs, 0 documents, 0 reads)',
       ]);
     });
   });

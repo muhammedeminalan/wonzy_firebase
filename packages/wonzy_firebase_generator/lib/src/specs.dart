@@ -238,6 +238,42 @@ final class ModelTypeSpec extends TypeSpec {
   final String code;
 }
 
+/// The names that are generated at the top of the library of a model called
+/// [model], which has documents of its own when it [isCollection].
+Set<String> generatedNamesOf(String model, {required bool isCollection}) => {
+  '_\$${model}ToMap',
+  if (isCollection) ...{
+    '_\$${model}FromDoc',
+    '${model}Fields',
+    '${model}Collection',
+    '${model}WonzyFire',
+  } else ...{
+    '_\$${model}FromMap',
+    converterOf(model),
+    fieldRefOf(model),
+  },
+};
+
+/// What the generated code of any model calls by its name in `wonzy_firebase`.
+const runtimeNames = {
+  'wonzyCodegenV1',
+  'FieldRef',
+  'FireDoc',
+  'FireMapReader',
+  'FireValueReader',
+  'ListFieldRef',
+  'MapFieldRef',
+  'TypedCollection',
+  'TypedFields',
+  'TypedSoftDeleteCollection',
+  'WonzyFire',
+};
+
+/// What the generated code of any model calls by its name in `dart:core`.
+///
+/// The types of fields are not here: a model names them itself.
+const coreNames = {'Map', 'MapEntry', 'Object', 'String'};
+
 /// The code of [type], without `dynamic`.
 String codeOf(TypeSpec type) {
   final code = switch (type) {

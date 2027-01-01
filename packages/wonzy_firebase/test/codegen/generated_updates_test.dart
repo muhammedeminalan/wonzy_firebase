@@ -115,6 +115,21 @@ void main() {
     expect(club.updatedAt, isNotNull);
   });
 
+  // What the documentation of `MapFieldRef` warns about.
+  test(
+    'a change in a map that is null can lack what the model needs',
+    () async {
+      await clubs.update('a', (c) => [c.address.set(null)]);
+
+      await clubs.update('a', (c) => [c.address.city.set('Ankara')]);
+
+      expect((await stored())['address'], {'city': 'Ankara'});
+      final error = (await clubs.get('a')).errorOrNull;
+      expect(error?.code, FirestoreErrorCode.parse);
+      expect(error?.message, contains('Club.address.place'));
+    },
+  );
+
   final wrong = <String, List<FieldChange> Function(ClubFields c)>{
     'the same field twice': (c) => [c.name.set('a'), c.name.set('b')],
     'a map and a field in it': (c) => [
