@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/auth.dart';
+import 'package:wonzy_firebase/src/auth/auth_platform.dart';
 
 import '../support/auth_stubs.dart';
 
@@ -88,6 +90,14 @@ void main() {
       expect(await result.dataOrNull!.automatic, isNull);
     });
 
+    test('is null at once in a browser on Android', () async {
+      debugIsWebOverride = true;
+      addTearDown(() => debugIsWebOverride = null);
+      final result = await start(() => sdk.codeSent('v1', null));
+
+      expect(await result.dataOrNull!.automatic, isNull);
+    });
+
     test('is null by default in a verification of a test', () async {
       expect(await PhoneVerification(verificationId: 'v1').automatic, isNull);
     });
@@ -112,6 +122,17 @@ void main() {
       expect(result.errorOrNull?.cause, same(error));
     });
 
+    test('with a stack trace, although the SDK gives none', () async {
+      expect(error.stackTrace, isNull);
+
+      final result = await start(() => sdk.verificationFailed(error));
+
+      expect(
+        '${result.errorOrNull?.stackTrace}',
+        contains('phone_verification'),
+      );
+    });
+
     test('when the SDK reports it before it returns', () async {
       sdk.onVerifyPhoneNumber = () => sdk.verificationFailed(error);
 
@@ -133,6 +154,25 @@ void main() {
 
       expect(result.errorOrNull?.code, AuthErrorCode.invalidPhoneNumber);
       expect(sdk.script.calls, isEmpty);
+    });
+  });
+
+  test('waits without a limit, for a reCAPTCHA and for the SMS', () {
+    fakeAsync((async) {
+      AuthResult<PhoneVerification>? captcha;
+      AuthResult<PhoneVerification>? sms;
+      sdk.script.hangs = true;
+      unawaited(auth.verifyPhoneNumber(_number).then((it) => captcha = it));
+      sdk.script.hangs = false;
+      unawaited(auth.verifyPhoneNumber(_number).then((it) => sms = it));
+
+      async.elapse(const Duration(hours: 1));
+      expect(captcha, isNull);
+      expect(sms, isNull);
+
+      sdk.codeSent('v1', 42);
+      async.flushMicrotasks();
+      expect(sms?.isSuccess, isTrue);
     });
   });
 

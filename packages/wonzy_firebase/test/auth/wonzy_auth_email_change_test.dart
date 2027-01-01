@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/auth.dart';
@@ -21,6 +24,18 @@ void main() {
 
   void failWith(String code) =>
       script.error = FirebaseAuthException(code: code);
+
+  void expectTimeout(Future<AuthResult<Object?>> Function() call) {
+    fakeAsync((async) {
+      script.hangs = true;
+      AuthResult<Object?>? result;
+      unawaited(call().then((value) => result = value));
+
+      async.elapse(const Duration(seconds: 15));
+
+      expect(result?.errorOrNull?.code, AuthErrorCode.timeout);
+    });
+  }
 
   final sessionCalls =
       <String, (String, Future<AuthResult<Object?>> Function())>{
@@ -70,6 +85,10 @@ void main() {
           expect(result.errorOrNull?.code, code, reason: sdkCode);
         }
       });
+
+      test('gives up when the server does not answer', () {
+        expectTimeout(call);
+      });
     });
   }
 
@@ -99,6 +118,10 @@ void main() {
 
       expect(result.isSuccess, isTrue);
       expect(script.calls, ['sendPasswordResetEmail $_email']);
+    });
+
+    test('gives up when the server does not answer', () {
+      expectTimeout(() => auth.sendPasswordReset(_email));
     });
 
     test('does not say that there is no account', () async {

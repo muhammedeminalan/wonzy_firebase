@@ -12,19 +12,21 @@ import 'package:firebase_auth/firebase_auth.dart';
 /// // With more than one factor, let the user choose.
 /// switch (challenge.factors.first) {
 ///   case final PhoneSecondFactor factor:
-///     final sent = await auth.sendSecondFactorCode(challenge, factor: factor);
-///     // After a success, ask for the code from the SMS. Then:
-///     return auth.confirmSecondFactorSms(
-///       challenge,
-///       verification: verification,
-///       smsCode: code,
-///     );
+///     switch (await auth.sendSecondFactorCode(challenge, factor: factor)) {
+///       case FireSuccess(data: final verification):
+///         return auth.confirmSecondFactorSms(
+///           challenge,
+///           verification: verification,
+///           smsCode: await askForCode(), // A screen of your app.
+///         );
+///       case FireFailure(:final error):
+///         return FireFailure(error);
+///     }
 ///   case final TotpSecondFactor factor:
-///     // Ask for the code from the authenticator app. Then:
 ///     return auth.confirmSecondFactorTotp(
 ///       challenge,
 ///       factor: factor,
-///       code: code,
+///       code: await askForCode(), // From the authenticator app.
 ///     );
 /// }
 /// ```

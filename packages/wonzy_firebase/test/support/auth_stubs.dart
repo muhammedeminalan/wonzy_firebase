@@ -14,9 +14,13 @@ class SdkScript {
   /// Whether the server never answers.
   bool hangs = false;
 
+  /// The server answers when this completes, and at once while it is `null`.
+  Future<void>? delay;
+
   Future<T> answer<T>(String call, T Function() value) async {
     calls.add(call);
     if (hangs) return Completer<T>().future;
+    if (delay case final delay?) await delay;
     if (error case final error?) {
       Error.throwWithStackTrace(error, StackTrace.current);
     }
@@ -73,6 +77,10 @@ class StubAuth extends Fake implements FirebaseAuth {
   @override
   Future<UserCredential> signInWithProvider(AuthProvider provider) =>
       _signIn('signInWithProvider ${provider.providerId}');
+
+  @override
+  Future<UserCredential> signInWithPopup(AuthProvider provider) =>
+      _signIn('signInWithPopup ${provider.providerId}');
 
   @override
   Future<UserCredential> signInWithCredential(AuthCredential credential) =>
@@ -203,12 +211,20 @@ class StubUser extends Fake implements User {
       _prove('linkWithProvider ${provider.providerId}');
 
   @override
+  Future<UserCredential> linkWithPopup(AuthProvider provider) =>
+      _prove('linkWithPopup ${provider.providerId}');
+
+  @override
   Future<UserCredential> linkWithCredential(AuthCredential credential) =>
       _prove('linkWithCredential ${credential.providerId}');
 
   @override
   Future<UserCredential> reauthenticateWithProvider(AuthProvider provider) =>
       _prove('reauthenticateWithProvider ${provider.providerId}');
+
+  @override
+  Future<UserCredential> reauthenticateWithPopup(AuthProvider provider) =>
+      _prove('reauthenticateWithPopup ${provider.providerId}');
 
   @override
   Future<UserCredential> reauthenticateWithCredential(
