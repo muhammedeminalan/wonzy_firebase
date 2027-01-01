@@ -204,6 +204,35 @@ void main() {
       await write;
     });
 
+    for (final late in [null, FirestoreErrorCode.permissionDenied]) {
+      test(
+        'ignore the answer $late from before the network was lost',
+        () async {
+          final answers = <Completer<FirestoreErrorCode?>>[];
+          db.onRequest = (_) {
+            answers.add(Completer());
+            return answers.last.future;
+          };
+          var isSaved = false;
+          final write = db
+              .doc('things/a')
+              .set({'n': 1})
+              .whenComplete(() => isSaved = true);
+          await pumpEventQueue();
+          await db.disableNetwork();
+          await db.enableNetwork();
+          await pumpEventQueue();
+          expect(answers, hasLength(2));
+
+          answers.first.complete(late);
+          await pumpEventQueue();
+          expect(isSaved, isFalse);
+          answers.last.complete(null);
+          await write;
+        },
+      );
+    }
+
     for (final code in [
       FirestoreErrorCode.aborted,
       FirestoreErrorCode.cancelled,
