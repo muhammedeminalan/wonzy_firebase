@@ -1,5 +1,4 @@
-import 'package:wonzy_firebase/src/core/fire_error.dart';
-import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// The outcome of a Firestore call.
 typedef FirestoreResult<T> = FireResult<T, FirestoreError>;

@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/storage/storage_error.dart';
 import 'package:wonzy_firebase/src/storage/upload_source.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// Looks at the file at [path] in the file system.
 StorageResult<UploadSource> openLocalFile(String path) {

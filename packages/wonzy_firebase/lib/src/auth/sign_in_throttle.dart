@@ -1,7 +1,7 @@
 import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/auth/auth_error.dart';
 import 'package:wonzy_firebase/src/core/fire_clock.dart';
-import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// Makes somebody who types wrong passwords wait.
 ///

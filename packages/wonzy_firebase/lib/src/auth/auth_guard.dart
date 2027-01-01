@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:wonzy_firebase/src/auth/auth_config.dart';
 import 'package:wonzy_firebase/src/auth/auth_error.dart';
 import 'package:wonzy_firebase/src/auth/auth_error_mapper.dart';
-import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// Runs SDK calls and turns every outcome into a result.
 ///

@@ -12,7 +12,7 @@ import 'package:wonzy_firebase/src/auth/fire_user.dart';
 import 'package:wonzy_firebase/src/auth/phone_verification.dart';
 import 'package:wonzy_firebase/src/auth/second_factor.dart';
 import 'package:wonzy_firebase/src/auth/sign_in_throttle.dart';
-import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// Firebase Authentication with typed results.
 ///

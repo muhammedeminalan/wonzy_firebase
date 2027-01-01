@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/document_id.dart';
 import 'package:wonzy_firebase/src/firestore/fire_call.dart';
@@ -13,6 +12,7 @@ import 'package:wonzy_firebase/src/firestore/firestore_reader.dart';
 import 'package:wonzy_firebase/src/firestore/live_pages.dart';
 import 'package:wonzy_firebase/src/firestore/page_split.dart';
 import 'package:wonzy_firebase/src/firestore/same_value.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// Listens to documents and turns them into models.
 ///

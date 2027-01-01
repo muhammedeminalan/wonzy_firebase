@@ -4,8 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/core/fire_clock.dart';
-import 'package:wonzy_firebase/src/core/fire_result.dart';
-import 'package:wonzy_firebase/src/core/page_result.dart';
 import 'package:wonzy_firebase/src/core/read_cache.dart';
 import 'package:wonzy_firebase/src/firestore/batch_runner.dart';
 import 'package:wonzy_firebase/src/firestore/bulk_writer.dart';
@@ -27,6 +25,7 @@ import 'package:wonzy_firebase/src/firestore/transaction_runner.dart';
 import 'package:wonzy_firebase/src/firestore/write_payloads.dart';
 import 'package:wonzy_firebase/src/firestore/write_receipt.dart';
 import 'package:wonzy_firebase/src/firestore/write_scope.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 part 'collection_scopes.dart';
 part 'fields.dart';

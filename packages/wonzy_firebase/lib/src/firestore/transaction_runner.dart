@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/document_id.dart';
 import 'package:wonzy_firebase/src/firestore/fire_call.dart';
@@ -12,6 +11,7 @@ import 'package:wonzy_firebase/src/firestore/firestore_error_mapper.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_reader.dart';
 import 'package:wonzy_firebase/src/firestore/write_scope.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// The reads and writes of one attempt of a transaction.
 final class TransactionScope extends WriteScope {

@@ -26,11 +26,12 @@ Iterable<String> _urisOf(String source) => [
 bool _isAllowed(String uri) =>
     _dartLibraries.contains(uri) ||
     uri == 'package:meta/meta.dart' ||
+    uri == 'package:wonzy_firebase_core/wonzy_firebase_core.dart' ||
     uri.startsWith('package:wonzy_firebase/src/core/') ||
     !uri.contains(':') && !uri.startsWith('../');
 
 void main() {
-  test('src/core imports only Dart, meta and itself', () {
+  test('src/core imports only Dart, meta, the core package and itself', () {
     final files = Directory('lib/src/core')
         .listSync(recursive: true)
         .whereType<File>()

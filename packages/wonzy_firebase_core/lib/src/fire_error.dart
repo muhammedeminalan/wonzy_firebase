@@ -1,4 +1,4 @@
-/// What every error of this package tells, whatever the Firebase product.
+/// What every error tells, whatever the Firebase product.
 ///
 /// Each product has its own implementation with an enum `code` to switch on.
 abstract interface class FireError {
@@ -6,7 +6,7 @@ abstract interface class FireError {
   /// contain document paths.
   String? get message;
 
-  /// The original exception, or `null` when this package detected the problem.
+  /// The original exception, or `null` when the package detected the problem.
   Object? get cause;
 
   /// Where [cause] was thrown.

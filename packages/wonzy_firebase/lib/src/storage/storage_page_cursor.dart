@@ -1,4 +1,4 @@
-import 'package:wonzy_firebase/src/core/page_result.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// Where the next page of a folder starts.
 final class StoragePageCursor extends PageCursor {

@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/core/retry_policy.dart';
 import 'package:wonzy_firebase/src/firestore/fire_call.dart';
 import 'package:wonzy_firebase/src/firestore/fire_config.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error_mapper.dart';
 import 'package:wonzy_firebase/src/firestore/write_receipt.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// What a [FireCall] says about the answer.
 typedef CallFacts = ({int documentCount, int reads, bool isLocal});

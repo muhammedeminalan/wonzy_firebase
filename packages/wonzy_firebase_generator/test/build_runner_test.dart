@@ -23,6 +23,10 @@ dev_dependencies:
   json_serializable: ^6.11.0
   very_good_analysis: ^10.1.0
   wonzy_firebase_generator: {path: "PACKAGES/wonzy_firebase_generator"}
+
+# Not on pub.dev in the version of this checkout.
+dependency_overrides:
+  wonzy_firebase_core: {path: "PACKAGES/wonzy_firebase_core"}
 ''';
 
 const _files = {

@@ -69,8 +69,14 @@ jobs:
         run: |
           flutter pub downgrade
           flutter analyze --no-pub
-          # Without the generator: with the lowest versions its test runner may not start.
-          cd packages/wonzy_firebase && flutter test --no-pub
+          # Without the packages in pure Dart: with the lowest versions their test runner
+          # may not start.
+          status=0
+          for package in packages/*/; do
+            grep -q 'sdk: flutter' "$package/pubspec.yaml" || continue
+            (cd "$package" && flutter test --no-pub) || status=1
+          done
+          exit $status
 
   package-score:
     name: Package score
@@ -95,7 +101,28 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           dart pub global activate pana_workspace 0.1.2
-          dart pub global run pana_workspace check --json-output "$RUNNER_TEMP/scores"
+          check() {
+            dart pub global run pana_workspace check --json-output "$RUNNER_TEMP/scores" "$@"
+          }
+          # pana looks for the pubspec of a package on main, so it misses a package that comes
+          # with this pull request. Only warn there: the run on main is strict again.
+          git fetch --quiet --depth=1 origin main
+          known=()
+          new=()
+          for package in packages/*/; do
+            name="$(basename "$package")"
+            if git cat-file -e "FETCH_HEAD:packages/$name/pubspec.yaml" 2>/dev/null; then
+              known+=("$name")
+            else
+              new+=("$name")
+            fi
+          done
+          status=0
+          check "${known[@]}" || status=1
+          if [ "${#new[@]}" -gt 0 ]; then
+            check --warn-only 'Provide a valid `pubspec.yaml`' "${new[@]}" || status=1
+          fi
+          exit $status
       - name: Show the scores
         if: ${{ !cancelled() }}
         run: |

@@ -39,8 +39,11 @@ Rules field lists generated from the same model.
 |---|---|---|
 | `wonzy_firebase` | Flutter | `dependencies` |
 | `wonzy_firebase_generator` | pure Dart | `dev_dependencies` |
+| `wonzy_firebase_core` | pure Dart | Not by hand: the others depend on it |
+| `wonzy_firebase_messaging`, `wonzy_firebase_analytics`, `wonzy_firebase_database` | Flutter | `dependencies`, only where the product is used |
 
-The names are provisional until `WF-01` confirms they are free on pub.dev.
+[ADR-0006](adr/0006-companion-packages.md) says why Messaging, Analytics and Realtime Database are
+packages of their own.
 
 Firebase range: `cloud_firestore: '>=6.10.0 <8.0.0'`. Version 7.0.0 changed the native
 SDKs, not the Dart API. Verify the range in `WF-03` and test both ends in CI.

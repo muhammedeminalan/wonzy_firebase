@@ -1,6 +1,5 @@
 import 'package:meta/meta.dart';
-import 'package:wonzy_firebase/src/core/fire_error.dart';
-import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// How often to try again after a failure that may pass by itself.
 @immutable
