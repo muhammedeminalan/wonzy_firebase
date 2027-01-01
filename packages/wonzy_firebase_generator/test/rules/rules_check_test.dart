@@ -92,7 +92,7 @@ firestore.rules has no block for clubPosts.
   });
 
   test('a file without any block fails and shows what to paste', () async {
-    final run = await _check('// wonzy:start clubs\n');
+    final run = await _check('// the fields of clubs\n');
 
     expect(run.exit, RulesExit.notUpToDate);
     expect(run.out, contains(clubsBlock));

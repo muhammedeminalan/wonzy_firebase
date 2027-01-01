@@ -14,11 +14,6 @@ void main() {
       'Line 2: the block `clubs` has no end. Add `// wonzy:end clubs` after '
           'it.',
     ),
-    'an end in a comment': (
-      '// wonzy:begin clubs\n/* a\n// wonzy:end clubs\n*/',
-      'Line 1: the block `clubs` has no end. Add `// wonzy:end clubs` after '
-          'it.',
-    ),
     'a block without a begin': (
       'a\n\n  // wonzy:end clubs',
       'Line 3: the block `clubs` ends, but it has no begin.',
@@ -64,6 +59,39 @@ void main() {
     });
   }
 
+  group('what looks like a marker, but is none, is not ignored:', () {
+    for (final (text, line) in const [
+      ('/// wonzy:begin clubs', 1),
+      ('a\n// größe: wonzy:begin clubs', 2),
+      ('/* wonzy:begin clubs */', 1),
+      ('/*\n * a\n// wonzy:begin clubs\n// wonzy:end clubs\n*/', 3),
+      ('// wonzy:begin clubs\n/* a\n// wonzy:end clubs\n*/', 3),
+      ('// // wonzy:begin clubs', 1),
+      ('// wonzy: begin clubs', 1),
+      ('// wonzy :end clubs', 1),
+      ('// wonzy begin clubs', 1),
+      ('// wonzy-begin clubs', 1),
+      ('// Wonzy:Begin clubs', 1),
+      ('// wonzy:start clubs', 1),
+      ('// wonzy:beginn clubs', 1),
+      ('// wonzy:bgin clubs', 1),
+      ('\n# wonzy:begin clubs', 2),
+      ('wonzy:begin clubs', 1),
+    ]) {
+      test(text, () {
+        expect(
+          () => RulesSource.parse(utf8.encode(text)),
+          _throwsMessage(
+            'Line $line: this looks like a marker, but is none: '
+            '`${text.split('\n')[line - 1]}`. A marker is exactly '
+            '`// wonzy:begin clubs` or `// wonzy:end clubs`, on a line of its '
+            'own and not in another comment.',
+          ),
+        );
+      });
+    }
+  });
+
   group('text of the user in a block is never deleted:', () {
     const own = "function clubsFields() { return ['name']; }";
     for (final text in const [
@@ -73,7 +101,7 @@ void main() {
       "function clubsFields() {\n  return ['name', // Ada\n  'city'];\n}",
       "function clubsFields() { return ['name'].concat(['rank']); }",
       'match /clubs/{club} { allow read; }',
-      '/* // wonzy:end clubs */',
+      '/* a comment */',
       "function adminFields() { return ['role']; }",
       "function clubFields() { return ['name']; }",
       "function xclubsFields() { return ['name']; }",
