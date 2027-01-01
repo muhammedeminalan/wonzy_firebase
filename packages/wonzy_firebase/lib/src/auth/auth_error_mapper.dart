@@ -42,6 +42,46 @@ AuthError toAuthError(
   ),
 };
 
+/// Corrects what a failure to link an account says about other accounts.
+///
+/// With [isProven], the user has just shown to own the new account, so they may
+/// hear that it is in use. An address that was only typed can be anybody's.
+AuthError toLinkError(AuthError error, {required bool isProven}) =>
+    switch (error.cause) {
+      FirebaseException(code: 'email-already-in-use') when isProven =>
+        _withCode(error, AuthErrorCode.accountExistsWithDifferentCredential),
+      FirebaseException(code: 'credential-already-in-use') when !isProven =>
+        _withCode(error, AuthErrorCode.invalidCredentials),
+      _ => error,
+    };
+
+/// Corrects what a failure to reauthenticate says about other accounts.
+///
+/// 'user-not-found' is about the credential here, and not about the session.
+/// The web SDK turns it into 'user-mismatch', which the other platforms only
+/// use for an account that exists.
+///
+/// With [isProven], the user has just shown to own the other account, so they
+/// may hear that it is the wrong one. An address that was only typed can be
+/// anybody's: it must look like a wrong password.
+AuthError toReauthError(AuthError error, {required bool isProven}) =>
+    switch (error.cause) {
+      FirebaseException(code: 'user-not-found' || 'user-mismatch') => _withCode(
+        error,
+        isProven
+            ? AuthErrorCode.userMismatch
+            : AuthErrorCode.invalidCredentials,
+      ),
+      _ => error,
+    };
+
+AuthError _withCode(AuthError error, AuthErrorCode code) => AuthError(
+  code,
+  message: error.message,
+  cause: error.cause,
+  stackTrace: error.stackTrace,
+);
+
 /// Translates `FirebaseAuthException.code`.
 ///
 /// The list is https://firebase.google.com/docs/auth/flutter/errors. Never

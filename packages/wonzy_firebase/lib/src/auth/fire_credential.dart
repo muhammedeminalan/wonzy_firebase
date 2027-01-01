@@ -4,10 +4,21 @@ import 'package:wonzy_firebase/src/auth/auth_error.dart';
 /// A proof of who somebody is that the app holds already, such as a token from
 /// the plugin of a provider.
 ///
-/// It works once and for a few minutes only. Do not keep it.
+/// It is a secret, and most of them work once and for a few minutes only. Do
+/// not keep it.
 final class FireCredential {
   /// Uses a credential of the SDK, for a provider without a constructor here.
   const FireCredential.native(this.nativeCredential);
+
+  /// An email address and its password.
+  ///
+  /// To link them to a guest, who then keeps the account, or to prove again who
+  /// is there. To sign in, `signInWithEmail` is shorter.
+  FireCredential.email({required String email, required String password})
+    : nativeCredential = EmailAuthProvider.credential(
+        email: email,
+        password: password,
+      );
 
   /// The [idToken] of a Google account, for example from the `google_sign_in`
   /// plugin.
@@ -31,10 +42,10 @@ final class FireCredential {
   /// The credential of the SDK.
   final AuthCredential nativeCredential;
 
-  /// The provider, for example `google.com` or `phone`.
+  /// The provider, for example `google.com`, `phone` or `password`.
   String get providerId => nativeCredential.providerId;
 
-  /// Without the token: it must not get into a log.
+  /// Without the secret: it must not get into a log.
   @override
   String toString() => 'FireCredential($providerId)';
 }
@@ -47,6 +58,14 @@ AuthError? problemOf(FireCredential credential) =>
       PhoneAuthCredential(smsCode: '') => const AuthError(
         AuthErrorCode.invalidVerificationCode,
         message: 'The code is empty.',
+      ),
+      EmailAuthCredential(email: '') => const AuthError(
+        AuthErrorCode.invalidEmail,
+        message: 'The email is empty.',
+      ),
+      EmailAuthCredential(password: '') => const AuthError(
+        AuthErrorCode.invalidCredentials,
+        message: 'The password is empty.',
       ),
       _ => null,
     };

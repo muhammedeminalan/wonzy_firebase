@@ -194,6 +194,44 @@ class StubUser extends Fake implements User {
     ActionCodeSettings? actionCodeSettings,
   ]) => script.answer('verifyBeforeUpdateEmail $newEmail', () {});
 
+  Future<UserCredential> _prove(String call) =>
+      script.answer(call, () => StubUserCredential(nextUser ?? this));
+
+  /// Who this user is after the next call that changes it.
+  User? nextUser;
+
+  @override
+  Future<UserCredential> linkWithProvider(AuthProvider provider) =>
+      _prove('linkWithProvider ${provider.providerId}');
+
+  @override
+  Future<UserCredential> linkWithPopup(AuthProvider provider) =>
+      _prove('linkWithPopup ${provider.providerId}');
+
+  @override
+  Future<UserCredential> linkWithCredential(AuthCredential credential) =>
+      _prove('linkWithCredential ${credential.providerId}');
+
+  @override
+  Future<UserCredential> reauthenticateWithProvider(AuthProvider provider) =>
+      _prove('reauthenticateWithProvider ${provider.providerId}');
+
+  @override
+  Future<UserCredential> reauthenticateWithPopup(AuthProvider provider) =>
+      _prove('reauthenticateWithPopup ${provider.providerId}');
+
+  @override
+  Future<UserCredential> reauthenticateWithCredential(
+    AuthCredential credential,
+  ) => _prove('reauthenticateWithCredential ${credential.providerId}');
+
+  @override
+  Future<User> unlink(String providerId) =>
+      script.answer('unlink $providerId', () => nextUser ?? this);
+
+  @override
+  Future<void> delete() => script.answer('delete', () {});
+
   @override
   Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) =>
       script.answer(
