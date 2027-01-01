@@ -21,6 +21,8 @@ export 'src/firestore/wonzy_fire.dart'
         FireOrder,
         FireQuery,
         FireTransaction,
+        ListFieldRef,
+        MapFieldRef,
         SoftDeleteCollectionRef,
         SoftDeleteTransactionCollection,
         SoftDeleteWrites,

@@ -9,3 +9,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Functions that turn a class with `@FireCollection` or `@FireModel` into what Firestore
   stores, and back. A document that does not fit fails with the name of the field.
 - A build error for every class that cannot be stored, with the field and what to change.
+- A class such as `ClubFields` with a getter for every stored field. A filter with a value of
+  the wrong type does not compile, and `c.address.city` is the field `city` in the map
+  `address`.

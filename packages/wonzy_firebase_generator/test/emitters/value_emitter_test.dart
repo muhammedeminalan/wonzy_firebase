@@ -2,15 +2,19 @@ import 'package:test/test.dart';
 import 'package:wonzy_firebase_generator/src/emitters/value_emitter.dart';
 import 'package:wonzy_firebase_generator/src/specs.dart';
 
-const _string = ScalarTypeSpec(ScalarKind.string, isNullable: false);
-const _color = EnumTypeSpec('Color', isNullable: false);
+const _string = ScalarTypeSpec(
+  ScalarKind.string,
+  typeCode: 'String',
+  isNullable: false,
+);
+const _color = EnumTypeSpec('Color', typeCode: 'Color', isNullable: false);
 
 void main() {
   test('every scalar has its own reader and is stored as it is', () {
     final calls = {
       for (final kind in ScalarKind.values)
         kind: emitRead(
-          ScalarTypeSpec(kind, isNullable: false),
+          ScalarTypeSpec(kind, typeCode: '', isNullable: false),
           'field',
           isNullable: false,
         ),
@@ -28,7 +32,10 @@ void main() {
       ScalarKind.reference: 'field.asReference()',
     });
     for (final kind in ScalarKind.values) {
-      expect(emitWrite(ScalarTypeSpec(kind, isNullable: true), 'x'), 'x');
+      expect(
+        emitWrite(ScalarTypeSpec(kind, typeCode: '', isNullable: true), 'x'),
+        'x',
+      );
     }
   });
 

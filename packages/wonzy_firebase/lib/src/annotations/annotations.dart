@@ -86,9 +86,10 @@ final class FireCollection {
 ///
 /// A map has no document id, so a field named `id` is stored like any other.
 ///
-/// The extension `AddressFireModel` is generated next to the class. A library
-/// that uses the class as the type of a field needs both, so do not hide the
-/// extension with `show` when you import or export the class.
+/// The extension `AddressFireModel` and the class `AddressFieldRef` are
+/// generated next to the class. A library that uses the class as the type of a
+/// field needs all of them, so do not hide them with `show` when you import or
+/// export the class.
 @immutable
 @Target({TargetKind.classType})
 final class FireModel {
@@ -105,7 +106,8 @@ final class FireModel {
 /// final String slug;
 /// ```
 ///
-/// The id is read from the document and never stored as a field of it.
+/// The id is read from the document and never stored as a field of it. Filters
+/// and sort orders call it `documentId`, whatever the name of the field is.
 @immutable
 @Target({TargetKind.field, TargetKind.parameter})
 final class FireId {
@@ -129,6 +131,9 @@ final class FireField {
   const FireField({this.name, this.ignore = false});
 
   /// The name of the field in the document. `null` keeps the name in Dart.
+  ///
+  /// It is one name, also with a dot in it. It is needed for a name that the
+  /// generated fields cannot have, such as `set` in a class with [FireModel].
   final String? name;
 
   /// Whether the field is neither read nor written.

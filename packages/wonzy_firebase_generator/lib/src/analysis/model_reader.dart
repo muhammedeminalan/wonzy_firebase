@@ -237,10 +237,28 @@ final class _ModelReader {
         fix: 'Use a name that is not empty and not like `__name__`.',
       );
     }
+    _checkMember(property);
     return FieldSpec(
       name: name,
       storedName: storedName ?? name,
       type: TypeReader(_scope, element, fullName).read(property.type),
+    );
+  }
+
+  /// The field becomes a getter of a class that has members already.
+  void _checkMember(ModelProperty property) {
+    final ModelProperty(:element, :fullName, :name, :storedName) = property;
+    final base = _collection == null ? 'MapFieldRef' : 'TypedFields';
+    final parent = _scope.lookup(base);
+    if (parent is! ClassElement) return;
+    if (parent.getInterfaceMember(Name(null, name)) == null) return;
+    throw invalid(
+      element,
+      '$fullName cannot become a getter of the generated fields: `$base` has '
+      'a member `$name` already.',
+      fix:
+          'Give it another name in Dart and keep the stored one with '
+          "@FireField(name: '${storedName ?? name}').",
     );
   }
 

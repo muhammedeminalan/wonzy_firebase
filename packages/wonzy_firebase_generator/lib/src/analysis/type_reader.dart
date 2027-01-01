@@ -34,7 +34,13 @@ final class TypeReader {
     }
     final isNullable = type.nullabilitySuffix == NullabilitySuffix.question;
     final scalar = _scalarKindOf(type);
-    if (scalar != null) return ScalarTypeSpec(scalar, isNullable: isNullable);
+    if (scalar != null) {
+      return ScalarTypeSpec(
+        scalar,
+        typeCode: _typeCode(type),
+        isNullable: isNullable,
+      );
+    }
     return switch (type) {
       InterfaceType(isDartCoreList: true, typeArguments: [final item]) =>
         ListTypeSpec(_readItem(item, whole), isNullable: isNullable),
@@ -48,6 +54,7 @@ final class TypeReader {
         MapTypeSpec(_read(value, whole), isNullable: isNullable),
       InterfaceType(:final EnumElement element) => EnumTypeSpec(
         _codeForEnum(element, type),
+        typeCode: _typeCode(type),
         isNullable: isNullable,
       ),
       InterfaceType(:final ClassElement element)
@@ -73,6 +80,21 @@ final class TypeReader {
 
   String _codeFor(InterfaceElement element) => _namesOf(element).first.code;
 
+  /// The code of [type] itself, without a question mark.
+  ///
+  /// `dynamic` is written as `Object?`, which accepts the same values.
+  String _typeCode(DartType type) {
+    if (type is DynamicType) return 'Object?';
+    if (type is! InterfaceType) throw _unsupported(type, type);
+    final InterfaceType(:element, :typeArguments) = type;
+    final arguments = typeArguments.map((type) {
+      final code = _typeCode(type);
+      return _isNullable(type) ? '$code?' : code;
+    });
+    final code = _codeFor(element);
+    return arguments.isEmpty ? code : '$code<${arguments.join(', ')}>';
+  }
+
   List<ScopedName> _namesOf(InterfaceElement element) {
     final names = _scope.namesOf(element).toList();
     if (names.isNotEmpty) return names;
@@ -86,27 +108,31 @@ final class TypeReader {
   /// The name of a model whose generated code can be used under that name too.
   String _codeForModel(ClassElement element) {
     final names = _namesOf(element);
-    final converter = converterOf(element.displayName);
+    final model = element.displayName;
+    final generated = [converterOf(model), fieldRefOf(model)];
+    bool isClear(ScopedName name, String generated) =>
+        name.librariesOf(generated).singleOrNull == element.library;
     for (final name in names) {
-      if (name.librariesOf(converter).singleOrNull == element.library) {
+      if (generated.every((generated) => isClear(name, generated))) {
         return name.code;
       }
     }
-    final libraries = names.first.librariesOf(converter);
+    final ScopedName(:code, :librariesOf) = names.first;
+    final missing = generated.firstWhere((it) => !isClear(names.first, it));
+    final libraries = librariesOf(missing);
     if (!libraries.contains(element.library)) {
       throw invalid(
         this.element,
-        '$fieldName needs `$converter`, but the import of '
-        '`${names.first.code}` hides it.',
-        fix: 'Add `$converter` to the `show` of the import, or of the export.',
+        '$fieldName needs `$missing`, but the import of `$code` hides it.',
+        fix: 'Add `$missing` to the `show` of the import, or of the export.',
       );
     }
     final uris = libraries.map((library) => '${library.uri}').toList()..sort();
     throw invalid(
       this.element,
-      '$fieldName needs `$converter`, which is generated in '
+      '$fieldName needs `$missing`, which is generated in '
       '${uris.join(' and in ')}.',
-      fix: 'Import one of them with a prefix, or hide its `$converter`.',
+      fix: 'Import one of them with a prefix, or hide its `$missing`.',
     );
   }
 

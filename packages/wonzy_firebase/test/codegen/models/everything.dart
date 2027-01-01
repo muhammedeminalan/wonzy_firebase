@@ -1,7 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:wonzy_firebase/src/annotations/annotations.dart';
-import 'package:wonzy_firebase/src/codegen/codegen_version.dart';
-import 'package:wonzy_firebase/src/codegen/field_readers.dart';
+import 'package:wonzy_firebase/wonzy_firebase.dart';
 
 import 'place.dart' as p;
 

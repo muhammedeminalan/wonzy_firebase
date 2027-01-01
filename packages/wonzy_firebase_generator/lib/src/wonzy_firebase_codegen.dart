@@ -2,6 +2,7 @@ import 'package:build/build.dart';
 import 'package:source_gen/source_gen.dart';
 import 'package:wonzy_firebase_generator/src/analysis/model_reader.dart';
 import 'package:wonzy_firebase_generator/src/emitters/converter_emitter.dart';
+import 'package:wonzy_firebase_generator/src/emitters/field_emitter.dart';
 
 /// Generates the code for every annotated class of a library.
 ///
@@ -17,7 +18,7 @@ final class WonzyFirebaseCodegen extends GeneratorForAnnotation<Never> {
     final models = readModels(library.element);
     return [
       if (models.any((model) => model.usesDeprecated)) _deprecated,
-      ...models.map(emitConverters),
+      for (final model in models) ...[emitConverters(model), emitFields(model)],
     ].join('\n\n');
   }
 }

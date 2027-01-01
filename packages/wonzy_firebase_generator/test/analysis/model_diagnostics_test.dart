@@ -331,6 +331,63 @@ class Club {
     );
   });
 
+  group('the name of a member of the generated fields,', () {
+    Future<void> expectClash(String name, String annotation, String base) =>
+        expectInvalid(
+          '''
+$annotation
+class Club { const Club(this.$name); final String $name; }
+''',
+          problem:
+              'Club.$name cannot become a getter of the generated fields: '
+              '`$base` has a member `$name` already.',
+          fix:
+              'Give it another name in Dart and keep the stored one with '
+              "@FireField(name: '$name').",
+          element: name,
+        );
+
+    for (final name in ['documentId', 'hashCode', 'toString']) {
+      test('$name, in a collection', () async {
+        await expectClash(name, "@FireCollection('clubs')", 'TypedFields');
+      });
+    }
+
+    for (final name in [
+      'set',
+      'delete',
+      'ascending',
+      'isIn',
+      'pathOf',
+      'hashCode',
+    ]) {
+      test('$name, in a map', () async {
+        await expectClash(name, '@FireModel()', 'MapFieldRef');
+      });
+    }
+
+    test('only where it is one', () async {
+      final models = await specsOf('''
+@FireCollection('clubs')
+class Club {
+  const Club(@FireId() this.documentId, this.set);
+  final String documentId;
+  final bool set;
+}
+@FireModel()
+class Address {
+  const Address(this.documentId, {this.isSet = false});
+  final String documentId;
+  @FireField(name: 'set')
+  final bool isSet;
+}
+''');
+
+      expect(models.first.fields.single.name, 'set');
+      expect(models.last.fields.last.storedName, 'set');
+    });
+  });
+
   test('two fields with the same stored name', () async {
     await expectInvalid(
       '''

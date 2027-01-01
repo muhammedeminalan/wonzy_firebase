@@ -53,33 +53,32 @@ const Map<ScalarKind, String> _scalarReaders = {
 ///
 /// A `DateTime` stays one: the runtime makes a `Timestamp` of it, also inside
 /// of lists and maps.
-String emitWrite(TypeSpec type, String value) {
-  final access = type.isNullable ? '$value?' : value;
-  return switch (type) {
-    _ when _isStoredAsIs(type) => value,
-    EnumTypeSpec() || ModelTypeSpec() when type.isNullable =>
-      'switch ($value) { final \$value? => ${_convert(type, r'$value')}, '
-          'null => null }',
-    EnumTypeSpec() || ModelTypeSpec() => _convert(type, value),
-    ListTypeSpec(:final item) => '$access${_mapItems(item)}.toList()',
-    SetTypeSpec(:final item) when _isStoredAsIs(item) => '$access.toList()',
-    SetTypeSpec(:final item) => '$access${_mapItems(item)}.toList()',
-    MapTypeSpec(value: final item) =>
-      '$access.map((\$key, \$value) => '
-          'MapEntry(\$key, ${emitWrite(item, r'$value')}))',
-    ScalarTypeSpec() => value,
-  };
-}
-
-/// Names the extension, because `x.name` and `x.toFireMap()` can be members of
-/// the class or of an extension of the user.
-String _convert(TypeSpec type, String value) => switch (type) {
-  ModelTypeSpec(:final code) => '${converterOf(code)}($value).toFireMap()',
-  _ => 'EnumName($value).name',
+String emitWrite(TypeSpec type, String value) => switch (type) {
+  _ when !type.isNullable || _isStoredAsIs(type) => emitWriteNonNull(
+    type,
+    value,
+  ),
+  EnumTypeSpec() || ModelTypeSpec() =>
+    'switch ($value) { final \$value? => '
+        '${emitWriteNonNull(type, r'$value')}, null => null }',
+  _ => emitWriteNonNull(type, '$value?'),
 };
 
-String _mapItems(TypeSpec item) =>
-    '.map((\$value) => ${emitWrite(item, r'$value')})';
+/// Like [emitWrite], for a [value] that is not `null` whatever [type] says.
+String emitWriteNonNull(TypeSpec type, String value) => switch (type) {
+  _ when _isStoredAsIs(type) => value,
+  // `x.name` and `x.toFireMap()` can be members of the class or of an extension
+  // of the user, so these name the extension.
+  EnumTypeSpec() => 'EnumName($value).name',
+  ModelTypeSpec(:final code) => '${converterOf(code)}($value).toFireMap()',
+  SetTypeSpec(:final item) when _isStoredAsIs(item) => '$value.toList()',
+  ListTypeSpec(:final item) || SetTypeSpec(:final item) =>
+    '$value.map((\$value) => ${emitWrite(item, r'$value')}).toList()',
+  MapTypeSpec(value: final item) =>
+    '$value.map((\$key, \$value) => '
+        'MapEntry(\$key, ${emitWrite(item, r'$value')}))',
+  ScalarTypeSpec() => value,
+};
 
 bool _isStoredAsIs(TypeSpec type) => switch (type) {
   ScalarTypeSpec() => true,

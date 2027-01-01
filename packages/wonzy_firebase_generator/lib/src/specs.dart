@@ -173,19 +173,33 @@ enum ScalarKind {
 /// A single value.
 final class ScalarTypeSpec extends TypeSpec {
   /// Describes a single value.
-  const ScalarTypeSpec(this.kind, {required super.isNullable});
+  const ScalarTypeSpec(
+    this.kind, {
+    required this.typeCode,
+    required super.isNullable,
+  });
 
   /// Which type it is.
   final ScalarKind kind;
+
+  /// The type as the library of the model writes it, without a question mark.
+  final String typeCode;
 }
 
 /// An enum, stored by the name of its value.
 final class EnumTypeSpec extends TypeSpec {
   /// Describes an enum.
-  const EnumTypeSpec(this.code, {required super.isNullable});
+  const EnumTypeSpec(
+    this.code, {
+    required this.typeCode,
+    required super.isNullable,
+  });
 
   /// The enum as the library of the model writes it, with an import prefix.
   final String code;
+
+  /// Like [code], with type arguments.
+  final String typeCode;
 }
 
 /// A `List`.
@@ -224,6 +238,23 @@ final class ModelTypeSpec extends TypeSpec {
   final String code;
 }
 
+/// The code of [type], without `dynamic`.
+String codeOf(TypeSpec type) {
+  final code = switch (type) {
+    ScalarTypeSpec(:final typeCode) => typeCode,
+    EnumTypeSpec(:final typeCode) => typeCode,
+    ListTypeSpec(:final item) => 'List<${codeOf(item)}>',
+    SetTypeSpec(:final item) => 'Set<${codeOf(item)}>',
+    MapTypeSpec(:final value) => 'Map<String, ${codeOf(value)}>',
+    ModelTypeSpec(:final code) => code,
+  };
+  return type.isNullable ? '$code?' : code;
+}
+
 /// The generated extension that converts the `@FireModel()` class [model],
 /// which may start with an import prefix.
 String converterOf(String model) => '${model}FireModel';
+
+/// The generated class for the fields of the `@FireModel()` class [model],
+/// which may start with an import prefix.
+String fieldRefOf(String model) => '${model}FieldRef';
