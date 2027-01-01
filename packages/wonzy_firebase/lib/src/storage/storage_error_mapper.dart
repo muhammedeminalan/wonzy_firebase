@@ -10,7 +10,9 @@ StorageError toStorageError(Object error, StackTrace stackTrace) =>
       // not even start passes the exception of the platform on as it is.
       FirebaseException(:final code, :final message) ||
       PlatformException(:final code, :final message) => StorageError(
-        storageErrorCodeOf(code),
+        _isNoConnection(code, message)
+            ? StorageErrorCode.unavailable
+            : storageErrorCodeOf(code),
         message: message,
         cause: error,
         stackTrace: stackTrace,
@@ -28,6 +30,30 @@ StorageError toStorageError(Object error, StackTrace stackTrace) =>
         stackTrace: stackTrace,
       ),
     };
+
+/// Whether iOS or macOS could not reach the server.
+///
+/// Their SDK never says 'retry-limit-exceeded', up to firebase-ios-sdk 13.3.0.
+/// It writes the code of `NSURLErrorDomain` into the text of an unknown error,
+/// and the plugin passes on only this text.
+bool _isNoConnection(String code, String? message) =>
+    code == 'unknown' &&
+    _noConnectionCodes.contains(
+      _appleUnknown.firstMatch(message ?? '')?.group(1),
+    );
+
+final _appleUnknown = RegExp(r'^Unexpected (-\d+) code from backend$');
+
+const _noConnectionCodes = {
+  '-1001', // timed out
+  '-1003', // cannot find the host
+  '-1004', // cannot connect to the host
+  '-1005', // connection lost
+  '-1009', // not connected to the internet
+  '-1018', // roaming is off
+  '-1019', // a phone call blocks the data
+  '-1020', // mobile data is not allowed
+};
 
 /// Translates `FirebaseException.code`.
 StorageErrorCode storageErrorCodeOf(String code) => switch (code) {
