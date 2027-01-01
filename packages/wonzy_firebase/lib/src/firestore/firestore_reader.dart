@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/document_id.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
@@ -30,12 +31,14 @@ final class FirestoreReader {
     serverTimestampBehavior: ServerTimestampBehavior.estimate,
   );
 
-  /// Reads the document [id] of [collection]. `null` when it does not exist.
+  /// Reads the document [id] of [collection]. `null` when it does not exist or
+  /// [filter] does not let it pass.
   Future<FirestoreResult<T?>> getDocument<T extends Object>(
     CollectionReference<Json> collection,
     String id,
-    FromDoc<T> fromDoc,
-  ) async {
+    FromDoc<T> fromDoc, {
+    DeletedFilter? filter,
+  }) async {
     final result = await _guard.read<DocumentSnapshot<Json>>(
       () async {
         final snapshot = await documentAt(collection, id).get(serverOrCache);
@@ -50,8 +53,11 @@ final class FirestoreReader {
     );
     return result.flatMap<T?>(
       (snapshot) => switch (docFrom(snapshot)) {
-        null => FireSuccess<T?, FirestoreError>(null),
-        final doc => parse<T?>(doc, fromDoc),
+        final doc? when filter?.allows(doc.data) ?? true => parse<T?>(
+          doc,
+          fromDoc,
+        ),
+        _ => FireSuccess<T?, FirestoreError>(null),
       },
     );
   }

@@ -57,6 +57,9 @@ final class StubDocument implements DocumentReference<Json> {
   Future<void> update(Map<Object, Object?> data) => onWrite!(data);
 
   @override
+  Future<void> delete() => onWrite!(const {});
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
