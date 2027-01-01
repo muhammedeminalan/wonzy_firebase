@@ -26,6 +26,9 @@ final class TransactionScope extends WriteScope {
   final Transaction _transaction;
   final void Function() _onRead;
 
+  /// The transaction of the SDK.
+  Transaction get native => giveNative(_transaction);
+
   /// Reads the document [id] of [collection] from the server. `null` when it
   /// does not exist or [filter] does not let it pass.
   ///
@@ -74,11 +77,19 @@ final class TransactionScope extends WriteScope {
 final class TransactionRunner {
   /// Creates a runner. The listener gets the path of every document that
   /// changes when the transaction has ended.
-  const TransactionRunner(this._db, this._guard, this._timeout, this._onWrite);
+  const TransactionRunner(
+    this._db,
+    this._guard,
+    this._onWrite, {
+    required Duration timeout,
+    required int maxAttempts,
+  }) : _timeout = timeout,
+       _maxAttempts = maxAttempts;
 
   final FirebaseFirestore _db;
   final FirestoreGuard _guard;
   final Duration _timeout;
+  final int _maxAttempts;
   final void Function(String path) _onWrite;
 
   /// Runs [body], again when a document that it read changed meanwhile.
@@ -93,20 +104,24 @@ final class TransactionRunner {
     var reads = 0;
     Future<FirestoreResult<T>> call() => _guard.once(() async {
       try {
-        return await _db.runTransaction((transaction) async {
-          if (hasEnded) throw TimeoutException('The caller does not wait.');
-          final scope = last = TransactionScope(transaction, () => reads++);
-          try {
-            final value = await body(scope);
-            scope.throwProblem();
-            return value;
-          } on Object catch (error, stackTrace) {
-            scope.fail(error, stackTrace);
-            rethrow;
-          } finally {
-            scope.close();
-          }
-        }, timeout: _timeout);
+        return await _db.runTransaction(
+          (transaction) async {
+            if (hasEnded) throw TimeoutException('The caller does not wait.');
+            final scope = last = TransactionScope(transaction, () => reads++);
+            try {
+              final value = await body(scope);
+              scope.throwProblem();
+              return value;
+            } on Object catch (error, stackTrace) {
+              scope.fail(error, stackTrace);
+              rethrow;
+            } finally {
+              scope.close();
+            }
+          },
+          timeout: _timeout,
+          maxAttempts: _maxAttempts,
+        );
       } on Object {
         // On the web the SDK wraps what the body threw, and on Android its own
         // error can come first. The caller needs the original.

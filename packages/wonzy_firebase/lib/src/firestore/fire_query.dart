@@ -89,6 +89,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   ///
   /// Conditions on several fields can need an index. The query then fails with
   /// [FirestoreErrorCode.failedPrecondition], which says more about it.
+  @useResult
   FireQuery<T, F> where(FireFilter Function(F fields) filter) =>
       _copy(filters: [..._filters, filter(_fields)]);
 
@@ -98,14 +99,17 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   ///
   /// Together with a filter on another field it needs an index, see [where].
   /// In a collection with soft delete there always is such a filter.
+  @useResult
   FireQuery<T, F> orderBy(FireOrder Function(F fields) order) =>
       _copy(orders: [..._orders, order(_fields)]);
 
   /// Returns the first [count] documents at most. Replaces an earlier limit.
+  @useResult
   FireQuery<T, F> limit(int count) => _copy(limit: count, isLimitToLast: false);
 
   /// Returns the last [count] documents at most, in the same order. Replaces an
   /// earlier limit. Needs [orderBy].
+  @useResult
   FireQuery<T, F> limitToLast(int count) =>
       _copy(limit: count, isLimitToLast: true);
 
@@ -138,6 +142,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   ///
   /// [policy] can say something else about the cache. Calls of an equal query
   /// at the same time share one read, except with [ReadPolicy.serverOnly].
+  @useResult
   Future<FirestoreResult<List<T>>> getList({
     ReadPolicy policy = ReadPolicy.serverFirst,
   }) => _withNative(
@@ -152,7 +157,9 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// Reads a part of the documents.
   ///
   /// [limit] is the size of the page, by default [FireConfig.pageSize]. For the
-  /// next page, call the same query with [PageResult.next] as [after].
+  /// next page, call the same query with [PageResult.next] as [after]. A cursor
+  /// of another collection or another order fails with
+  /// [FirestoreErrorCode.invalidArgument].
   /// Documents with equal sort values are neither lost nor repeated.
   ///
   /// Only the first page can come from the local cache. Offline, a later one
@@ -162,26 +169,32 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// Costs a read for each document, and with [PageProbe.lookahead] one more on
   /// every page but the last. Cannot be combined with [FireQuery.limit] and
   /// [limitToLast].
+  @useResult
   Future<FirestoreResult<PageResult<T>>> getPage({
     int? limit,
     PageCursor? after,
-  }) => _copy(orders: _ordersOfPages)._withNative((query) {
-    _checkNoLimit('getPage');
-    return _fire._reader.getPage(
-      query,
-      _fromDoc,
-      path: _source.path,
-      limit: limit ?? _fire.config.pageSize,
-      probe: _fire.config.pageProbe,
-      after: after,
-    );
-  });
+  }) {
+    final orders = _ordersOfPages;
+    return _copy(orders: orders)._withNative((query) {
+      _checkNoLimit('getPage');
+      return _fire._reader.getPage(
+        query,
+        _fromDoc,
+        path: _source.path,
+        limit: limit ?? _fire.config.pageSize,
+        probe: _fire.config.pageProbe,
+        order: [_source.path, ...orders].join(', '),
+        after: after,
+      );
+    });
+  }
 
   /// Counts the documents that match, without reading them.
   ///
   /// Costs one read for up to 1000 of them, and at least one. Needs the
   /// server: offline it fails with [FirestoreErrorCode.unavailable] or
   /// [FirestoreErrorCode.timeout]. Writes that are still queued do not count.
+  @useResult
   Future<FirestoreResult<int>> count() =>
       _withNative((query) => _fire._reader.count(query, path: _source.path));
 
@@ -197,6 +210,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// ```dart
   /// fire.clubs.sum((c) => c.memberCount)
   /// ```
+  @useResult
   Future<FirestoreResult<double>> sum(
     FieldRef<num?> Function(F fields) field,
   ) => _withNative(
@@ -212,6 +226,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// Documents without a number there are left out. With none left, the result
   /// is `null`. Costs the same as [count], and needs the server and the same
   /// index as [sum].
+  @useResult
   Future<FirestoreResult<double?>> average(
     FieldRef<num?> Function(F fields) field,
   ) => _withNative(
@@ -259,6 +274,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// Costs a read for each document at the start and for each change. Nothing
   /// is read before somebody listens. Every listener counts, unless the SDK
   /// already listens to an equal query.
+  @useResult
   Stream<FirestoreResult<List<T>>> watchList() {
     try {
       return _fire._watcher.watchList(
@@ -335,6 +351,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   ///
   /// The app has to stay open until it is done. For many thousand documents use
   /// a server instead.
+  @useResult
   Future<FirestoreResult<BulkReceipt>> updateAll(
     List<FieldChange> Function(F fields) changes,
   ) => _writeAll(() {
@@ -353,6 +370,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   ///
   /// It works and fails as [updateAll] does, and a document that somebody else
   /// deletes meanwhile is fine.
+  @useResult
   Future<FirestoreResult<BulkReceipt>> hardDeleteAll() => _writeAll(
     () =>
         (batch, collection, id) => batch.hardDelete(collection, id),

@@ -113,7 +113,7 @@ final class FirestoreGuard {
       documentCount: facts.documentCount,
       reads: facts.reads,
       isLocal: facts.isLocal,
-      error: error,
+      errorCode: error,
     );
     runZonedGuarded(() => observer(call), (_, _) {});
   }

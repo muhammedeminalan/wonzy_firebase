@@ -23,11 +23,15 @@ typedef FromDoc<T> = T Function(FireDoc doc);
 /// It holds the whole document, not only its sort values: documents with equal
 /// values would otherwise be lost or repeated.
 final class DocumentCursor extends PageCursor {
-  /// Continues after [document].
-  const DocumentCursor(this.document);
+  /// Continues after [document] in the list that [order] describes.
+  const DocumentCursor(this.document, {required this.order});
 
   /// The last document of a page.
   final DocumentSnapshot<Json> document;
+
+  /// The collection and how it was sorted. In another order, the document is at
+  /// another place, and the next page would leave out what lies between.
+  final String order;
 }
 
 /// Reads documents and turns them into models.
@@ -182,6 +186,7 @@ final class FirestoreReader {
     required String path,
     required int limit,
     required PageProbe probe,
+    required String order,
     PageCursor? after,
   }) async {
     if (limit < 1) return _invalid(invalidLimit(limit));
@@ -199,18 +204,20 @@ final class FirestoreReader {
     );
     final result = switch (after) {
       null => await read(query, ReadPolicy.serverFirst),
-      DocumentCursor(:final document) => await read(
+      DocumentCursor(:final document) when after.order == order => await read(
         query.startAfterDocument(document),
         ReadPolicy.serverOnly,
       ),
-      _ => _invalid<QuerySnapshot<Json>>('The cursor is not from Firestore.'),
+      _ => _invalid<QuerySnapshot<Json>>(
+        'after is not a cursor of this list in this order.',
+      ),
     };
     return result.flatMap((snapshot) {
       final (:docs, :hasMore) = probe.split(snapshot, limit);
       return parseAll(docs.map(docFrom).nonNulls, fromDoc).map(
         (items) => PageResult(
           items: items,
-          next: hasMore ? DocumentCursor(docs.last) : null,
+          next: hasMore ? DocumentCursor(docs.last, order: order) : null,
           isFromCache: snapshot.metadata.isFromCache,
         ),
       );
