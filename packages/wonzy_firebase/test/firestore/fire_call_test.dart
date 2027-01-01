@@ -34,7 +34,7 @@ void main() {
       SoftDeleteCollectionRef<String>(
         fire,
         path: 'clubs/{clubId}/posts',
-        ids: {'clubId': 'secret'},
+        ids: const {'clubId': 'secret'},
         fromDoc: (doc) => doc.id,
         toMap: (value) => {'text': value},
         cache: cache,

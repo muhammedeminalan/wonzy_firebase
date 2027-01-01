@@ -68,24 +68,13 @@ base class TypedCollection<T extends Object, F extends TypedFields>
     this._cache,
     this._live,
   ) : super._(
-        fire,
-        nativeReference.path,
-        _baseOf(fire, nativeReference.path, _live),
+        _Source(fire, nativeReference.path, _live),
         fields,
         fromDoc,
         WritePayloads(fire._meta, softDelete: _live != null),
       ) {
     _cache?._check();
   }
-
-  static Query<Json> Function() _baseOf(
-    WonzyFire fire,
-    String path,
-    DeletedFilter? filter,
-  ) => () {
-    final collection = fire.nativeFirestore.collection(path);
-    return filter?.apply(collection) ?? collection;
-  };
 
   static String _withIds(String path, Map<String, String> ids) {
     final unused = {...ids.keys};
@@ -197,9 +186,11 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   /// Returns the document [id] now, and again after every change. `null` when
   /// it does not exist.
   ///
-  /// A failure is an event and does not end the stream. When the local cache
-  /// does not have the document and the server does not answer within two
-  /// seconds, the event is [FirestoreErrorCode.unavailable].
+  /// A failure is an event. After one of the server, such as
+  /// [FirestoreErrorCode.permissionDenied], no other event follows: listen
+  /// again to try again. When the local cache does not have the document and
+  /// the server does not answer within two seconds, the event is
+  /// [FirestoreErrorCode.unavailable], and the answer follows when it comes.
   ///
   /// A write of this device arrives at once. It can arrive a second time, when
   /// the server has set its times.
@@ -331,13 +322,7 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
       DeletedQuery._(_query(DeletedDocuments.only));
 
   FireQuery<T, F> _query(DeletedDocuments documents) => FireQuery._(
-    _fire,
-    _path,
-    TypedCollection._baseOf(
-      _fire,
-      nativeReference.path,
-      DeletedFilter(_live!.field, documents),
-    ),
+    _Source(_fire, _source.path, DeletedFilter(_live!.field, documents)),
     _fields,
     _fromDoc,
     _payloads,

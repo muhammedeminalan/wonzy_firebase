@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/core/fire_clock.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
@@ -20,6 +21,7 @@ import 'package:wonzy_firebase/src/firestore/firestore_writer.dart';
 import 'package:wonzy_firebase/src/firestore/live_pages.dart';
 import 'package:wonzy_firebase/src/firestore/meta_fields.dart';
 import 'package:wonzy_firebase/src/firestore/read_policy.dart';
+import 'package:wonzy_firebase/src/firestore/same_value.dart';
 import 'package:wonzy_firebase/src/firestore/transaction_runner.dart';
 import 'package:wonzy_firebase/src/firestore/write_payloads.dart';
 import 'package:wonzy_firebase/src/firestore/write_receipt.dart';
