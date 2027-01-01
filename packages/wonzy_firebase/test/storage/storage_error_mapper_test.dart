@@ -70,6 +70,20 @@ void main() {
     expect(storageErrorCodeOf(''), StorageErrorCode.unknown);
   });
 
+  test('the code of this package never comes out of the SDK mapping', () {
+    const packageOnly = StorageErrorCode.contentTypeNotAllowed;
+    final mapped = {
+      for (final sdk in [...sdkCodes.keys, packageOnly.name])
+        storageErrorCodeOf(sdk),
+    };
+
+    expect(
+      mapped,
+      StorageErrorCode.values.toSet().difference({packageOnly}),
+      reason: 'every other code is reachable',
+    );
+  });
+
   test('an exception of the platform has the same codes', () {
     final exception = PlatformException(
       code: 'unauthorized',

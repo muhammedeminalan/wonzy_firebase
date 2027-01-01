@@ -10,6 +10,7 @@ import 'package:wonzy_firebase/src/storage/storage_error_mapper.dart';
 import 'package:wonzy_firebase/src/storage/storage_file_info.dart';
 import 'package:wonzy_firebase/src/storage/storage_page_cursor.dart';
 import 'package:wonzy_firebase/src/storage/storage_upload.dart';
+import 'package:wonzy_firebase/src/storage/storage_upload_policy.dart';
 import 'package:wonzy_firebase/src/storage/upload_source.dart';
 
 /// Cloud Storage with typed results.
@@ -42,10 +43,20 @@ import 'package:wonzy_firebase/src/storage/upload_source.dart';
 ///   ..setMaxOperationRetryTime(const Duration(seconds: 10));
 /// ```
 final class WonzyStorage {
-  /// Uses the bucket of a [FirebaseStorage].
-  const WonzyStorage(this._storage);
+  /// Uses the bucket of a [FirebaseStorage], and uploads only what
+  /// [uploadPolicy] allows.
+  ///
+  /// Where one folder has other limits, create another [WonzyStorage] for it.
+  /// Throws an [ArgumentError] when the policy allows nothing.
+  WonzyStorage(
+    this._storage, {
+    StorageUploadPolicy uploadPolicy = const StorageUploadPolicy(),
+  }) : _uploadPolicy = uploadPolicy {
+    checkUploadPolicy(uploadPolicy);
+  }
 
   final FirebaseStorage _storage;
+  final StorageUploadPolicy _uploadPolicy;
 
   /// Uploads [bytes] to [path]. The upload starts at once.
   ///
@@ -68,11 +79,9 @@ final class WonzyStorage {
       size: bytes.length,
       upload: (to, metadata) => to.putData(bytes, metadata),
     )),
-    SettableMetadata(
-      contentType: contentType,
-      cacheControl: cacheControl,
-      customMetadata: customMetadata,
-    ),
+    contentType: contentType,
+    cacheControl: cacheControl,
+    customMetadata: customMetadata,
   );
 
   /// Uploads the file at [localPath] on this device to [path], without reading
@@ -83,7 +92,9 @@ final class WonzyStorage {
   /// a content provider. Always fails with [StorageErrorCode.unsupported] on
   /// the web: use [uploadBytes] there.
   ///
-  /// Do not change or delete the file before the upload has ended. Everything
+  /// Do not change or delete the file before the upload has ended. The
+  /// [StorageUploadPolicy] sees the size that the file has now: one that grows
+  /// before it is sent passes, and only Security Rules can stop it. Everything
   /// else is as in [uploadBytes].
   StorageUpload uploadFile(
     String path,
@@ -94,28 +105,41 @@ final class WonzyStorage {
   }) => _upload(
     path,
     openLocalFile(localPath),
-    SettableMetadata(
-      contentType: contentType,
-      cacheControl: cacheControl,
-      customMetadata: customMetadata,
-    ),
+    contentType: contentType,
+    cacheControl: cacheControl,
+    customMetadata: customMetadata,
   );
 
   StorageUpload _upload(
     String path,
-    StorageResult<UploadSource> source,
-    SettableMetadata metadata,
-  ) {
+    StorageResult<UploadSource> source, {
+    required String contentType,
+    required String? cacheControl,
+    required Map<String, String> customMetadata,
+  }) {
     final fullPath = _filePath(path);
     if (fullPath == null) return SdkUpload.rejected(_invalidPath);
-    return switch (source) {
-      FireFailure(:final error) => SdkUpload.rejected(error),
-      FireSuccess(data: (:final size, :final upload)) => SdkUpload(
-        path: fullPath,
-        totalBytes: size,
-        start: () => upload(_storage.ref(fullPath), metadata),
-      ),
-    };
+    switch (source) {
+      case FireFailure(:final error):
+        return SdkUpload.rejected(error);
+      case FireSuccess(data: (:final size, :final upload)):
+        final violation = findUploadViolation(
+          _uploadPolicy,
+          size: size,
+          contentType: contentType,
+        );
+        if (violation != null) return SdkUpload.rejected(violation);
+        final metadata = SettableMetadata(
+          contentType: contentType,
+          cacheControl: cacheControl,
+          customMetadata: customMetadata,
+        );
+        return SdkUpload(
+          path: fullPath,
+          totalBytes: size,
+          start: () => upload(_storage.ref(fullPath), metadata),
+        );
+    }
   }
 
   /// The URL from which anyone can download the file at [path].
