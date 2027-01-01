@@ -2,3 +2,4 @@
 library;
 
 export 'src/core/fire_error.dart' show FireError;
+export 'src/core/fire_result.dart' show FireFailure, FireResult, FireSuccess;
