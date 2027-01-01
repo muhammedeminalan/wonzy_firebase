@@ -10,6 +10,9 @@ final class _ThingFields extends TypedFields {
   ListFieldRef<String, List<String>> get tags => ListFieldRef(const ['tags']);
   ListFieldRef<_Day, Set<_Day>> get days =>
       ListFieldRef(const ['days'], encodeItem: (day) => day.name);
+  FieldRef<int> get size => const FieldRef(['size']);
+  FieldRef<double?> get share => const FieldRef(['share']);
+  FieldRef<DateTime?> get openedAt => const FieldRef(['openedAt']);
   _AddressFieldRef get address => const _AddressFieldRef(['address']);
 }
 
@@ -75,6 +78,53 @@ void main() {
       expect((await things.where(filter).getList()).dataOrNull, ids);
     });
   }
+
+  test('changes what the type of the field allows', () async {
+    await db.doc('things/c').set({
+      'size': 1,
+      'days': ['monday'],
+      'tags': ['x', 'y', 'x'],
+      'address': {'city': 'Izmir', 'zip': 1},
+    });
+
+    final result = await things.update(
+      'c',
+      (f) => [
+        f.size.increment(2),
+        f.share.increment(0.5),
+        f.openedAt.serverTimestamp(),
+        f.days.arrayUnion([_Day.sunday, _Day.monday]),
+        f.tags.arrayRemove({'x'}),
+        f.address.city.set('Ankara'),
+      ],
+    );
+
+    expect(result.isSuccess, isTrue);
+    final data = (await db.doc('things/c').get()).data()!;
+    expect(data, {
+      'size': 3,
+      'share': 0.5,
+      'openedAt': isNotNull,
+      'days': ['monday', 'sunday'],
+      'tags': ['y'],
+      'address': {'city': 'Ankara', 'zip': 1},
+      'updatedAt': isNotNull,
+    });
+  });
+
+  test('replaces a list with converted items, or removes it', () async {
+    await things.update(
+      'b',
+      (f) => [
+        f.days.set({_Day.sunday}),
+        f.tags.delete(),
+      ],
+    );
+
+    final data = (await db.doc('things/b').get()).data()!;
+    expect(data['days'], ['sunday']);
+    expect(data, isNot(contains('tags')));
+  });
 
   test('a whole list is converted too', () {
     // fake_cloud_firestore cannot compare lists.

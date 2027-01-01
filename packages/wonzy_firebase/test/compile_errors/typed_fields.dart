@@ -7,6 +7,7 @@
 import 'package:wonzy_firebase/firestore.dart';
 
 const count = FieldRef<int>(['count']);
+const share = FieldRef<double?>(['share']);
 const name = FieldRef<String>(['name']);
 const at = FieldRef<DateTime>(['at']);
 final tags = ListFieldRef<String, List<String>>(const ['tags']);
@@ -31,4 +32,28 @@ final wrong = <Object>[
   // Only a list has items.
   // ignore: undefined_method
   name.contains('a'),
+  // ignore: undefined_method
+  name.arrayUnion(['a']),
+  // ignore: list_element_type_not_assignable
+  tags.arrayUnion([1]),
+  // ignore: list_element_type_not_assignable
+  tags.arrayRemove([1]),
+
+  // Only a number can be added to, and an int stays one.
+  // ignore: undefined_method
+  name.increment(1),
+  // ignore: argument_type_not_assignable
+  count.increment(0.5),
+  share.increment(0.5),
+
+  // Only a time can come from the server.
+  // ignore: undefined_method
+  count.serverTimestamp(),
+
+  // A change has the type of the field.
+  // ignore: argument_type_not_assignable
+  count.set('1'),
+  // ignore: argument_type_not_assignable
+  name.set(null),
+  share.set(null),
 ];

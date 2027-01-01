@@ -31,6 +31,48 @@ base class ListFieldRef<E, V extends Iterable<E>?> extends FieldRef<V> {
       _condition(_Operator.containsAny, items.map(_storedItem).toList());
 }
 
+/// Changes of a field that holds a list or a set.
+extension ListFieldChanges<E> on ListFieldRef<E, Iterable<E>?> {
+  /// Adds the [items] that the list does not contain yet.
+  ///
+  /// The server adds them, so no change of somebody else is lost.
+  FieldChange arrayUnion(Iterable<E> items) => FieldChange._(
+    this,
+    FieldValue.arrayUnion(items.map(_storedItem).toList()),
+  );
+
+  /// Removes the [items] from the list, every time they occur.
+  FieldChange arrayRemove(Iterable<E> items) => FieldChange._(
+    this,
+    FieldValue.arrayRemove(items.map(_storedItem).toList()),
+  );
+}
+
+/// Changes of a field that holds an [int].
+extension IntFieldChanges on FieldRef<int?> {
+  /// Adds [by] to the number. A missing field and `null` count as 0.
+  ///
+  /// The server adds, so no change of somebody else is lost.
+  FieldChange increment(int by) =>
+      FieldChange._(this, FieldValue.increment(by));
+}
+
+/// Changes of a field that holds a [double] or a [num].
+extension NumberFieldChanges on FieldRef<num?> {
+  /// Adds [by] to the number. A missing field and `null` count as 0.
+  ///
+  /// The server adds, so no change of somebody else is lost.
+  FieldChange increment(num by) =>
+      FieldChange._(this, FieldValue.increment(by));
+}
+
+/// Changes of a field that holds a [DateTime].
+extension TimeFieldChanges on FieldRef<DateTime?> {
+  /// Sets the time at which the server applies the change.
+  FieldChange serverTimestamp() =>
+      FieldChange._(this, FieldValue.serverTimestamp());
+}
+
 /// A field that holds a map with fields of its own, as a model of type [V].
 ///
 /// The generator writes a subclass with a getter for each of them.
