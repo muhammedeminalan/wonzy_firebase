@@ -31,9 +31,10 @@ jobs:
             echo "Tag says $version, packages/$package/pubspec.yaml says $actual." >&2
             exit 1
           fi
-          grep -Fq "## [$version]" "packages/$package/CHANGELOG.md" ||
-            grep -Fq "## $version" "packages/$package/CHANGELOG.md" ||
-            { echo "CHANGELOG has no entry for $version." >&2; exit 1; }
+          awk -v v="$version" '
+            $1 == "##" && ($2 == v || $2 == "[" v "]") && !/Unreleased/ { found = 1 }
+            END { exit !found }' "packages/$package/CHANGELOG.md" ||
+            { echo "CHANGELOG has no released entry for $version." >&2; exit 1; }
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
             { echo "The tag is not on main." >&2; exit 1; }
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
