@@ -1,0 +1,33 @@
+name: Bug report
+description: Something does not work as documented.
+labels: ["type: fix"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal code to reproduce
+      description: Remove project ids, tokens and user data.
+      render: dart
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of `flutter --version`, versions of both packages and of the Firebase plugins.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options: [Android, iOS, Web, macOS, Windows]
+    validations:
+      required: true

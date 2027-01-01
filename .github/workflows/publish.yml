@@ -1,0 +1,53 @@
+# Publishes one package when its tag is pushed, for example wonzy_firebase-v0.1.1.
+# pub.dev must have automated publishing enabled for the package first, which needs a
+# manually published first version. See .claude/skills/wf-release/SKILL.md.
+name: Publish to pub.dev
+
+on:
+  push:
+    tags:
+      - 'wonzy_firebase-v[0-9]+.[0-9]+.[0-9]+*'
+      - 'wonzy_firebase_generator-v[0-9]+.[0-9]+.[0-9]+*'
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Tag matches pubspec and main
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Compare
+        run: |
+          package="${GITHUB_REF_NAME%-v*}"
+          version="${GITHUB_REF_NAME##*-v}"
+          actual="$(awk '/^version:/ { print $2 }' "packages/$package/pubspec.yaml")"
+          if [ "$actual" != "$version" ]; then
+            echo "Tag says $version, packages/$package/pubspec.yaml says $actual." >&2
+            exit 1
+          fi
+          grep -Fq "## [$version]" "packages/$package/CHANGELOG.md" ||
+            grep -Fq "## $version" "packages/$package/CHANGELOG.md" ||
+            { echo "CHANGELOG has no entry for $version." >&2; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
+            { echo "The tag is not on main." >&2; exit 1; }
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: '3.44.9'
+          cache: true
+      - run: bash tool/check.sh
+
+  publish:
+    needs: verify
+    permissions:
+      contents: read
+      id-token: write # OIDC token for pub.dev, no stored secret
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
+    with:
+      environment: pub.dev
+      working-directory: packages/{package}

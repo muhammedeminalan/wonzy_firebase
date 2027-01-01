@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Quality gate. Used locally and in CI.
+#   bash tool/check.sh            all checks
+#   bash tool/check.sh --fast     without tests
+#   bash tool/check.sh --release  all checks and a publish dry run
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+MODE="${1:-}"
+MIN_COVERAGE=90
+FAILED=0
+
+step() {
+  local name="$1"
+  shift
+  printf '\n== %s\n' "$name"
+  if "$@"; then
+    printf 'ok: %s\n' "$name"
+  else
+    printf 'FAILED: %s\n' "$name" >&2
+    FAILED=1
+  fi
+}
+
+in_package() { (cd "$1" && shift && "$@"); }
+
+coverage() {
+  awk -F: -v min="$MIN_COVERAGE" -v package="$1" '
+    /^SF:/ { skip = ($0 ~ /\.g\.dart$/) }
+    /^LF:/ && !skip { found += $2 }
+    /^LH:/ && !skip { hit += $2 }
+    END {
+      if (!found) { print package ": no coverage data"; exit 1 }
+      percent = 100 * hit / found
+      printf "%s: %.1f %% (minimum %d %%)\n", package, percent, min
+      exit (percent < min)
+    }' "$1/coverage/lcov.info"
+}
+
+pure_dart_tests() {
+  dart test --coverage=coverage &&
+    dart run coverage:format_coverage --lcov --in=coverage \
+      --out=coverage/lcov.info --report-on=lib --check-ignore
+}
+
+if [ ! -f pubspec.yaml ]; then
+  echo "No workspace yet: it is created in WF-03."
+  exit 0
+fi
+
+step "dependencies" flutter pub get
+step "format" dart format --output=none --set-exit-if-changed packages
+step "analyze" flutter analyze --fatal-infos
+
+for package in packages/*/; do
+  package="${package%/}"
+  [ -f "$package/pubspec.yaml" ] || continue
+
+  if [ "$MODE" != "--fast" ]; then
+    if grep -q 'sdk: flutter' "$package/pubspec.yaml"; then
+      step "test $package" in_package "$package" flutter test --coverage
+    else
+      step "test $package" in_package "$package" pure_dart_tests
+    fi
+    step "coverage $package" coverage "$package"
+  fi
+
+  if [ "$MODE" = "--release" ]; then
+    step "publish dry run $package" in_package "$package" dart pub publish --dry-run
+  fi
+done
+
+if [ "$FAILED" -ne 0 ]; then
+  printf '\nQuality gate: RED\n' >&2
+  exit 1
+fi
+printf '\nQuality gate: GREEN\n'

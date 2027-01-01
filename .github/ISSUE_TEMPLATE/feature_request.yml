@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest something the package should do.
+labels: ["type: feature"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The need, before the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: How would you like to write it?
+      render: dart
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you solve it today?

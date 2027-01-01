@@ -1,0 +1,26 @@
+#!/bin/sh
+# Keeps main PR-only and commits small.
+set -e
+
+branch=$(git symbolic-ref --short -q HEAD || true)
+if [ "$branch" = "main" ] && git rev-parse --verify -q HEAD >/dev/null; then
+  echo "main only changes through a pull request. Create a branch first." >&2
+  exit 1
+fi
+
+# The very first commit imports the prepared files.
+git rev-parse --verify -q HEAD >/dev/null || exit 0
+# A merge of main into the branch may be large.
+git rev-parse --verify -q MERGE_HEAD >/dev/null && exit 0
+
+if [ "${WONZY_LARGE_COMMIT:-0}" != "1" ]; then
+  git diff --cached --numstat -- . ':(exclude)*.lock' ':(exclude)*.g.dart' \
+      ':(exclude)*.md' ':(exclude)*.golden' |
+    awk '{ files++; if ($1 != "-") lines += $1 + $2 }
+      END {
+        if (lines > 400 || files > 15) {
+          printf "Commit is too large: %d lines in %d files (limit 400 and 15). Split it.\n", lines, files > "/dev/stderr"
+          exit 1
+        }
+      }'
+fi
