@@ -129,6 +129,12 @@ Future<Object?> use(WonzyFire fire, Map<String, dynamic> json) async {
   return [events, event.toJson(), Ticket.fromJson(json).toJson()];
 }
 ''',
+  'firestore.rules': '''
+// wonzy:begin tickets
+// wonzy:end tickets
+// wonzy:begin events
+// wonzy:end events
+''',
 };
 
 void main() {
@@ -137,13 +143,14 @@ void main() {
 
   File file(String path) => File('${app.path}/$path');
 
-  Future<void> dart(List<String> arguments) async {
+  Future<void> dart(List<String> arguments, {int exitsWith = 0}) async {
     final ProcessResult(:exitCode, :stdout, :stderr) = await Process.run(
       Platform.resolvedExecutable,
       arguments,
       workingDirectory: app.path,
     );
-    expect(exitCode, 0, reason: 'dart ${arguments.join(' ')}\n$stdout$stderr');
+    final output = 'dart ${arguments.join(' ')}\n$stdout$stderr';
+    expect(exitCode, exitsWith, reason: output);
   }
 
   Future<void> build() => dart(['run', 'build_runner', 'build']);
@@ -188,6 +195,32 @@ void main() {
   test('works next to freezed and json_serializable', () async {
     await dart(['analyze', '--fatal-infos']);
     await dart(['format', '--output=none', '--set-exit-if-changed', 'lib']);
+  });
+
+  test('the rules command reads the same models', () async {
+    const command = ['run', 'wonzy_firebase_generator:rules'];
+    await dart([...command, '--file=firestore.rules', '--check'], exitsWith: 1);
+    await dart([...command, '--file=firestore.rules']);
+
+    expect(file('firestore.rules').readAsStringSync(), '''
+// wonzy:begin tickets
+function ticketsFields() { return ['cents', 'createdAt', 'updatedAt']; }
+// wonzy:end tickets
+// wonzy:begin events
+function eventsFields() {
+  return [
+    'title',
+    'venue',
+    'guest_names',
+    'createdAt',
+    'updatedAt',
+    'isDeleted',
+    'deletedAt',
+    'deletedBy'
+  ];
+}
+// wonzy:end events
+''');
   });
 
   test('a rebuild writes only the models that have changed', () async {

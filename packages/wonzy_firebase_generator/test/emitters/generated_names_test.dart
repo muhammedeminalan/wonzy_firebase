@@ -97,7 +97,7 @@ void main() {
   });
 
   test('the names of other libraries', () {
-    expect(used.runtime, runtimeNames);
+    expect(used.runtime, {...runtimeNames, ...ruleNames});
     // The types of fields, which are checked where they are read.
     expect(used.core.difference({'List', 'Set'}), coreNames);
   });

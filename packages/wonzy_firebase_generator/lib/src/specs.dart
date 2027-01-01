@@ -298,7 +298,6 @@ Set<String> generatedNamesOf(String model, {required bool isCollection}) => {
 const runtimeNames = {
   'wonzyCodegenV1',
   'FieldRef',
-  'FieldRules',
   'FireDoc',
   'FireMapReader',
   'FireValueReader',
@@ -309,6 +308,9 @@ const runtimeNames = {
   'TypedSoftDeleteCollection',
   'WonzyFire',
 };
+
+/// What the generated code of a model with a limit calls too.
+const ruleNames = {'FieldRules'};
 
 /// What the generated code of any model calls by its name in `dart:core`.
 ///

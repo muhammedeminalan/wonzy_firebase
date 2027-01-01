@@ -56,7 +56,12 @@ ModelSpec? _readModel(Element element, LibraryElement library) {
     );
   }
   final scope = LibraryScope(library);
-  checkNames(element, scope, isCollection: collection != null);
+  checkNames(
+    element,
+    scope,
+    isCollection: collection != null,
+    hasRules: hasRules(element),
+  );
   return _ModelReader(
     element,
     scope,
@@ -80,6 +85,7 @@ final class _ModelReader {
     final constructor = _constructor();
     final properties = _properties(constructor);
     final idField = _idField(properties);
+    checkLimitPlaces(_class, properties);
     properties
         .where((property) => property == idField || property.isIgnored)
         .forEach(checkHasNoLimits);

@@ -4,7 +4,7 @@ enum _Refusal { full }
 
 void testTransactions(FirebaseFirestore Function() db) {
   test('a batch of 500 writes with server times', () async {
-    final fire = newFire(db(), writeTimeout: const Duration(seconds: 30));
+    final fire = newFire(db(), writeTimeout: slowWrite);
     final things = newCollection(fire);
 
     final result = await fire.runBatch((batch) {
@@ -15,7 +15,7 @@ void testTransactions(FirebaseFirestore Function() db) {
 
     expect(result.okay.status, WriteStatus.confirmed);
     expect((await things.getList()).okay, hasLength(500));
-  });
+  }, timeout: slowTest);
 
   test('a batch with an update of a missing document writes nothing', () async {
     final fire = newFire(db());
