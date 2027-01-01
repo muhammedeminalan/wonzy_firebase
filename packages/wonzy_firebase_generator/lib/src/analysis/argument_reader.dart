@@ -54,10 +54,15 @@ final class ArgumentReader {
   void _checkEveryFieldIsSet() {
     for (final property in _properties) {
       if (property.parameter != null || property.isIgnored) continue;
+      final element = property.element;
+      final isFixed =
+          element is FieldElement && element.isFinal && element.hasInitializer;
       throw invalid(
-        property.element,
+        element,
         '${property.fullName} has no constructor parameter with the same name.',
-        fix: 'Add `this.${property.name}` to the constructor, or $ignoreHint.',
+        fix: isFixed
+            ? 'Its value never changes: $ignoreHint.'
+            : 'Add `this.${property.name}` to the constructor, or $ignoreHint.',
       );
     }
   }

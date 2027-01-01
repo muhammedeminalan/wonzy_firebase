@@ -192,6 +192,24 @@ class Club {
     );
   });
 
+  test('a field with a fixed value', () async {
+    await expectInvalid(
+      '''
+@FireModel()
+class Club {
+  Club(this.name);
+  final String name;
+  final int version = 1;
+}
+''',
+      problem: 'Club.version has no constructor parameter with the same name.',
+      fix:
+          'Its value never changes: exclude the field with '
+          '@FireField(ignore: true).',
+      element: 'version',
+    );
+  });
+
   test('a required parameter without a field', () async {
     await expectInvalid(
       '''

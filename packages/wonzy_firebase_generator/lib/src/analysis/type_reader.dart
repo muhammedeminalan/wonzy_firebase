@@ -102,10 +102,11 @@ final class TypeReader {
   Exception _unsupported(DartType type, DartType whole) {
     final inside = type == whole ? '' : ' in `$whole`';
     final element = type.element;
+    // Nobody can annotate a class of somebody else.
     final canBeModel =
         element is ClassElement &&
         !element.library.isInSdk &&
-        !isInPackage(element, _firestorePackages);
+        packageOf(element) == packageOf(_scope.library);
     return invalid(
       this.element,
       '$fieldName has the unsupported type `$type`$inside.',
