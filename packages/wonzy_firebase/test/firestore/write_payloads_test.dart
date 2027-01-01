@@ -106,8 +106,11 @@ void main() {
     }
 
     test('of a field inside a map with the name of a meta field is fine', () {
-      expect(softDelete.update({'parent.createdAt': 1}), {
+      final path = FieldPath(const ['parent', 'updatedAt']);
+
+      expect(softDelete.update({'parent.createdAt': 1, path: 2}), {
         'parent.createdAt': 1,
+        path: 2,
         'updatedAt': serverTime,
       });
     });
@@ -119,52 +122,5 @@ void main() {
       });
       expect(() => plain.update({'createdAt': 1}), _invalid('createdAt'));
     });
-  });
-
-  test('an enum is stored by its name', () {
-    expect(
-      plain.update({
-        'kind': WriteStatus.queued,
-        'kinds': [WriteStatus.confirmed],
-      }),
-      {
-        'kind': 'queued',
-        'kinds': ['confirmed'],
-        'updatedAt': serverTime,
-      },
-    );
-  });
-
-  test('times keep their microseconds, also inside lists and maps', () {
-    final time = DateTime.utc(2027, 1, 1, 0, 0, 0, 1, 2);
-    final stored = Timestamp.fromDate(time);
-    final fields = {
-      'at': time,
-      'list': [time],
-      'set': {time},
-      'map': {
-        'deep': [
-          {'at': time.toLocal()},
-        ],
-      },
-    };
-    final expected = {
-      'at': stored,
-      'list': [stored],
-      'set': [stored],
-      'map': {
-        'deep': [
-          {'at': stored},
-        ],
-      },
-    };
-
-    expect(plain.create(fields), containsPair('at', stored));
-    expect({
-      for (final key in fields.keys) key: plain.create(fields)[key],
-    }, expected);
-    expect({
-      for (final key in fields.keys) key: plain.update(fields)[key],
-    }, expected);
   });
 }

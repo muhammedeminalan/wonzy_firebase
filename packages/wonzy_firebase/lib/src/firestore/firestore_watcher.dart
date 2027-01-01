@@ -51,7 +51,7 @@ final class FirestoreWatcher {
         snapshot.docs.isEmpty && snapshot.metadata.isFromCache,
     isChanged: (_, after) => after.docChanges.isNotEmpty,
     read: (snapshot) async => _reader.parseAll(
-      await Future.wait(snapshot.docs.map(_withServerTimes)),
+      (await Future.wait(snapshot.docs.map(_withServerTimes))).nonNulls,
       fromDoc,
     ),
   );
@@ -65,6 +65,10 @@ final class FirestoreWatcher {
     required Future<FirestoreResult<R>> Function(S snapshot) read,
   }) => Stream.multi((listener) {
     S? last;
+    // An answer of the cache is unknown only until there was a real one. After
+    // that, an empty list is what the device knows, for example because the
+    // user deleted the last document while offline.
+    var isKnown = false;
     final Stream<S> snapshots;
     try {
       snapshots = open();
@@ -75,14 +79,16 @@ final class FirestoreWatcher {
     }
     final subscription = snapshots
         .transform(
-          StreamTransformer<S, S>.fromHandlers(
+          StreamTransformer<S, S?>.fromHandlers(
             handleData: (snapshot, sink) {
               final before = last;
+              final wasKnown = isKnown;
               last = snapshot;
+              isKnown = isKnown || !isUnknown(snapshot);
               if (before == null ||
-                  isUnknown(before) != isUnknown(snapshot) ||
+                  isKnown != wasKnown ||
                   isChanged(before, snapshot)) {
-                sink.add(snapshot);
+                sink.add(isKnown ? snapshot : null);
               }
             },
             handleError: (error, stackTrace, sink) {
@@ -93,7 +99,7 @@ final class FirestoreWatcher {
           ),
         )
         .asyncMap(
-          (snapshot) async => isUnknown(snapshot)
+          (snapshot) async => snapshot == null
               ? FireFailure<R, FirestoreError>(
                   FirestoreReader.notInCache(
                     'The device is offline and the local cache has no answer.',
@@ -116,16 +122,36 @@ final class FirestoreWatcher {
   /// Streams of the SDK have `null` for a time that the server has not set
   /// yet. Only a read can ask for an estimate, so this reads the document again
   /// from the local cache, which costs nothing.
-  Future<DocumentSnapshot<Json>> _withServerTimes(
-    DocumentSnapshot<Json> snapshot,
-  ) async {
-    if (!snapshot.metadata.hasPendingWrites) return snapshot;
+  ///
+  /// Only the times are taken from there: the document may have changed again,
+  /// and may not match the query any more. That is the next event.
+  Future<FireDoc?> _withServerTimes(DocumentSnapshot<Json> snapshot) async {
+    final doc = docFrom(snapshot);
+    if (doc == null || !snapshot.metadata.hasPendingWrites) return doc;
     final local = await _guard.read(
       () => snapshot.reference.get(FirestoreReader.cacheOnly),
     );
-    return switch (local) {
-      FireSuccess(:final data) when data.exists => data,
-      _ => snapshot,
+    final estimated = switch (local) {
+      FireSuccess(:final data) => docFrom(data),
+      FireFailure() => null,
     };
+    if (estimated == null) return doc;
+    return FireDoc(
+      id: doc.id,
+      path: doc.path,
+      data: _withTimes(doc.data, estimated.data),
+    );
   }
+
+  static Json _withTimes(Json fields, Json estimates) => {
+    for (final MapEntry(:key, :value) in fields.entries)
+      key: switch ((value, estimates[key])) {
+        (null, final DateTime time) => time,
+        (final Json fields, final Json estimates) => _withTimes(
+          fields,
+          estimates,
+        ),
+        _ => value,
+      },
+  };
 }

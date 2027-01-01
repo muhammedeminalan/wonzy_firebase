@@ -124,7 +124,7 @@ Meta fields, renameable through `MetaFields`: `createdAt`, `updatedAt`, `isDelet
 
 ### 4.3 Pagination
 
-`getPage({int? limit, PageCursor? after})` returns `PageResult<T>(items, next)`.
+`getPage({int? limit, PageCursor? after})` returns `PageResult<T>(items, next, isFromCache)`.
 The cursor is opaque and wraps the last returned document, so equal sort values are safe.
 
 `gu_data` reports another page whenever the page is full, which is wrong when the total is

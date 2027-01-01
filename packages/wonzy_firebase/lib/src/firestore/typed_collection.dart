@@ -130,8 +130,11 @@ base class TypedCollection<T extends Object, F extends TypedFields>
       }, forceRefresh: refresh),
     };
     return snapshot.flatMap<T?>(
-      (snapshot) =>
-          _fire._reader.parseDocument(snapshot, _fromDoc, filter: filter),
+      (snapshot) => _fire._reader.parseDocument(
+        docFrom(snapshot),
+        _fromDoc,
+        filter: filter,
+      ),
     );
   }
 

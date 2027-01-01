@@ -35,9 +35,9 @@ final class DocFields extends TypedFields {
 base class FieldRef<V> {
   /// Creates a reference. Every segment but the last is the name of a map.
   ///
-  /// Values are stored as they are, except for times and enums, which become
-  /// timestamps and names. [encode] converts any other class. It is not called
-  /// for `null`.
+  /// Values are given to the SDK as they are. For a class that it does not
+  /// know, such as an enum, [encode] converts them. It is not called for
+  /// `null`.
   const FieldRef(List<String> segments, {Object? Function(V value)? encode})
     : _segments = segments,
       _encode = encode;
@@ -51,8 +51,7 @@ base class FieldRef<V> {
 
   Object? _stored(Object? value) {
     final encode = _encode;
-    if (value == null || encode == null) return encodeValue(value);
-    return encodeValue(encode(value as V));
+    return value == null || encode == null ? value : encode(value as V);
   }
 
   /// The field equals [value]. A `null` finds fields that are `null`, and not

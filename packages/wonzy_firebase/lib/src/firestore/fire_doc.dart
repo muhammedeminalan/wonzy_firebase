@@ -10,13 +10,6 @@ final class FireDoc {
   /// Creates a document, for example to test the function that parses it.
   const FireDoc({required this.id, required this.path, required this.data});
 
-  /// Reads [snapshot], which must exist.
-  factory FireDoc.fromSnapshot(DocumentSnapshot<Json> snapshot) => FireDoc(
-    id: snapshot.id,
-    path: snapshot.reference.path,
-    data: decodeFields(snapshot.data() ?? const {}),
-  );
-
   /// The last part of [path].
   final String id;
 
@@ -32,6 +25,16 @@ final class FireDoc {
   @override
   String toString() => 'FireDoc($path)';
 }
+
+/// The document in [snapshot], or `null` when it does not exist.
+FireDoc? docFrom(DocumentSnapshot<Json> snapshot) => switch (snapshot.data()) {
+  null => null,
+  final fields => FireDoc(
+    id: snapshot.id,
+    path: snapshot.reference.path,
+    data: decodeFields(fields),
+  ),
+};
 
 /// Converts what the SDK returned: every [Timestamp] becomes a [DateTime] in
 /// UTC, also inside lists and maps.

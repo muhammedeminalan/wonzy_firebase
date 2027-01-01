@@ -7,8 +7,6 @@ import 'package:wonzy_firebase/firestore.dart';
 import '../support/club.dart';
 import '../support/firestore_stubs.dart';
 
-enum _Kind { sport, art }
-
 void main() {
   late FakeFirebaseFirestore db;
   late CollectionRef<String> things;
@@ -24,7 +22,6 @@ void main() {
     await db.doc('things/a').set({
       'size': 1,
       'tags': ['x', 'y'],
-      'kind': 'sport',
       'at': Timestamp(1, 5000),
       'address': {'city': 'Izmir'},
       'note': null,
@@ -32,7 +29,6 @@ void main() {
     await db.doc('things/b').set({
       'size': 2,
       'tags': ['y'],
-      'kind': 'art',
       'at': Timestamp(2, 0),
       'address': {'city': 'Ankara'},
       'note': 'n',
@@ -64,8 +60,6 @@ void main() {
           (f) => f['address.city'].isEqualTo('Izmir'),
           ['a'],
         ),
-        'an enum': ((f) => f['kind'].isEqualTo(_Kind.art), ['b']),
-        'a list of enums': ((f) => f['kind'].isIn(_Kind.values), ['a', 'b']),
         'a time with microseconds': (
           (f) => f['at'].isEqualTo(
             DateTime.fromMicrosecondsSinceEpoch(1000005, isUtc: true),
@@ -244,14 +238,12 @@ void main() {
             f['gone'].delete(),
             f['list'].arrayUnion([2, 3]),
             f['address.city'].set('Izmir'),
-            f['kind'].set(_Kind.art),
           ],
         ),
         {
           'n': 2.5,
           'list': [1, 2, 3],
           'address': {'city': 'Izmir'},
-          'kind': 'art',
         },
       );
       expect(
