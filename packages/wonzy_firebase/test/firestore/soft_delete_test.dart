@@ -10,11 +10,12 @@ import 'package:wonzy_firebase/src/firestore/meta_fields.dart'
     show MetaPayloads;
 import 'package:wonzy_firebase/src/firestore/write_payloads.dart';
 
-import '../support/firestore_stubs.dart' show StubCollection, StubDocument;
+import '../support/firestore_stubs.dart'
+    show ReadModel, StubCollection, StubDocument;
 
 void main() {
   const guard = FirestoreGuard(FireConfig());
-  const reader = FirestoreReader(guard);
+  final reader = FirestoreReader(guard);
   // Renamed on purpose: nothing may depend on the default names.
   final payloads = WritePayloads(
     MetaPayloads(

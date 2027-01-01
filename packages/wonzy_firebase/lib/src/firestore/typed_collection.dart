@@ -138,22 +138,48 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   /// [FirestoreErrorCode.timeout] when the connection is slow: that it is
   /// missing is not known.
   ///
-  /// Costs one read. With a [FireCache] a document in memory costs nothing,
-  /// unless [refresh] asks for a new read.
-  Future<FirestoreResult<T?>> get(String id, {bool refresh = false}) =>
-      _get(id, refresh: refresh, filter: _live);
+  /// Costs one read. With a [FireCache] a document in memory costs nothing.
+  ///
+  /// [policy] can say something else about the server and the cache. Calls for
+  /// one document at the same time share one read, except with
+  /// [ReadPolicy.serverOnly].
+  Future<FirestoreResult<T?>> get(
+    String id, {
+    ReadPolicy policy = ReadPolicy.serverFirst,
+  }) => _get(id, policy, _live);
 
   Future<FirestoreResult<T?>> _get(
-    String id, {
-    required bool refresh,
-    required DeletedFilter? filter,
-  }) async {
-    final snapshot = switch (_cache) {
-      null => await _fire._reader.getSnapshot(nativeReference, id),
-      final cache => await _fire._cacheFor(nativeReference.path, cache).load(
-        id,
-        () async {
-          final result = await _fire._reader.getSnapshot(nativeReference, id);
+    String id,
+    ReadPolicy policy,
+    DeletedFilter? filter,
+  ) async {
+    final snapshot = await _getSnapshot(id, policy);
+    return snapshot.flatMap<T?>(
+      (snapshot) => _fire._reader.parseDocument(
+        docFrom(snapshot),
+        _fromDoc,
+        filter: filter,
+      ),
+    );
+  }
+
+  Future<FirestoreResult<DocumentSnapshot<Json>>> _getSnapshot(
+    String id,
+    ReadPolicy policy,
+  ) async {
+    Future<FirestoreResult<DocumentSnapshot<Json>>> read(ReadPolicy policy) =>
+        _fire._reader.getSnapshot(nativeReference, id, policy: policy);
+
+    if (_cache == null) return read(policy);
+    final memory = _fire._cacheFor(nativeReference.path, _cache);
+    switch (policy) {
+      case ReadPolicy.cacheFirst || ReadPolicy.cacheOnly:
+        if (memory.peek(id) case final kept?) return FireSuccess(kept);
+        // The cache of the SDK may be older than the memory allows.
+        return read(policy);
+      case ReadPolicy.serverFirst || ReadPolicy.serverOnly:
+        return memory.load(id, () async {
+          final result = await read(policy);
           final metadata = result.dataOrNull?.metadata;
           return (
             result: result,
@@ -163,17 +189,8 @@ base class TypedCollection<T extends Object, F extends TypedFields>
                 !metadata.isFromCache &&
                 !metadata.hasPendingWrites,
           );
-        },
-        forceRefresh: refresh,
-      ),
-    };
-    return snapshot.flatMap<T?>(
-      (snapshot) => _fire._reader.parseDocument(
-        docFrom(snapshot),
-        _fromDoc,
-        filter: filter,
-      ),
-    );
+        }, forceRefresh: policy == ReadPolicy.serverOnly);
+    }
   }
 
   /// Returns the document [id] now, and again after every change. `null` when
@@ -293,9 +310,9 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
   @override
   Future<FirestoreResult<T?>> get(
     String id, {
-    bool refresh = false,
+    ReadPolicy policy = ReadPolicy.serverFirst,
     bool includeDeleted = false,
-  }) => _get(id, refresh: refresh, filter: includeDeleted ? null : _live);
+  }) => _get(id, policy, includeDeleted ? null : _live);
 
   /// Returns the document [id] now, and again after every change. `null` when
   /// it does not exist, or is soft deleted and [includeDeleted] is `false`.

@@ -20,8 +20,8 @@ String _id(FireDoc doc) => doc.id;
 
 void main() {
   const limit = 3;
-  const reader = FirestoreReader(
-    FirestoreGuard(FireConfig(retry: RetryPolicy.none)),
+  final reader = FirestoreReader(
+    const FirestoreGuard(FireConfig(retry: RetryPolicy.none)),
   );
 
   List<String> names(int count) => [for (var i = 0; i < count; i++) 'd$i'];
@@ -71,10 +71,16 @@ void main() {
     StubQuery query, {
     PageCursor? after,
     PageProbe probe = PageProbe.lookahead,
-    FirestoreReader by = reader,
+    FirestoreReader? by,
     FromDoc<String> fromDoc = _id,
     int limit = limit,
-  }) => by.getPage(query, fromDoc, limit: limit, probe: probe, after: after);
+  }) => (by ?? reader).getPage(
+    query,
+    fromDoc,
+    limit: limit,
+    probe: probe,
+    after: after,
+  );
 
   StubQuery answers(List<String> ids, {bool isFromCache = false}) => StubQuery(
     onGet: (_) async => StubQuerySnapshot([

@@ -104,8 +104,14 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   ///
   /// One document that does not fit the model fails the whole list with
   /// [FirestoreErrorCode.parse] and its path.
-  Future<FirestoreResult<List<T>>> getList() =>
-      _withNative((query) => _fire._reader.getList(query, _fromDoc));
+  ///
+  /// [policy] can say something else about the cache. Calls of an equal query
+  /// at the same time share one read, except with [ReadPolicy.serverOnly].
+  Future<FirestoreResult<List<T>>> getList({
+    ReadPolicy policy = ReadPolicy.serverFirst,
+  }) => _withNative(
+    (query) => _fire._reader.getList(query, _fromDoc, policy: policy),
+  );
 
   /// Reads a part of the documents.
   ///

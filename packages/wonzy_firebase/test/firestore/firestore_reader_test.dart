@@ -13,9 +13,9 @@ import '../support/firestore_stubs.dart';
 String _name(FireDoc doc) => doc.data['name']! as String;
 
 void main() {
-  const reader = FirestoreReader(FirestoreGuard(FireConfig()));
-  const oneTry = FirestoreReader(
-    FirestoreGuard(FireConfig(retry: RetryPolicy.none)),
+  final reader = FirestoreReader(const FirestoreGuard(FireConfig()));
+  final oneTry = FirestoreReader(
+    const FirestoreGuard(FireConfig(retry: RetryPolicy.none)),
   );
 
   group('getDocument', () {

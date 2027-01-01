@@ -40,15 +40,21 @@ void main() {
     expect(await nameFrom(clubs), 'second');
   });
 
-  test('a document in memory is used again, unless refresh is true', () async {
-    final clubs = clubsWith(const FireCache());
-    await clubs.get('a');
-    await rename('second');
+  test(
+    'a document in memory is used again, unless the policy is serverOnly',
+    () async {
+      final clubs = clubsWith(const FireCache());
+      await clubs.get('a');
+      await rename('second');
 
-    expect(await nameFrom(clubs), 'first');
-    expect((await clubs.get('a', refresh: true)).dataOrNull?.name, 'second');
-    expect(await nameFrom(clubs), 'second');
-  });
+      expect(await nameFrom(clubs), 'first');
+      expect(
+        (await clubs.get('a', policy: ReadPolicy.serverOnly)).dataOrNull?.name,
+        'second',
+      );
+      expect(await nameFrom(clubs), 'second');
+    },
+  );
 
   test('two collection objects with equal settings share it', () async {
     await clubsWith(const FireCache()).get('a');
@@ -168,7 +174,10 @@ void main() {
     await posts.get('b');
     await db.doc('clubs/a/posts/b').update({'name': 'second'});
     expect((await posts.get('b')).dataOrNull?.name, 'first');
-    expect((await posts.get('b', refresh: true)).dataOrNull?.name, 'second');
+    expect(
+      (await posts.get('b', policy: ReadPolicy.serverOnly)).dataOrNull?.name,
+      'second',
+    );
 
     await posts.update('b', (f) => [f['name'].set('third')]);
 

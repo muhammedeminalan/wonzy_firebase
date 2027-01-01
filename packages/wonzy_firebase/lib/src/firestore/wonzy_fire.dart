@@ -18,6 +18,7 @@ import 'package:wonzy_firebase/src/firestore/firestore_reader.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_watcher.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_writer.dart';
 import 'package:wonzy_firebase/src/firestore/meta_fields.dart';
+import 'package:wonzy_firebase/src/firestore/read_policy.dart';
 import 'package:wonzy_firebase/src/firestore/transaction_runner.dart';
 import 'package:wonzy_firebase/src/firestore/write_payloads.dart';
 import 'package:wonzy_firebase/src/firestore/write_receipt.dart';
@@ -151,7 +152,7 @@ final class WonzyFire {
   ///
   /// A transaction needs the server: offline it fails. After
   /// [FirestoreErrorCode.timeout] it may still be applied, so read again what
-  /// it was about, with `refresh` when the collection has a [FireCache].
+  /// it was about, with [ReadPolicy.serverOnly].
   ///
   /// Throws a [StateError] when [body] reads after a write, or uses the
   /// transaction after it has ended.
@@ -165,7 +166,10 @@ final class WonzyFire {
   ).run((scope) => body(FireTransaction._(this, scope)));
 
   /// Forgets every document in memory. Call it when the user signs out.
+  ///
+  /// Reads that are running are not shared with later ones either.
   void clearCache() {
+    _reader.forgetRunning();
     for (final cache in _caches.values.expand((caches) => caches.values)) {
       cache.clear(); // Reads that are running must not store their result.
     }
@@ -180,6 +184,7 @@ final class WonzyFire {
       );
 
   void _onWrite(String path) {
+    _reader.forgetRunning();
     final slash = path.lastIndexOf('/');
     final caches = _caches[path.substring(0, slash)];
     if (caches == null) return;
