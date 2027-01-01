@@ -19,12 +19,17 @@ void main() {
   });
 
   test('toString shows what is known', () {
-    expect(
-      '${const FirestoreError(FirestoreErrorCode.timeout)}',
-      'FirestoreError(timeout)',
+    const short = FirestoreError(FirestoreErrorCode.timeout);
+    const long = FirestoreError(
+      FirestoreErrorCode.parse,
+      path: 'clubs/a',
+      reason: 1,
+      message: 'bad',
     );
+
+    expect('$short', 'FirestoreError(timeout)');
     expect(
-      '${const FirestoreError(FirestoreErrorCode.parse, path: 'clubs/a', reason: 1, message: 'bad')}',
+      '$long',
       'FirestoreError(parse, path: clubs/a, reason: 1, message: bad)',
     );
     expect('${const TransactionAbort('full')}', 'TransactionAbort(full)');
