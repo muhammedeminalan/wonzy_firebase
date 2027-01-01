@@ -492,7 +492,7 @@ What is marked `@experimental` can change in a minor version.
 
 Flutter için Cloud Firestore: exception yerine tipli sonuçlar, soft delete, sayfalama ve kuyruktaki yazmayı
 onaylanmış yazmadan ayıran bir API. Auth, Storage, Functions ve Remote Config de pakette. Koleksiyonlar
-sınıflarınızdan üretilir ya da elle yazılır. Bu erken bir sürüm: API 1.0'dan önce değişebilir.
+sınıflarınızdan üretilir ya da elle yazılır. API kararlı.
 
 Bu bölüm kısa bir özet. **[Türkçe sayfanın tamamı](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.tr.md)**
 sorguları, yazmaları, hataları, sınırları ve bütün rehberleri anlatıyor.
