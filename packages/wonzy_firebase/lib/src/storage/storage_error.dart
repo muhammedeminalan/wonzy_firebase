@@ -20,7 +20,9 @@ enum StorageErrorCode {
 
   /// The server cannot be reached.
   ///
-  /// The SDK has tried again by itself until its retry time was over.
+  /// The SDK has tried again by itself before, in most cases: `WonzyStorage`
+  /// says when. Windows does not tell this from other errors and returns
+  /// [unknown].
   unavailable,
 
   /// The call was cancelled.

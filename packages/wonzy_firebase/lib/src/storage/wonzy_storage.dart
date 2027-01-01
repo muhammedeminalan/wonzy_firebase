@@ -26,16 +26,21 @@ import 'package:wonzy_firebase/src/storage/storage_upload.dart';
 /// [StorageErrorCode.invalidArgument].
 ///
 /// There are no timeouts and no retries here, because the SDK has its own.
-/// Without a connection it tries an upload or a download again for 10 minutes
-/// and every other call for 2 minutes. Then the call fails with
+/// Without a connection it tries an upload or a download again for about 10
+/// minutes and every other call for about 2 minutes. Then the call fails with
 /// [StorageErrorCode.unavailable]. Nothing is queued for the next start of the
-/// app. To wait less, change the SDK:
+/// app. To wait less, change the SDK before the first call:
 ///
 /// ```dart
 /// FirebaseStorage.instance
 ///   ..setMaxUploadRetryTime(const Duration(minutes: 1))
 ///   ..setMaxOperationRetryTime(const Duration(seconds: 10));
 /// ```
+///
+/// Two platforms differ. iOS and macOS do not try again when the device is
+/// online and only the server cannot be found. On Windows, up to
+/// firebase_storage 14.2.0, a call without a connection fails at once with
+/// [StorageErrorCode.unknown], and the setters above do nothing.
 final class WonzyStorage {
   /// Uses the bucket of a [FirebaseStorage].
   const WonzyStorage(this._storage);
