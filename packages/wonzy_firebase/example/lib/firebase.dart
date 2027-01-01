@@ -9,7 +9,9 @@ import 'package:firebase_core/firebase_core.dart';
 Future<FirebaseFirestore> connectToEmulator() async {
   await Firebase.initializeApp(
     options: const FirebaseOptions(
-      apiKey: 'demo',
+      // Not a key. The SDK of Apple platforms stops the app when it does not
+      // start with an A or does not have 39 characters.
+      apiKey: 'A-key-that-opens-nothing-at-all-0000000',
       appId: '1:123456789012:ios:abcdef0123456789abcdef',
       messagingSenderId: '123456789012',
       projectId: 'demo-wonzy-firebase',
