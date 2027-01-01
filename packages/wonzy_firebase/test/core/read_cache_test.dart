@@ -231,4 +231,187 @@ void main() {
       expect(await load('a', 2), const FireSuccess<int?, TestError>(1));
     });
   });
+
+  group('a read that was overtaken', () {
+    test('by invalidate returns its result but does not store it', () async {
+      final old = _Read();
+      final result = cache.load('a', old.call);
+      cache.invalidate('a');
+      old.succeed(1);
+
+      expect(await result, const FireSuccess<int?, TestError>(1));
+      expect(await isKept('a'), isFalse);
+    });
+
+    test('by clear returns its result but does not store it', () async {
+      final old = _Read();
+      final result = cache.load('a', old.call);
+      cache.clear();
+      old.succeed(1);
+
+      expect(await result, const FireSuccess<int?, TestError>(1));
+      expect(await isKept('a'), isFalse);
+    });
+
+    for (final (name, overtake) in [
+      ('invalidate', () => cache.invalidate('a')),
+      ('clear', () => cache.clear()),
+    ]) {
+      test('by $name is not joined, whichever read ends first', () async {
+        for (final isOldFirst in [true, false]) {
+          cache = createCache();
+          final old = _Read();
+          final fresh = _Read();
+          final oldResult = cache.load('a', old.call);
+          overtake();
+          final freshResult = cache.load('a', fresh.call);
+
+          if (isOldFirst) {
+            old.succeed(1);
+            expect(await oldResult, const FireSuccess<int?, TestError>(1));
+            // The end of the old read must not hide the new one.
+            final joined = load('a', 3);
+            fresh.succeed(2);
+            expect(await joined, const FireSuccess<int?, TestError>(2));
+          } else {
+            fresh.succeed(2);
+            await freshResult;
+            old.succeed(1);
+            await oldResult;
+          }
+
+          expect(await freshResult, const FireSuccess<int?, TestError>(2));
+          expect(await load('a', 4), const FireSuccess<int?, TestError>(2));
+        }
+      });
+    }
+
+    test('by a newer read does not replace the newer value', () async {
+      final old = _Read();
+      final oldResult = cache.load('a', old.call);
+      await load('a', 2, forceRefresh: true);
+      old.succeed(1);
+
+      expect(await oldResult, const FireSuccess<int?, TestError>(1));
+      expect(await load('a', 3), const FireSuccess<int?, TestError>(2));
+    });
+
+    test('by a newer read is not joined when the newer value ends', () async {
+      final old = _Read();
+      final oldResult = cache.load('a', old.call);
+      await load('a', 2, forceRefresh: true);
+      now = now.add(_ttl);
+
+      expect(await load('a', 3), const FireSuccess<int?, TestError>(3));
+      old.succeed(1);
+      await oldResult;
+    });
+  });
+
+  group('a read that was not overtaken stores its result', () {
+    test('when a newer read of the key is still running', () async {
+      final old = _Read();
+      final fresh = _Read();
+      final oldResult = cache.load('a', old.call);
+      final freshResult = cache.load('a', fresh.call, forceRefresh: true);
+
+      old.succeed(1);
+      await oldResult;
+      expect(await load('a', 3), const FireSuccess<int?, TestError>(1));
+
+      fresh.succeed(2);
+      await freshResult;
+      expect(await load('a', 3), const FireSuccess<int?, TestError>(2));
+    });
+
+    test('when a newer read of the key stored nothing', () async {
+      final old = _Read();
+      final oldResult = cache.load('a', old.call);
+      await cache.load('a', (_Read()..fail()).call, forceRefresh: true);
+      old.succeed(1);
+      await oldResult;
+
+      expect(await load('a', 2), const FireSuccess<int?, TestError>(1));
+    });
+
+    test('when another key was invalidated', () async {
+      await load('b', 1);
+      final read = _Read();
+      final result = cache.load('a', read.call);
+      cache.invalidate('b');
+      read.succeed(1);
+      await result;
+
+      expect(await isKept('a'), isTrue);
+      expect(await isKept('b'), isFalse);
+    });
+  });
+
+  test('invalidate and clear drop kept values', () async {
+    await load('a', 1);
+    await load('b', 2);
+
+    cache.invalidate('a');
+    expect(await isKept('a'), isFalse);
+    expect(await isKept('b'), isTrue);
+
+    cache.clear();
+    expect(await isKept('b'), isFalse);
+  });
+
+  // An error that nobody handles would fail these tests.
+  group('a read that throws', () {
+    Future<CacheLoad<int?, TestError>> throwAtOnce() =>
+        throw StateError('broken');
+    Future<CacheLoad<int?, TestError>> throwLater() async =>
+        throw StateError('broken');
+
+    for (final (name, fetch) in [
+      ('at once', throwAtOnce),
+      ('later', throwLater),
+    ]) {
+      test('$name gives the error to its caller and is over', () async {
+        await expectLater(cache.load('a', fetch), throwsStateError);
+
+        expect(await load('a', 1), const FireSuccess<int?, TestError>(1));
+        await expectLater(
+          cache.load('a', fetch, forceRefresh: true),
+          throwsStateError,
+        );
+        expect(await load('a', 2), const FireSuccess<int?, TestError>(1));
+      });
+    }
+
+    test('gives the error to every call that joined', () async {
+      final gate = Completer<void>();
+      final results = [
+        cache.load('a', () async {
+          await gate.future;
+          throw StateError('broken');
+        }),
+        load('a', 1),
+      ];
+      gate.complete();
+
+      await Future.wait([
+        for (final result in results) expectLater(result, throwsStateError),
+      ]);
+      await pumpEventQueue();
+    });
+
+    test('gives the error to its caller after invalidate', () async {
+      final gate = Completer<void>();
+      final result = cache.load('a', () async {
+        await gate.future;
+        throw StateError('broken');
+      });
+      cache.invalidate('a');
+      final fresh = load('a', 1);
+      gate.complete();
+
+      await expectLater(result, throwsStateError);
+      expect(await fresh, const FireSuccess<int?, TestError>(1));
+      expect(await isKept('a'), isTrue);
+    });
+  });
 }
