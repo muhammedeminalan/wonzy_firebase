@@ -9,7 +9,7 @@ String emitCollection(ModelSpec model, CollectionSpec collection) {
   final ids = path.parentIds;
   final parent = softDelete ? 'TypedSoftDeleteCollection' : 'TypedCollection';
   final required = ids.map((id) => 'required String $id').toList();
-  final entries = ids.map((id) => '${dartString(id)}: $id').join(', ');
+  final entries = ids.map((id) => "'$id': $id").join(', ');
   final idsArgument = ids.isEmpty ? '' : 'ids: {$entries},';
   final throws = ids.isEmpty
       ? ''
