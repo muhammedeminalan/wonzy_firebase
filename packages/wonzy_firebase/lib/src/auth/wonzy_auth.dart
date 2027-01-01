@@ -358,6 +358,9 @@ final class WonzyAuth {
   /// Fails with [AuthErrorCode.invalidCredentials] for a wrong password, and
   /// for every other address, whether somebody has an account with it or not.
   /// Needs the network.
+  ///
+  /// Windows needs `firebase_auth` 6.7.0. Before it, the SDK never answers
+  /// after a right password, and this fails with [AuthErrorCode.timeout].
   Future<AuthResult<void>> reauthenticateWithCredential(
     FireCredential credential,
   ) async {
