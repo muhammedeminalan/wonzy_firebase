@@ -1,0 +1,8 @@
+# Applies to every package. It already turns on strict-casts, strict-inference,
+# strict-raw-types and public_member_api_docs.
+include: package:very_good_analysis/analysis_options.yaml
+
+formatter:
+  # The default. The lint package says "preserve", but published packages are checked
+  # by pub.dev without this file, and kept commas would fail there.
+  trailing_commas: automate

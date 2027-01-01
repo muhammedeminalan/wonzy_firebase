@@ -37,6 +37,13 @@ coverage() {
     }' "$1/coverage/lcov.info"
 }
 
+# True when lib/ has more than comments, `library;`, imports and exports. Without code
+# there is no coverage data, which would otherwise count as a failure.
+has_code() {
+  grep -rqvE --include='*.dart' \
+    '^[[:space:]]*(//.*|library;|(import|export) .*;)?$' "$1/lib"
+}
+
 pure_dart_tests() {
   dart test --coverage=coverage &&
     dart run coverage:format_coverage --lcov --in=coverage \
@@ -62,7 +69,9 @@ for package in packages/*/; do
     else
       step "test $package" in_package "$package" pure_dart_tests
     fi
-    step "coverage $package" coverage "$package"
+    if has_code "$package"; then
+      step "coverage $package" coverage "$package"
+    fi
   fi
 
   if [ "$MODE" = "--release" ]; then

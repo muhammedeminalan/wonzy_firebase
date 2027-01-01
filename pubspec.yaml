@@ -1,0 +1,12 @@
+name: wonzy_firebase_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+workspace:
+  - packages/wonzy_firebase
+  - packages/wonzy_firebase_generator
+
+dev_dependencies:
+  very_good_analysis: ^10.1.0

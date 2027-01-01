@@ -2,6 +2,7 @@
 build/
 coverage/
 pubspec_overrides.yaml
+pubspec.lock
 
 .idea/
 *.iml
