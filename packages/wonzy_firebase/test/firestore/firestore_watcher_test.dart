@@ -123,9 +123,10 @@ void main() {
         events.add(StubDocumentSnapshot(null, isFromCache: true));
         async.flushMicrotasks();
         unawaited(subscription.cancel());
-        async.flushMicrotasks();
 
         expect(async.pendingTimers, isEmpty);
+        // Nobody can wait for the first one outside of this fake time.
+        subscription = const Stream<Object?>.empty().listen(null);
       });
     });
 
