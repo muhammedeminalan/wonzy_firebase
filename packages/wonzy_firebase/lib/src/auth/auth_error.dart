@@ -66,6 +66,10 @@ enum AuthErrorCode {
   ///   if (proof.isSuccess) await auth.deleteAccount();
   /// }
   /// ```
+  ///
+  /// When the account has a second factor, the proof fails with
+  /// [secondFactorRequired]. Go on like after a sign-in, see
+  /// [SecondFactorChallenge], and repeat the call after that.
   requiresRecentLogin,
 
   /// Nobody is signed in, or the session has ended. Show the sign-in screen.
@@ -164,9 +168,13 @@ final class AuthError implements FireError {
 
   /// What is needed to go on after [AuthErrorCode.secondFactorRequired].
   ///
-  /// `null` for every other code, and after `reauthenticateWithProvider` on the
-  /// web, where the SDK does not pass it on. Use another way to reauthenticate
-  /// there.
+  /// `null` for every other code, and in two cases where the SDK loses it:
+  ///
+  /// - After `reauthenticateWithProvider` on the web. Use another way to
+  ///   reauthenticate there.
+  /// - After `signInWithProvider` on iOS, for every provider but Apple. Even
+  ///   the code is [AuthErrorCode.unknown] then. Use `signInWithCredential`
+  ///   there, with a token from the plugin of the provider.
   final SecondFactorChallenge? secondFactor;
 
   @override

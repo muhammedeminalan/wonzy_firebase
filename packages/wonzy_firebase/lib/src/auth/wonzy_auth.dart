@@ -228,7 +228,9 @@ final class WonzyAuth {
   /// step only, because the SDK does not accept its credential here.
   ///
   /// [resend], the platforms, the time limit and the failures are those of
-  /// [verifyPhoneNumber]. Needs the network, and an SMS can cost money.
+  /// [verifyPhoneNumber]. Also fails with [AuthErrorCode.unknown] when Android
+  /// verifies the number without an SMS, which the SDK does not accept here:
+  /// offer another factor then. Needs the network, and an SMS can cost money.
   Future<AuthResult<PhoneVerification>> sendSecondFactorCode(
     SecondFactorChallenge challenge, {
     required PhoneSecondFactor factor,
