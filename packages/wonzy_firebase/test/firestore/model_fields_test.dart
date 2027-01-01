@@ -76,6 +76,14 @@ void main() {
     });
   }
 
+  test('an item null stays null in a whole list', () {
+    final numbers = ListFieldRef<int?, List<int?>>(const [
+      'numbers',
+    ], encodeItem: (item) => -item!);
+
+    expect('${numbers.isEqualTo([1, null])}', 'numbers isEqualTo [-1, null]');
+  });
+
   test('a whole list is converted too', () {
     // fake_cloud_firestore cannot compare lists.
     expect(
