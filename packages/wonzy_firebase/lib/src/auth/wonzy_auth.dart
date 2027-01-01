@@ -65,6 +65,121 @@ final class WonzyAuth {
     unawaited(controller.addStream(changes).whenComplete(controller.close));
   });
 
+  /// Creates an account with [email] and [password], and signs it in.
+  ///
+  /// Fails with [AuthErrorCode.invalidCredentials] when the address is taken,
+  /// with [AuthErrorCode.weakPassword] or with [AuthErrorCode.invalidEmail].
+  /// Needs the network.
+  ///
+  /// The code is the one of a wrong password, so that no message of the app
+  /// tells by accident who has an account: show the text from its doc comment.
+  /// That does not stop somebody who tries addresses by registering, because a
+  /// success says that the address was free. App Check and the quotas of
+  /// Firebase slow that down.
+  Future<AuthResult<FireUser>> registerWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    // Android answers an empty text with an error that says nothing.
+    if (email.isEmpty) return const FireFailure(_noEmail);
+    if (password.isEmpty) return const FireFailure(_noNewPassword);
+    return _signIn(
+      () => nativeAuth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      ),
+    );
+  }
+
+  /// Signs in with [email] and [password].
+  ///
+  /// Fails with [AuthErrorCode.invalidCredentials] for a wrong password and for
+  /// an unknown address alike, with [AuthErrorCode.userDisabled] or with
+  /// [AuthErrorCode.tooManyRequests]. Needs the network.
+  Future<AuthResult<FireUser>> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    if (email.isEmpty) return const FireFailure(_noEmail);
+    if (password.isEmpty) return const FireFailure(_noPassword);
+    return _signIn(
+      () => nativeAuth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      ),
+    );
+  }
+
+  /// Sends the signed-in user an email with a link that verifies the address.
+  ///
+  /// Nothing tells this device when the user opens the link: call [reload] when
+  /// the user says so, or when the app comes back to the front.
+  ///
+  /// Fails with [AuthErrorCode.tooManyRequests] when called too often, so let
+  /// the user wait before sending another one. Needs the network.
+  Future<AuthResult<void>> sendEmailVerification() =>
+      _withUser((user) => user.sendEmailVerification());
+
+  /// Asks the server for the current state of the signed-in user, for example
+  /// whether the address is verified by now.
+  ///
+  /// Security Rules read the id token instead, which keeps its old content for
+  /// up to an hour: call [getClaims] with `forceRefresh: true` as well when a
+  /// rule depends on the change. Needs the network.
+  Future<AuthResult<FireUser>> reload() async {
+    final reloaded = await _withUser((user) => user.reload());
+    return reloaded.flatMap(
+      (_) => switch (currentUser) {
+        final user? => FireSuccess(user),
+        null => const FireFailure(_nobody),
+      },
+    );
+  }
+
+  /// Sends an email with a link to choose a new password.
+  ///
+  /// Succeeds as well when there is no account with this address, whatever the
+  /// settings of the project. Show: "If there is an account with this address,
+  /// we have sent a link to it." Needs the network.
+  Future<AuthResult<void>> sendPasswordReset(String email) async {
+    if (email.isEmpty) return const FireFailure(_noEmail);
+    return _guard.run(
+      () => _ignoring(
+        'user-not-found',
+        () => nativeAuth.sendPasswordResetEmail(email: email),
+      ),
+    );
+  }
+
+  /// Gives the signed-in user a new password, and ends the other sessions.
+  ///
+  /// Fails with [AuthErrorCode.requiresRecentLogin] when the last sign-in is
+  /// too long ago, or with [AuthErrorCode.weakPassword]. Needs the network.
+  Future<AuthResult<void>> changePassword(String newPassword) async {
+    if (newPassword.isEmpty) return const FireFailure(_noNewPassword);
+    return _withUser((user) => user.updatePassword(newPassword));
+  }
+
+  /// Sends a link to [newEmail]. The address of the signed-in user changes when
+  /// the link is opened, and not before.
+  ///
+  /// Succeeds as well when the address belongs to another account; no email is
+  /// sent then. Show: "Open the link that we have sent to the new address." The
+  /// change ends every session, so the next call about the user can fail with
+  /// [AuthErrorCode.unauthenticated].
+  ///
+  /// Fails with [AuthErrorCode.requiresRecentLogin] when the last sign-in is
+  /// too long ago. Needs the network.
+  Future<AuthResult<void>> requestEmailChange(String newEmail) async {
+    if (newEmail.isEmpty) return const FireFailure(_noEmail);
+    return _withUser(
+      (user) => _ignoring(
+        'email-already-in-use',
+        () => user.verifyBeforeUpdateEmail(newEmail),
+      ),
+    );
+  }
+
   /// Ends the session on this device. Works offline.
   ///
   /// Succeeds when nobody is signed in. A guest cannot come back to the account
@@ -104,6 +219,23 @@ final class WonzyAuth {
         return AuthClaims(claims);
       });
 
+  Future<AuthResult<FireUser>> _signIn(
+    Future<UserCredential> Function() action,
+  ) => _guard.run(() async => _userOf(await action()));
+
+  /// Does for every project what email enumeration protection does: [code]
+  /// would say whether an account exists, so it is a success.
+  static Future<void> _ignoring(
+    String code,
+    Future<void> Function() action,
+  ) async {
+    try {
+      await action();
+    } on FirebaseAuthException catch (error) {
+      if (error.code != code) rethrow;
+    }
+  }
+
   /// Runs [action] with the signed-in user. Fails when there is none.
   Future<AuthResult<T>> _withUser<T>(
     Future<T> Function(User user) action,
@@ -117,6 +249,27 @@ final class WonzyAuth {
     AuthErrorCode.unauthenticated,
     message: 'Nobody is signed in.',
   );
+
+  static const _noEmail = AuthError(
+    AuthErrorCode.invalidEmail,
+    message: 'The email is empty.',
+  );
+
+  static const _noPassword = AuthError(
+    AuthErrorCode.invalidCredentials,
+    message: 'The password is empty.',
+  );
+
+  static const _noNewPassword = AuthError(
+    AuthErrorCode.weakPassword,
+    message: 'The password is empty.',
+  );
+
+  /// The SDK types the user as nullable for a redirect without a result, which
+  /// this package does not use.
+  static FireUser _userOf(UserCredential credential) =>
+      _fireUserOrNull(credential.user) ??
+      (throw StateError('The SDK signed in without a user.'));
 
   static FireUser? _fireUserOrNull(User? user) =>
       user == null ? null : fireUserOf(user);

@@ -14,9 +14,13 @@ class SdkScript {
   /// Whether the server never answers.
   bool hangs = false;
 
+  /// The server answers when this completes, and at once while it is `null`.
+  Future<void>? delay;
+
   Future<T> answer<T>(String call, T Function() value) async {
     calls.add(call);
     if (hangs) return Completer<T>().future;
+    if (delay case final delay?) await delay;
     if (error case final error?) {
       Error.throwWithStackTrace(error, StackTrace.current);
     }
@@ -49,6 +53,30 @@ class StubAuth extends Fake implements FirebaseAuth {
     return events().asBroadcastStream(onCancel: (sub) => sub.cancel());
   }
 
+  /// Who the next sign-in returns.
+  User? nextUser = StubUser();
+
+  Future<UserCredential> _signIn(String call) =>
+      script.answer(call, () => StubUserCredential(currentUser = nextUser));
+
+  @override
+  Future<UserCredential> createUserWithEmailAndPassword({
+    required String email,
+    required String password,
+  }) => _signIn('createUser $email $password');
+
+  @override
+  Future<UserCredential> signInWithEmailAndPassword({
+    required String email,
+    required String password,
+  }) => _signIn('signInWithEmail $email $password');
+
+  @override
+  Future<void> sendPasswordResetEmail({
+    required String email,
+    ActionCodeSettings? actionCodeSettings,
+  }) => script.answer('sendPasswordResetEmail $email', () {});
+
   @override
   Future<void> signOut() => script.answer('signOut', () => currentUser = null);
 }
@@ -73,6 +101,9 @@ class StubUser extends Fake implements User {
 
   /// What the token of this user says.
   final Map<String, Object?>? claims;
+
+  /// The SDK replaces its current user while it reloads.
+  void Function()? onReload;
 
   @override
   final String uid;
@@ -99,11 +130,36 @@ class StubUser extends Fake implements User {
   final List<UserInfo> providerData;
 
   @override
+  Future<void> reload() => script.answer('reload', () => onReload?.call());
+
+  @override
+  Future<void> sendEmailVerification([
+    ActionCodeSettings? actionCodeSettings,
+  ]) => script.answer('sendEmailVerification', () {});
+
+  @override
+  Future<void> updatePassword(String newPassword) =>
+      script.answer('updatePassword $newPassword', () {});
+
+  @override
+  Future<void> verifyBeforeUpdateEmail(
+    String newEmail, [
+    ActionCodeSettings? actionCodeSettings,
+  ]) => script.answer('verifyBeforeUpdateEmail $newEmail', () {});
+
+  @override
   Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) =>
       script.answer(
         'getIdTokenResult $forceRefresh',
         () => StubIdTokenResult(claims),
       );
+}
+
+class StubUserCredential extends Fake implements UserCredential {
+  StubUserCredential(this.user);
+
+  @override
+  final User? user;
 }
 
 class StubIdTokenResult extends Fake implements IdTokenResult {
