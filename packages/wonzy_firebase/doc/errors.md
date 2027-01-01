@@ -22,7 +22,9 @@ String textOf(FirestoreError error) => switch (error.code) {
 };
 ```
 
-`message` is for you, not for the user. It is in English and can have the path of a document.
+`message` is for you, not for the user. It is in English, and it can have the path of a document
+or a value, such as an address that your `fromDoc` could not read. So think about it before you
+send it to a service that collects errors: `code` and `stackTrace` have no data of a user.
 
 ## What the codes mean
 
@@ -75,6 +77,9 @@ the next Firebase project misses it. The command `firebase firestore:indexes` pr
 project has.
 
 The emulator does not need indexes, so it does not tell you about a missing one.
+
+`sum` and `average` need one too when there is a filter, and soft delete is a filter: the sum of
+`members` needs an index on `isDeleted` and `members`.
 
 A [collection group](https://firebase.google.com/docs/firestore/query-data/queries#collection-group-query)
 needs an index for every filter and order, also on a single field.

@@ -119,6 +119,41 @@ void main() {
       expect(lists.opened, hasLength(2));
     });
 
+    test('waits for the first page before it loads the next one', () async {
+      listen();
+      final more = pages.loadMore();
+      await pumpEventQueue();
+      expect(lists.listening, [2]);
+
+      lists.send(2);
+      await pumpEventQueue();
+      expect(lists.listening, [2, 4]);
+      lists.send(4);
+
+      expect(_short(await more), 4);
+      await pumpEventQueue();
+      expect(heard, [2, 4]);
+    });
+
+    test('has no next page when the first one fails or is all', () async {
+      for (final (send, outcome) in [
+        (() => lists.send(1, hasMore: false), 1),
+        (
+          () => lists.fail(FirestoreErrorCode.permissionDenied),
+          FirestoreErrorCode.permissionDenied,
+        ),
+      ]) {
+        final subscription = pages.stream.listen((_) {});
+        final more = pages.loadMore();
+        await pumpEventQueue();
+        send();
+
+        expect(_short(await more), outcome);
+        expect(lists.listening, [2]);
+        await subscription.cancel();
+      }
+    });
+
     test('does not load when there is no more', () async {
       listen();
       lists.send(1, hasMore: false);
@@ -364,6 +399,12 @@ void main() {
       expect(last!.items, ['b', 'c', 'new', 'd', 'e']);
       expect(last!.hasMore, isFalse);
       expect(calls.first.path, 'clubs');
+    });
+
+    test('a listener cannot change the list of the others', () async {
+      final list = (await clubs.watchPages().stream.first).dataOrNull!.items;
+
+      expect(list.clear, throwsUnsupportedError);
     });
 
     test('has pages of the given size', () async {

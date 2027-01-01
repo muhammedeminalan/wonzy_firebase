@@ -45,7 +45,9 @@ so you can send it to your analytics.
 | `update`, `set`, `softDelete` and other single writes | 0 |
 | `runTransaction` | 1 for each `get`, again when it is repeated |
 
-An answer of the local cache is free. Equal reads at the same time are one read.
+An answer of the local cache is free. Equal reads at the same time are one read, and so are equal
+streams on Android and Apple platforms. A query that compares two or more fields also pays for
+the [index entries](https://firebase.google.com/docs/firestore/pricing) it looks at.
 
 ## Read less
 
@@ -85,9 +87,9 @@ memory. A change of another device is not seen until then.
 final list = await clubs.getList(policy: ReadPolicy.cacheFirst);
 ```
 
-**Listen once.** Every listener pays for its own documents. With `FireBuilder`, a rebuild with
-an equal query does not start again. With a `StreamBuilder`, make the stream in `initState`, and
-not in `build`.
+**Listen once.** A stream that stops and starts again can pay for all its documents again. With
+`FireBuilder`, a rebuild with an equal query goes on listening. With a `StreamBuilder`, make the
+stream in `initState`, and not in `build`.
 
 **Use pages for a long live list with care.** Five pages of 20 with `watchPages` cost
 20 + 40 + 60 + 80 + 100 = 300 reads, and with `getPage` 100. Live data for the first page and

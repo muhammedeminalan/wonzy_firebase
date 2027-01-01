@@ -42,6 +42,9 @@ enum FirestoreErrorCode {
   ///   `where((c) => c.city.isEqualTo('Izmir')).orderBy((c) => c.name...)`.
   ///   Filters with `isEqualTo` only do not. In a collection with soft delete,
   ///   the field `isDeleted` is always one of them.
+  /// - `sum` and `average` with any filter: on the fields of the filter and the
+  ///   field that they add up. In a collection with soft delete that is always
+  ///   the case.
   /// - Every filter and order of a collection group, also on a single field.
   ///   The index has the scope "collection group".
   ///
@@ -105,7 +108,10 @@ final class FirestoreError implements FireError, Exception {
   /// How many documents a write to all documents of a query had changed before
   /// it failed. `null` for everything else.
   ///
-  /// These changes stay. Run the same call again to do the rest.
+  /// These changes stay, and nothing tells which documents have them. Run the
+  /// call again when it does no harm to change a document twice, as with `set`,
+  /// or when its filter leaves out what is done. An `increment` would be added
+  /// twice.
   final int? writtenCount;
 
   @override

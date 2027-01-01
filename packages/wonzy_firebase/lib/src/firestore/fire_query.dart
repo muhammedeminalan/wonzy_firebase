@@ -188,7 +188,8 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// Adds up the numbers in [field] of every document that matches.
   ///
   /// A document without a number there counts as 0. Costs the same as [count],
-  /// and needs the server as well.
+  /// and needs the server as well. With a filter, as soft delete always has
+  /// one, it needs an index that includes [field].
   ///
   /// The result is a `double` also for a field with an `int`, because the SDK
   /// has no other. It is exact up to 2^53.
@@ -209,7 +210,8 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// The mean of the numbers in [field] of every document that matches.
   ///
   /// Documents without a number there are left out. With none left, the result
-  /// is `null`. Costs the same as [count], and needs the server as well.
+  /// is `null`. Costs the same as [count], and needs the server and the same
+  /// index as [sum].
   Future<FirestoreResult<double?>> average(
     FieldRef<num?> Function(F fields) field,
   ) => _withNative(
@@ -255,7 +257,8 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// [FirestoreErrorCode.unavailable], and the answer follows when it comes.
   ///
   /// Costs a read for each document at the start and for each change. Nothing
-  /// is read before somebody listens, and every listener counts.
+  /// is read before somebody listens. Every listener counts, unless the SDK
+  /// already listens to an equal query.
   Stream<FirestoreResult<List<T>>> watchList() {
     try {
       return _fire._watcher.watchList(
@@ -343,8 +346,10 @@ base class FireQuery<T extends Object, F extends TypedFields> {
 
   /// Deletes every document that matches for good. This cannot be undone.
   ///
-  /// Without a condition this empties the collection. Documents in collections
-  /// below the deleted ones stay.
+  /// Without a condition these are all documents of the collection. With soft
+  /// delete the query does not find those in the trash, and those without the
+  /// field `isDeleted`: `collection.includeDeleted().hardDeleteAll()` finds
+  /// them all. Documents in collections below the deleted ones stay.
   ///
   /// It works and fails as [updateAll] does, and a document that somebody else
   /// deletes meanwhile is fine.

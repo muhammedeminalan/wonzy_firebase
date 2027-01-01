@@ -299,6 +299,22 @@ void main() {
       await answerAll();
     });
 
+    test('a read does not join one that started before serverOnly', () async {
+      final old = clubs.get('a');
+      await pumpEventQueue();
+      final newest = clubs.get('a', policy: ReadPolicy.serverOnly);
+      await pumpEventQueue();
+      reads.last.complete();
+      await newest;
+
+      unawaited(clubs.get('a'));
+      await pumpEventQueue();
+      expect(reads, hasLength(3));
+      reads.first.complete();
+      reads.last.complete();
+      await old;
+    });
+
     test('a read after a write does not join one from before', () async {
       unawaited(clubs.get('a'));
       await pumpEventQueue();

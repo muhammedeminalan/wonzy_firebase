@@ -125,6 +125,7 @@ final class TransactionRunner {
         reads: reads,
         isLocal: false,
       ),
+      factsOfFailure: () => (documentCount: 0, reads: reads, isLocal: false),
     );
     // After a timeout the body can still be running, and the SDK can start it
     // again. Neither must write now.

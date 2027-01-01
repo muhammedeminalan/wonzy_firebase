@@ -127,6 +127,17 @@ void main() {
       ]);
     });
 
+    test('a transaction that is stopped still counts its reads', () async {
+      await fire.runTransaction((transaction) async {
+        await posts.inTransaction(transaction).get('a');
+        throw const TransactionAbort('full');
+      });
+
+      expect(told(), [
+        'transaction, 0 documents, 1 reads, failed: abortedByCaller)',
+      ]);
+    });
+
     test('a transaction counts its reads and its writes', () async {
       await fire.runTransaction((transaction) async {
         final scope = posts.inTransaction(transaction);

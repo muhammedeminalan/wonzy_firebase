@@ -12,11 +12,12 @@ final class SharedCalls<K, V> {
       return await started;
     } finally {
       // After clear, a later call can be running for the same key.
-      if (identical(_running[key], started)) _forget(key);
+      if (identical(_running[key], started)) forget(key);
     }
   }
 
-  void _forget(K key) => unawaited(_running.remove(key));
+  /// Nobody joins the call that is running for [key] any more.
+  void forget(K key) => unawaited(_running.remove(key));
 
   /// Nobody joins the calls that are running any more.
   ///
