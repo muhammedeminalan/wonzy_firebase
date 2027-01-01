@@ -19,7 +19,9 @@ class Club {
 }
 ''');
 
-    expect(output, r'''
+    expect(
+      output,
+      startsWith(r'''
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
 part of 'club.dart';
@@ -42,7 +44,8 @@ Map<String, Object?> _$ClubToMap(Club $model) => {
   'name': $model.name,
   'memberCount': $model.memberCount,
 };
-''');
+'''),
+    );
   });
 
   test('a document that is only an id', () async {
@@ -53,7 +56,7 @@ class Follower { const Follower(this.id); final String id; }
 
     expect(
       output,
-      endsWith(r'''
+      contains(r'''
 @wonzyCodegenV1
 Follower _$FollowerFromDoc(FireDoc $doc) {
   return Follower($doc.id);
@@ -76,7 +79,7 @@ class Address {
 
     expect(
       output,
-      endsWith(r'''
+      contains(r'''
 @wonzyCodegenV1
 Address _$AddressFromMap(Map<String, Object?> $map, [FireValueReader? $place]) {
   final $fields = FireMapReader('Address', $map, $place);
@@ -167,7 +170,7 @@ class A { const A(this.b); final B b; }
   });
 
   group('the output compiles for', () {
-    for (final shown in ['Place', 'Place, PlaceFireModel']) {
+    for (final shown in ['Place', 'Place, PlaceFireModel, PlaceFieldRef']) {
       test('nested models of a library that shows $shown', () async {
         const place = '''
 import 'package:wonzy_firebase/wonzy_firebase.dart';

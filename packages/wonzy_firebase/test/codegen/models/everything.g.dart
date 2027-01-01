@@ -103,6 +103,106 @@ extension EverythingFireModel on Everything {
   Map<String, Object?> toFireMap() => _$EverythingToMap(this);
 }
 
+/// The fields of [Everything] inside of a document.
+final class EverythingFieldRef<V extends Everything?> extends MapFieldRef<V> {
+  /// Creates a reference to the map at a path.
+  const EverythingFieldRef(super.segments) : super(encode: _encode);
+
+  static Object? _encode(Everything? $value) =>
+      $value == null ? null : _$EverythingToMap($value);
+
+  /// [Everything.text]
+  FieldRef<String> get text => FieldRef(pathOf('text'));
+
+  /// [Everything.count]
+  FieldRef<int> get count => FieldRef(pathOf('count'));
+
+  /// [Everything.ratio]
+  FieldRef<double> get ratio => FieldRef(pathOf('ratio'));
+
+  /// [Everything.amount]
+  FieldRef<num> get amount => FieldRef(pathOf('amount'));
+
+  /// [Everything.isOpen]
+  FieldRef<bool> get isOpen => FieldRef(pathOf('isOpen'));
+
+  /// [Everything.time]
+  FieldRef<DateTime> get time => FieldRef(pathOf('time'));
+
+  /// [Everything.point]
+  FieldRef<GeoPoint> get point => FieldRef(pathOf('point'));
+
+  /// [Everything.bytes]
+  FieldRef<Blob> get bytes => FieldRef(pathOf('bytes'));
+
+  /// [Everything.reference]
+  FieldRef<DocumentReference<Map<String, Object?>>> get reference =>
+      FieldRef(pathOf('reference'));
+
+  /// [Everything.color]
+  FieldRef<Color> get color =>
+      FieldRef(pathOf('color'), encode: ($value) => EnumName($value).name);
+
+  /// [Everything.city]
+  FieldRef<City> get city =>
+      FieldRef(pathOf('city'), encode: ($value) => EnumName($value).name);
+
+  /// [Everything.place]
+  p.PlaceFieldRef<p.Place> get place => p.PlaceFieldRef(pathOf('place'));
+
+  /// [Everything.texts]
+  ListFieldRef<String, List<String>> get texts => ListFieldRef(pathOf('texts'));
+
+  /// [Everything.numbers]
+  ListFieldRef<int, Set<int>> get numbers => ListFieldRef(pathOf('numbers'));
+
+  /// [Everything.scores]
+  FieldRef<Map<String, double>> get scores => FieldRef(pathOf('scores'));
+
+  /// [Everything.colors]
+  ListFieldRef<Color, List<Color>> get colors => ListFieldRef(
+    pathOf('colors'),
+    encodeItem: ($value) => EnumName($value).name,
+  );
+
+  /// [Everything.cities]
+  ListFieldRef<City, Set<City>> get cities => ListFieldRef(
+    pathOf('cities'),
+    encodeItem: ($value) => EnumName($value).name,
+  );
+
+  /// [Everything.palette]
+  FieldRef<Map<String, Color>> get palette => FieldRef(
+    pathOf('palette'),
+    encode: ($value) =>
+        $value.map(($key, $value) => MapEntry($key, EnumName($value).name)),
+  );
+
+  /// [Everything.places]
+  ListFieldRef<p.Place, List<p.Place>> get places => ListFieldRef(
+    pathOf('places'),
+    encodeItem: ($value) => p.PlaceFireModel($value).toFireMap(),
+  );
+
+  /// [Everything.deep]
+  FieldRef<Map<String, List<Map<String, Set<DateTime?>>?>>> get deep =>
+      FieldRef(
+        pathOf('deep'),
+        encode: ($value) => $value.map(
+          ($key, $value) => MapEntry(
+            $key,
+            $value
+                .map(
+                  ($value) => $value?.map(
+                    ($key, $value) => MapEntry($key, $value.toList()),
+                  ),
+                )
+                .toList(),
+          ),
+        ),
+      );
+}
+
 @wonzyCodegenV1
 Nothing _$NothingFromMap(Map<String, Object?> $map, [FireValueReader? $place]) {
   final $fields = FireMapReader('Nothing', $map, $place);
@@ -232,6 +332,93 @@ extension NothingFireModel on Nothing {
   Map<String, Object?> toFireMap() => _$NothingToMap(this);
 }
 
+/// The fields of [Nothing] inside of a document.
+final class NothingFieldRef<V extends Nothing?> extends MapFieldRef<V> {
+  /// Creates a reference to the map at a path.
+  const NothingFieldRef(super.segments) : super(encode: _encode);
+
+  static Object? _encode(Nothing? $value) =>
+      $value == null ? null : _$NothingToMap($value);
+
+  /// [Nothing.text]
+  FieldRef<String?> get text => FieldRef(pathOf('text'));
+
+  /// [Nothing.count]
+  FieldRef<int?> get count => FieldRef(pathOf('count'));
+
+  /// [Nothing.ratio]
+  FieldRef<double?> get ratio => FieldRef(pathOf('ratio'));
+
+  /// [Nothing.amount]
+  FieldRef<num?> get amount => FieldRef(pathOf('amount'));
+
+  /// [Nothing.isOpen]
+  FieldRef<bool?> get isOpen => FieldRef(pathOf('isOpen'));
+
+  /// [Nothing.time]
+  FieldRef<DateTime?> get time => FieldRef(pathOf('time'));
+
+  /// [Nothing.point]
+  FieldRef<GeoPoint?> get point => FieldRef(pathOf('point'));
+
+  /// [Nothing.bytes]
+  FieldRef<Blob?> get bytes => FieldRef(pathOf('bytes'));
+
+  /// [Nothing.reference]
+  FieldRef<DocumentReference<Map<String, Object?>>?> get reference =>
+      FieldRef(pathOf('reference'));
+
+  /// [Nothing.color]
+  FieldRef<Color?> get color =>
+      FieldRef(pathOf('color'), encode: ($value) => EnumName($value!).name);
+
+  /// [Nothing.city]
+  FieldRef<City?> get city =>
+      FieldRef(pathOf('city'), encode: ($value) => EnumName($value!).name);
+
+  /// [Nothing.place]
+  p.PlaceFieldRef<p.Place?> get place => p.PlaceFieldRef(pathOf('place'));
+
+  /// [Nothing.texts]
+  ListFieldRef<String?, List<String?>?> get texts =>
+      ListFieldRef(pathOf('texts'));
+
+  /// [Nothing.numbers]
+  ListFieldRef<int?, Set<int?>?> get numbers => ListFieldRef(pathOf('numbers'));
+
+  /// [Nothing.scores]
+  FieldRef<Map<String, double?>?> get scores => FieldRef(pathOf('scores'));
+
+  /// [Nothing.colors]
+  ListFieldRef<Color?, List<Color?>?> get colors => ListFieldRef(
+    pathOf('colors'),
+    encodeItem: ($value) => EnumName($value!).name,
+  );
+
+  /// [Nothing.cities]
+  ListFieldRef<City?, Set<City?>?> get cities => ListFieldRef(
+    pathOf('cities'),
+    encodeItem: ($value) => EnumName($value!).name,
+  );
+
+  /// [Nothing.palette]
+  FieldRef<Map<String, Color?>?> get palette => FieldRef(
+    pathOf('palette'),
+    encode: ($value) => $value!.map(
+      ($key, $value) => MapEntry($key, switch ($value) {
+        final $value? => EnumName($value).name,
+        null => null,
+      }),
+    ),
+  );
+
+  /// [Nothing.places]
+  ListFieldRef<p.Place?, List<p.Place?>?> get places => ListFieldRef(
+    pathOf('places'),
+    encodeItem: ($value) => p.PlaceFireModel($value!).toFireMap(),
+  );
+}
+
 @wonzyCodegenV1
 Oddities _$OdditiesFromMap(
   Map<String, Object?> $map, [
@@ -275,6 +462,28 @@ extension OdditiesFireModel on Oddities {
   Map<String, Object?> toFireMap() => _$OdditiesToMap(this);
 }
 
+/// The fields of [Oddities] inside of a document.
+final class OdditiesFieldRef<V extends Oddities?> extends MapFieldRef<V> {
+  /// Creates a reference to the map at a path.
+  const OdditiesFieldRef(super.segments) : super(encode: _encode);
+
+  static Object? _encode(Oddities? $value) =>
+      $value == null ? null : _$OdditiesToMap($value);
+
+  /// [Oddities.price]
+  FieldRef<int?> get price => FieldRef(pathOf(r'price.in-$'));
+
+  /// [Oddities.level]
+  FieldRef<int> get level => FieldRef(pathOf('level'));
+
+  /// [Oddities.tags]
+  ListFieldRef<String, List<String>> get tags =>
+      ListFieldRef(pathOf("the owner's"));
+
+  /// [Oddities.limit]
+  FieldRef<int?> get limit => FieldRef(pathOf('limit'));
+}
+
 @wonzyCodegenV1
 Renamed _$RenamedFromMap(Map<String, Object?> $map, [FireValueReader? $place]) {
   final $fields = FireMapReader('Renamed', $map, $place);
@@ -302,4 +511,19 @@ extension RenamedFireModel on Renamed {
 
   /// The map that Firestore stores.
   Map<String, Object?> toFireMap() => _$RenamedToMap(this);
+}
+
+/// The fields of [Renamed] inside of a document.
+final class RenamedFieldRef<V extends Renamed?> extends MapFieldRef<V> {
+  /// Creates a reference to the map at a path.
+  const RenamedFieldRef(super.segments) : super(encode: _encode);
+
+  static Object? _encode(Renamed? $value) =>
+      $value == null ? null : _$RenamedToMap($value);
+
+  /// [Renamed.name]
+  FieldRef<String?> get name => FieldRef(pathOf('name'));
+
+  /// [Renamed.title]
+  FieldRef<String?> get title => FieldRef(pathOf('title'));
 }

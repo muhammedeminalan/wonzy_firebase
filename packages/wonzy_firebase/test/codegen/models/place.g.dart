@@ -37,3 +37,19 @@ extension PlaceFireModel on Place {
   /// The map that Firestore stores.
   Map<String, Object?> toFireMap() => _$PlaceToMap(this);
 }
+
+/// The fields of [Place] inside of a document.
+final class PlaceFieldRef<V extends Place?> extends MapFieldRef<V> {
+  /// Creates a reference to the map at a path.
+  const PlaceFieldRef(super.segments) : super(encode: _encode);
+
+  static Object? _encode(Place? $value) =>
+      $value == null ? null : _$PlaceToMap($value);
+
+  /// [Place.city]
+  FieldRef<String> get city => FieldRef(pathOf('city'));
+
+  /// [Place.zone]
+  FieldRef<Zone> get zone =>
+      FieldRef(pathOf('zone'), encode: ($value) => EnumName($value).name);
+}

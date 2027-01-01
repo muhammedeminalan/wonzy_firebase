@@ -1,5 +1,7 @@
 import 'package:test/test.dart';
 
+import 'package:wonzy_firebase_generator/src/specs.dart';
+
 import '../support/analysis.dart';
 
 /// Used as the types of fields.
@@ -62,6 +64,63 @@ $_types
 }
 
 void main() {
+  test('the code of a type has import prefixes and no dynamic', () async {
+    const codes = {
+      'String': 'String',
+      'DateTime?': 'DateTime?',
+      'List<int?>?': 'List<int?>?',
+      'Set<Color>': 'Set<Color>',
+      'Map<String, c.Blob?>': 'Map<String, c.Blob?>',
+      'c.GeoPoint': 'c.GeoPoint',
+      'c.DocumentReference': 'c.DocumentReference<Object?>',
+      'c.DocumentReference<Map<String, dynamic>>?':
+          'c.DocumentReference<Map<String, Object?>>?',
+      'Setting<Object?>': 'Setting<Object?>',
+      'Setting<dynamic>': 'Setting<Object?>',
+      'Range<num>': 'Range<num>',
+      'Address?': 'Address?',
+    };
+    for (final MapEntry(key: type, value: code) in codes.entries) {
+      final specs = await specsOfLibrary('''
+import 'package:cloud_firestore/cloud_firestore.dart' as c;
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+@FireModel()
+class Club {
+  const Club(this.value);
+  final $type value;
+}
+$_types
+''');
+
+      expect(codeOf(specs.first.fields.single.type), code);
+    }
+  });
+
+  test('a type of the SDK that the library does not import', () async {
+    await expectLater(
+      specsOfLibrary(
+        '''
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+import 'point.dart';
+@FireModel()
+class Club { const Club(this.value); final Point value; }
+''',
+        others: {
+          'app|lib/point.dart': '''
+import 'package:cloud_firestore/cloud_firestore.dart';
+typedef Point = GeoPoint;
+''',
+        },
+      ),
+      throwsInvalid(
+        problem:
+            'Club.value needs `GeoPoint`, which its library does not import.',
+        fix: 'Import package:cloud_firestore/cloud_firestore.dart.',
+        element: 'value',
+      ),
+    );
+  });
+
   const types = {
     'String': 'string',
     'int': 'integer',
@@ -140,14 +199,15 @@ class Place {
 
   group('a model is taken from an import that shows its generated code:', () {
     const names = {
-      "import 'place.dart' show Place, PlaceFireModel;": 'Place',
+      "import 'place.dart' show Place, PlaceFireModel, PlaceFieldRef;": 'Place',
       "import 'place.dart' hide Other;": 'Place',
       "import 'place.dart' show Place; import 'places.dart';": 'Place',
       "import 'place.dart' show Place; import 'places.dart' as o;": 'o.Place',
       "import 'place.dart' as a show Place; import 'place.dart' as b;":
           'b.Place',
       "import 'place.dart'; import 'others.dart' as o;": 'Place',
-      "import 'place.dart'; import 'others.dart' hide Place, PlaceFireModel;":
+      "import 'place.dart'; "
+              "import 'others.dart' hide Place, PlaceFireModel, PlaceFieldRef;":
           'Place',
       "import 'place.dart'; import 'plain.dart' hide Place;": 'Place',
     };
@@ -332,20 +392,19 @@ class Club { const Club(this.value); final Plain value; }
       );
     });
 
-    for (final import in [
-      "import 'place.dart' show Place;",
-      "import 'place.dart' hide PlaceFireModel;",
-      "import 'some.dart';",
-    ]) {
+    const hidden = {
+      "import 'place.dart' show Place;": 'PlaceFireModel',
+      "import 'place.dart' hide PlaceFireModel;": 'PlaceFireModel',
+      "import 'some.dart';": 'PlaceFireModel',
+      "import 'place.dart' show Place, PlaceFireModel;": 'PlaceFieldRef',
+    };
+    for (final MapEntry(key: import, value: name) in hidden.entries) {
       test('a model whose generated code is hidden by "$import"', () async {
         await expectUnsupported(
           'Place',
           problem:
-              'Club.value needs `PlaceFireModel`, but the import of `Place` '
-              'hides it.',
-          fix:
-              'Add `PlaceFireModel` to the `show` of the import, or of the '
-              'export.',
+              'Club.value needs `$name`, but the import of `Place` hides it.',
+          fix: 'Add `$name` to the `show` of the import, or of the export.',
           imports: import,
           others: _place,
         );
