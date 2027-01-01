@@ -121,6 +121,21 @@ base class FieldRef<V> {
 
   static final _simpleName = RegExp(r'^[A-Za-z_]\w*$');
 
+  /// The path for an aggregate. The SDK takes a text only and splits it at the
+  /// dots.
+  String get _dottedPath {
+    final segments = _segments ?? const [];
+    if (segments.isEmpty || !segments.every(_textName.hasMatch)) {
+      throw _invalid(
+        'An aggregate cannot use "$this". A name there cannot be empty or '
+        'contain one of . ~ * / [ ]',
+      );
+    }
+    return segments.join('.');
+  }
+
+  static final _textName = RegExp(r'^[^.~*/\[\]]+$');
+
   bool _isSameAs(FieldRef<Object?> other) =>
       _contains(other) && other._contains(this);
 
@@ -150,6 +165,9 @@ base class FieldRef<V> {
 final class AnyFieldRef extends FieldRef<Object?> {
   /// Creates a reference.
   const AnyFieldRef(super.segments);
+
+  /// The same field as a number, for [FireQuery.sum] and [FireQuery.average].
+  FieldRef<num?> get asNumber => FieldRef(_segments!);
 
   /// The field is a list that contains [value], which cannot be `null`.
   FireFilter contains(Object? value) =>

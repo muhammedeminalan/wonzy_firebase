@@ -36,10 +36,13 @@ final class StubCollection implements CollectionReference<Json> {
 
 /// A collection that writes down how it is queried, and returns [docs].
 final class RecordingCollection implements CollectionReference<Json> {
-  RecordingCollection(this.calls, this.docs);
+  RecordingCollection(this.calls, this.docs, {this.onAggregate});
 
   final List<String> calls;
   final List<StubSnapshot> docs;
+
+  /// What [count] and [aggregate] answer.
+  final Future<AggregateQuerySnapshot> Function()? onAggregate;
 
   @override
   String get path => 'clubs';
@@ -73,6 +76,23 @@ final class RecordingCollection implements CollectionReference<Json> {
   Query<Json> limit(int limit) => this;
 
   @override
+  AggregateQuery count() => StubAggregateQuery(onAggregate!);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #aggregate) {
+      final field = invocation.positionalArguments.first;
+      calls.add(switch (field) {
+        sum(:final field) => 'sum $field',
+        average(:final field) => 'average $field',
+        _ => '$field',
+      });
+      return StubAggregateQuery(onAggregate!);
+    }
+    return super.noSuchMethod(invocation);
+  }
+
+  @override
   Query<Json> startAfterDocument(DocumentSnapshot<Object?> document) {
     calls.add('after ${document.id}');
     return this;
@@ -81,6 +101,37 @@ final class RecordingCollection implements CollectionReference<Json> {
   @override
   Future<QuerySnapshot<Json>> get([GetOptions? options]) async =>
       StubQuerySnapshot(docs);
+}
+
+/// An aggregate that does what the test says.
+final class StubAggregateQuery implements AggregateQuery {
+  StubAggregateQuery(this.onGet);
+
+  final Future<AggregateQuerySnapshot> Function() onGet;
+
+  @override
+  Future<AggregateQuerySnapshot> get({
+    AggregateSource source = AggregateSource.server,
+  }) => onGet();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The answer to an aggregate.
+final class StubAggregate implements AggregateQuerySnapshot {
+  StubAggregate({this.count, this.value});
+
+  @override
+  final int? count;
+
+  final double? value;
+
+  @override
+  double? getSum(String field) => value;
+
+  @override
+  double? getAverage(String field) => value;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

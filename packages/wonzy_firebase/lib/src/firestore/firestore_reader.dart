@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' as sdk;
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/core/page_result.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
@@ -143,6 +144,27 @@ final class FirestoreReader {
       );
     });
   }
+
+  /// Counts the documents of [query] on the server.
+  Future<FirestoreResult<int>> count(Query<Json> query) =>
+      _guard.read(() async {
+        final snapshot = await query.count().get();
+        return snapshot.count!;
+      });
+
+  /// Adds up [field] in the documents of [query] on the server.
+  Future<FirestoreResult<double>> sum(Query<Json> query, String field) =>
+      _guard.read(() async {
+        final snapshot = await query.aggregate(sdk.sum(field)).get();
+        return snapshot.getSum(field) ?? 0;
+      });
+
+  /// The mean of [field] in the documents of [query] on the server.
+  Future<FirestoreResult<double?>> average(Query<Json> query, String field) =>
+      _guard.read(() async {
+        final snapshot = await query.aggregate(sdk.average(field)).get();
+        return snapshot.getAverage(field);
+      });
 
   Future<FirestoreResult<QuerySnapshot<Json>>> _getSnapshot(
     Query<Json> query,
