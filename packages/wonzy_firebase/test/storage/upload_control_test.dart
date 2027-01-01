@@ -39,6 +39,7 @@ void main() {
         StorageUploadRunning(bytesTransferred: 2, totalBytes: 4),
         _succeeded,
       ]);
+      expect(sdk.upload.requests, ['pause', 'resume']);
     });
 
     final requests = <String, Future<bool> Function(StorageUpload upload)>{
@@ -146,7 +147,7 @@ void main() {
 
       expect(await upload.cancel(), isTrue);
       expect(await upload.cancel(), isTrue);
-      expect(sdk.upload.requests, 1);
+      expect(sdk.upload.requests, ['cancel']);
     });
   });
 
@@ -187,7 +188,7 @@ void main() {
     expect(await upload.pause(), isFalse);
     expect(await upload.resume(), isFalse);
     expect(await upload.cancel(), isFalse);
-    expect(sdk.upload.requests, 0);
+    expect(sdk.upload.requests, isEmpty);
     expect(upload.state, _succeeded);
   });
 

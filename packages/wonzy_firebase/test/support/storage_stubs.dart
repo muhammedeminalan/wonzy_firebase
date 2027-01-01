@@ -163,8 +163,8 @@ final class StubUpload {
   Future<bool> Function() onResume = () async => true;
   Future<bool> Function() onCancel = () async => true;
 
-  /// How often the SDK was asked to do any of them.
-  int requests = 0;
+  /// What the SDK was asked to do, in this order.
+  final requests = <String>[];
 
   /// Whether anybody still listens to the SDK.
   bool get hasListener => _events.hasListener;
@@ -216,16 +216,16 @@ final class _StubUploadTask extends Fake implements UploadTask {
   TaskSnapshot get snapshot => StubTaskSnapshot(_upload.snapshotState);
 
   @override
-  Future<bool> pause() => _ask(_upload.onPause);
+  Future<bool> pause() => _ask('pause', _upload.onPause);
 
   @override
-  Future<bool> resume() => _ask(_upload.onResume);
+  Future<bool> resume() => _ask('resume', _upload.onResume);
 
   @override
-  Future<bool> cancel() => _ask(_upload.onCancel);
+  Future<bool> cancel() => _ask('cancel', _upload.onCancel);
 
-  Future<bool> _ask(Future<bool> Function() answer) {
-    _upload.requests++;
+  Future<bool> _ask(String request, Future<bool> Function() answer) {
+    _upload.requests.add(request);
     return answer();
   }
 }
