@@ -72,10 +72,42 @@ jobs:
           # Without the generator: with the lowest versions its test runner may not start.
           cd packages/wonzy_firebase && flutter test --no-pub
 
+  package-score:
+    name: Package score
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Publish dry run
+        run: |
+          flutter pub get
+          status=0
+          for package in packages/*/; do
+            (cd "$package" && dart pub publish --dry-run) || status=1
+          done
+          exit $status
+      # Plain pana cannot resolve packages of this workspace that are not published yet.
+      - name: Score with pana
+        if: ${{ !cancelled() }}
+        run: |
+          dart pub global activate pana_workspace 0.1.2
+          dart pub global run pana_workspace check --json-output "$RUNNER_TEMP/scores"
+      - name: Show the scores
+        if: ${{ !cancelled() }}
+        run: |
+          for report in "$RUNNER_TEMP"/scores/*.json; do
+            jq -r --arg name "$(basename "$report" .json)" \
+              '"::notice title=\($name)::\(.scores.grantedPoints)/\(.scores.maxPoints) points"' "$report"
+          done
+
   # The only required check. Add new jobs to `needs`.
   ci-ok:
     if: always()
-    needs: [messages, check, lowest-dependencies]
+    needs: [messages, check, lowest-dependencies, package-score]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
