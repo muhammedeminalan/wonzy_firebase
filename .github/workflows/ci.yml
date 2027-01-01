@@ -65,11 +65,12 @@ jobs:
         with:
           flutter-version: ${{ env.MIN_FLUTTER_VERSION }}
           cache: true
-      - name: Downgrade and analyze
+      - name: Downgrade, analyze and test
         run: |
-          if [ ! -f pubspec.yaml ]; then echo "No workspace yet (WF-03)."; exit 0; fi
           flutter pub downgrade
           flutter analyze --no-pub
+          # Without the generator: with the lowest versions its test runner may not start.
+          cd packages/wonzy_firebase && flutter test --no-pub
 
   # The only required check. Add new jobs to `needs`.
   ci-ok:
