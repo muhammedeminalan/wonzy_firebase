@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/auth.dart';
@@ -94,6 +97,24 @@ void main() {
       expect(reported.single.code, AuthErrorCode.unknown);
     });
 
+    test('reports an unexpected error once for each listener', () async {
+      final reported = <AuthError>[];
+      auth = WonzyAuth(
+        sdk,
+        config: AuthConfig(onUnexpectedError: reported.add),
+      );
+      final users = auth.watchUser();
+      final first = users.listen((_) {});
+      final second = users.listen((_) {});
+      addTearDown(first.cancel);
+      addTearDown(second.cancel);
+      await pumpEventQueue();
+      sdk.changes.addError(FirebaseAuthException(code: 'internal-error'));
+      await pumpEventQueue();
+
+      expect(reported, hasLength(2));
+    });
+
     test('a cancelled listener leaves nothing behind', () async {
       final subscription = auth.watchUser().listen(events.add);
       await pumpEventQueue();
@@ -156,6 +177,18 @@ void main() {
       final result = await auth.signOut();
 
       expect(result.errorOrNull?.code, AuthErrorCode.unknown);
+    });
+
+    test('gives up when the platform does not answer', () {
+      fakeAsync((async) {
+        sdk.script.hangs = true;
+        AuthResult<void>? result;
+        unawaited(auth.signOut().then((value) => result = value));
+
+        async.elapse(const Duration(seconds: 15));
+
+        expect(result?.errorOrNull?.code, AuthErrorCode.timeout);
+      });
     });
   });
 }
