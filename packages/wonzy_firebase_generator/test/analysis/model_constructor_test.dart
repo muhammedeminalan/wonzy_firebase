@@ -78,8 +78,11 @@ class Club {
       expect(_arguments(models.single), ['<name>']);
     });
 
-    test('of a freezed class declares the fields', () async {
-      final models = await specsOf(r'''
+    for (final annotation in ['freezed', 'unfreezed', 'Freezed(equal: true)']) {
+      test('of a class with @$annotation declares the fields', () async {
+        final models = await specsOf(
+          '@$annotation\n'
+          r'''
 @FireCollection('clubs')
 abstract class Club with _$Club {
   const factory Club({
@@ -87,21 +90,65 @@ abstract class Club with _$Club {
     @FireField(name: 'n') required String name,
     int? level,
   }) = _Club;
+  factory Club.empty() => const Club(id: '', name: '');
+  factory Club.fromJson(Map<String, Object?> json) => _$ClubFromJson(json);
+}
+''',
+          imports: freezedImport,
+          others: freezedSources,
+        );
+
+        expect(models.single.idField, 'id');
+        expect(_storedNames(models.single), {'name': 'n', 'level': 'level'});
+        expect(_arguments(models.single), [
+          'id: <id>',
+          'name: <name>',
+          'level: <level?>',
+        ]);
+      });
+    }
+
+    test('of a factory declares what the class has as abstract', () async {
+      final models = await specsOf('''
+abstract interface class Named { String get name; }
+@FireModel()
+abstract class Club implements Named {
+  const factory Club(String name, {int? level, bool log}) = _Club;
+  const factory Club.low(String name) = _Club;
+  int? get level;
+}
+class _Club implements Club {
+  const _Club(this.name, {this.level, bool log = false});
+  @override
+  final String name;
+  @override
+  final int? level;
 }
 ''');
 
-      expect(models.single.idField, 'id');
-      expect(_storedNames(models.single), {'name': 'n', 'level': 'level'});
-      expect(_arguments(models.single), [
-        'id: <id>',
-        'name: <name>',
-        'level: <level?>',
-      ]);
+      expect(_storedNames(models.single), {'name': 'name', 'level': 'level'});
+      expect(_arguments(models.single), ['<name>', 'level: <level?>']);
+    });
+
+    test('of a factory may have other optional parameters', () async {
+      final models = await specsOf('''
+@FireModel()
+class Money {
+  const Money._(this.cents);
+  factory Money({int? cents, double? euros}) =>
+      Money._(cents ?? (euros! * 100).round());
+  final int cents;
+}
+''');
+
+      expect(_storedNames(models.single), {'cents': 'cents'});
+      expect(_arguments(models.single), ['cents: <cents?>']);
     });
 
     test('of a freezed class has the default values of @Default', () async {
       final models = await specsOf(
         r'''
+@freezed
 @FireModel()
 abstract class Club with _$Club {
   const factory Club({
@@ -114,7 +161,7 @@ abstract class Club with _$Club {
 }
 ''',
         imports:
-            "import 'package:freezed_annotation/freezed_annotation.dart';\n"
+            '$freezedImport\n'
             "import 'package:freezed_annotation/freezed_annotation.dart' as f;",
         others: freezedSources,
       );
@@ -128,11 +175,12 @@ abstract class Club with _$Club {
     });
 
     test('ignores a @Default of another package', () async {
-      final models = await specsOf(r'''
+      final models = await specsOf('''
 class Default { const Default(this.value); final Object? value; }
 @FireModel()
-abstract class Club with _$Club {
-  const factory Club({@deprecated @Default(3) int? level}) = _Club;
+class Club {
+  const Club({@deprecated @Default(3) this.level});
+  final int? level;
 }
 ''');
 

@@ -5,6 +5,7 @@ import 'package:wonzy_firebase_generator/src/analysis/collection_reader.dart';
 import 'package:wonzy_firebase_generator/src/analysis/diagnostics.dart';
 import 'package:wonzy_firebase_generator/src/analysis/library_scope.dart';
 import 'package:wonzy_firebase_generator/src/analysis/model_property.dart';
+import 'package:wonzy_firebase_generator/src/analysis/redirect_reader.dart';
 import 'package:wonzy_firebase_generator/src/analysis/type_reader.dart';
 import 'package:wonzy_firebase_generator/src/specs.dart';
 
@@ -69,6 +70,8 @@ final class _ModelReader {
   final ClassElement _class;
   final LibraryScope _scope;
   final CollectionSpec? _collection;
+
+  late final Map<ConstructorElement, String> _redirects = redirectsOf(_class);
 
   String get _name => _class.displayName;
 
@@ -154,7 +157,23 @@ final class _ModelReader {
         fix: 'Annotate a class that can be created.',
       );
     }
+    if (constructor.isFactory) _checkVariants();
     return constructor;
+  }
+
+  /// A factory can return an object with more fields than it has parameters.
+  void _checkVariants() {
+    final variants = _redirects.values.toSet();
+    if (variants.length < 2) return;
+    final names = variants.map((name) => 'a `$name`').join(' or ');
+    throw invalid(
+      _class,
+      '$_name can be $names, but only the fields of its unnamed constructor '
+      'would be stored.',
+      fix:
+          'Use one class with the fields of all variants, and an enum that '
+          'tells which one it is.',
+    );
   }
 
   List<ModelProperty> _properties(ConstructorElement constructor) {
@@ -172,6 +191,9 @@ final class _ModelReader {
         if (!field.isStatic && _isDeclared(field) && !_hasOwnPlace(field))
           field.displayName,
     };
+    // freezed writes a field for every parameter of such a constructor.
+    final isFreezedFactory =
+        isFreezed(_class) && _redirects.containsKey(constructor);
     return [
       for (final MapEntry(key: name, value: field) in fields.entries)
         ModelProperty.read(
@@ -179,13 +201,22 @@ final class _ModelReader {
           className: _name,
           parameter: parameters[name],
         ),
-      // A factory without fields belongs to a class that freezed completes.
       for (final MapEntry(key: name, value: parameter) in parameters.entries)
         if (declaredByParameter.contains(name) ||
-            constructor.isFactory && !fields.containsKey(name))
+            constructor.isFactory &&
+                !fields.containsKey(name) &&
+                (isFreezedFactory || _isAbstract(name)))
           ModelProperty.read(parameter, className: _name, parameter: parameter),
     ];
   }
+
+  /// Whether the class has a getter [name] that the object of a factory
+  /// implements. Any other getter calculates its value.
+  bool _isAbstract(String name) =>
+      switch (_class.getInterfaceMember(Name(_class.library.uri, name))) {
+        final GetterElement getter => getter.isAbstract,
+        _ => false,
+      };
 
   /// The property with the document id: the one with `@FireId()`, or else a
   /// `String` named `id`.

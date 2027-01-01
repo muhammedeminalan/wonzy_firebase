@@ -302,13 +302,14 @@ class Club {
   test('an optional parameter without a default value', () async {
     await expectInvalid(
       r'''
+@freezed
 @FireModel()
 abstract class Club with _$Club {
   const factory Club({@zero int level}) = _Club;
 }
 const zero = Default(0);
 ''',
-      imports: "import 'package:freezed_annotation/freezed_annotation.dart';",
+      imports: freezedImport,
       others: freezedSources,
       problem:
           'Club.level is optional, but it has no default value in the '
@@ -341,6 +342,17 @@ class Club {
   String? get nick => _nick;
 }
 ''',
+    'a getter that a factory takes apart': r'''
+@FireModel()
+class Club {
+  const Club._(this.first, this.last);
+  factory Club({String first = '', String last = '', String? nick}) =>
+      Club._(nick ?? first, last);
+  final String first;
+  final String last;
+  String get nick => '$first $last';
+}
+''',
     'a getter of a parent, for a required parameter': '''
 abstract class Base { String? get nick => null; }
 @FireModel()
@@ -359,6 +371,86 @@ class Club extends Base {
             'for it would not be stored.',
         fix: 'Declare `nick` as a field, or give the parameter another name.',
         element: 'nick',
+      );
+    });
+  }
+
+  const factories = {
+    'a class with fields': '''
+@FireModel()
+class Club {
+  const Club._(this.name);
+  factory Club({required String name, required bool trim}) =>
+      Club._(trim ? name.trim() : name);
+  final String name;
+}
+''',
+    'freezed that calls another one': r'''
+@freezed
+@FireModel()
+abstract class Club with _$Club {
+  factory Club({required bool trim}) => Club.of(trim ? 'a' : ' a ');
+  const factory Club.of(String name) = _Club;
+}
+''',
+  };
+  for (final MapEntry(key: label, value: declarations) in factories.entries) {
+    test('a parameter without a field, in a factory of $label', () async {
+      await expectInvalid(
+        declarations,
+        imports: freezedImport,
+        others: freezedSources,
+        problem:
+            'The constructor of Club needs `trim`, but there is no field with '
+            'this name.',
+        fix: 'Name the parameter like its field, or make it optional.',
+        element: 'trim',
+      );
+    });
+  }
+
+  const unions = {
+    'freezed': r'''
+@freezed
+@FireCollection('shapes')
+sealed class Shape with _$Shape {
+  const factory Shape({required String id, required double size}) = Circle;
+  const factory Shape.named({required String id, String? label}) = Named;
+}
+''',
+    'Dart': '''
+@FireCollection('shapes')
+sealed class Shape {
+  const factory Shape(String id) = Circle;
+  const factory Shape.named(String id, String label) = Named;
+  String get id;
+}
+class Circle implements Shape {
+  const Circle(this.id);
+  @override
+  final String id;
+}
+class Named implements Shape {
+  const Named(this.id, this.label);
+  @override
+  final String id;
+  final String label;
+}
+''',
+  };
+  for (final MapEntry(key: label, value: declarations) in unions.entries) {
+    test('a class of $label with several variants', () async {
+      await expectInvalid(
+        declarations,
+        imports: freezedImport,
+        others: freezedSources,
+        problem:
+            'Shape can be a `Circle` or a `Named`, but only the fields of its '
+            'unnamed constructor would be stored.',
+        fix:
+            'Use one class with the fields of all variants, and an enum that '
+            'tells which one it is.',
+        element: 'Shape',
       );
     });
   }
