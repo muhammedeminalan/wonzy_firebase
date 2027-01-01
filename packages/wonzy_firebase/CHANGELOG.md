@@ -2,7 +2,57 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 0.1.0-dev (Unreleased)
+## 0.5.0-dev (Unreleased)
+
+### Added
+
+- `WonzyAuth` in `auth.dart`: email and password, Google, Apple, phone, guests and other
+  providers, with a typed `AuthError` that does not tell whether an address has an account.
+- Linking, unlinking, reauthentication and deletion of an account, and custom claims.
+- Signing in with a second factor. It needs Identity Platform.
+- `SignInThrottle`: makes somebody who types wrong passwords wait. Off by default.
+
+### Changed
+
+- The package depends on `firebase_auth`.
+
+## 0.4.0-dev (Unreleased)
+
+### Added
+
+- `FakeFirestore` in `testing.dart`: a Firestore in memory for tests, with calls that fail or
+  wait, and a device that goes offline.
+- Guides to move an app from `cloud_firestore` and from `cloud_firestore_odm`.
+
+## 0.3.0-dev (Unreleased)
+
+### Added
+
+- `&` and `|` join filters, in any depth.
+- `count`, `sum` and `average` on the server.
+- Bounds of a sorted query: `ascending` and `descending` take `startAt`,
+  `startAfter`, `endAt` and `endBefore`.
+- `limitToLast`.
+- `updateAll`, `softDeleteAll`, `restoreAll` and `hardDeleteAll` write to every
+  document of a query. A failure says how many documents were written before it.
+- `ReadPolicy` for `get` and `getList`: server first, server only, cache first
+  or cache only.
+- Equal reads at the same time share one read of the server.
+- `FireQuery.watchPages`: a list that hears about changes and grows page by
+  page, with one listener.
+- `FireBuilder`: a widget for a query that can be written in `build`. Queries,
+  filters and orders with the same conditions are equal.
+- `collectionGroup()`: the documents of every collection with one name.
+- `FireConfig.observer` hears about every call of the SDK: operation, path
+  without ids, duration, documents, estimated reads, cache or server.
+- Guides: soft delete, offline writes, costs and errors.
+
+### Changed
+
+- `get(id, refresh: true)` is now `get(id, policy: ReadPolicy.serverOnly)`, and
+  fails offline instead of returning what the cache has.
+
+## 0.1.0 (Unreleased)
 
 ### Added
 
@@ -15,3 +65,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Soft delete: who and when are written, a restore keeps the keys, and a physical delete is called `hardDelete`.
 - `PageResult` and `PageCursor`: pages that keep documents with equal sort values apart, and know whether another one follows and whether they come from the local cache.
 - Streams of documents and lists: errors are events, estimated server times, and an offline device that later learns that a list is really empty.
+- Batches of up to 500 writes, and transactions that read before they write and can be stopped with a reason.
+- `WonzyFire`, with `CollectionRef` and `SoftDeleteCollectionRef` for models written by hand: reads, queries, pages, streams and writes.
+- A memory cache for single documents, with a time limit and a size limit per collection.
+- An example app, and tests that run against the Firestore emulator.

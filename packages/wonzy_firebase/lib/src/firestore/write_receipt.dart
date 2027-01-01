@@ -41,6 +41,22 @@ final class WriteReceipt {
   String toString() => 'WriteReceipt(${status.name})';
 }
 
+/// What a write to every document of a query returns.
+final class BulkReceipt extends WriteReceipt {
+  /// Creates a receipt, for example to return it from a fake in a test.
+  const BulkReceipt({
+    required this.count,
+    required super.status,
+    required super.settled,
+  });
+
+  /// How many documents were written, or are queued.
+  final int count;
+
+  @override
+  String toString() => 'BulkReceipt($count, ${status.name})';
+}
+
 /// What a write returns that creates a document with a new id.
 final class AddReceipt extends WriteReceipt {
   /// Creates a receipt, for example to return it from a fake in a test.

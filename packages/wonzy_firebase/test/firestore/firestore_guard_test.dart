@@ -177,14 +177,14 @@ void main() {
 
     test('returns what the body returns', () async {
       expect(
-        await guard.transaction(() async => 1),
+        await guard.once(() async => 1),
         const FireSuccess<int, FirestoreError>(1),
       );
     });
 
     test('a timeout is a failure', () {
       fakeAsync((async) {
-        final run = _Probe(guard.transaction<int>(_never));
+        final run = _Probe(guard.once<int>(_never));
 
         async.elapse(readTimeout - beforeTimeout);
         expect(run.value, isNull);
@@ -198,7 +198,7 @@ void main() {
       fakeAsync((async) {
         var runs = 0;
         final run = _Probe(
-          guard.transaction<int>(() async {
+          guard.once<int>(() async {
             runs++;
             throw _sdk('aborted');
           }),
@@ -331,7 +331,7 @@ void main() {
       for (final code in ['permission-denied', 'unavailable', 'not-found']) {
         await guard.read<int>(() async => throw _sdk(code));
         await guard.write(() async => throw _sdk(code));
-        await guard.transaction<int>(() async => throw _sdk(code));
+        await guard.once<int>(() async => throw _sdk(code));
       }
 
       expect(reported, isEmpty);
@@ -344,7 +344,7 @@ void main() {
       await guard.write(
         () => Future.error(_sdk('internal'), StackTrace.fromString('a write')),
       );
-      await guard.transaction<int>(
+      await guard.once<int>(
         () => Future.error(
           _sdk('internal'),
           StackTrace.fromString('a transaction'),

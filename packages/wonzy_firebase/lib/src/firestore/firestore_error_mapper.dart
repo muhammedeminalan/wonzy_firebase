@@ -28,17 +28,27 @@ FirestoreError toFirestoreError(Object error, StackTrace stackTrace) =>
       // The SDK refuses a value that Firestore cannot store.
       ArgumentError() => FirestoreError(
         FirestoreErrorCode.invalidArgument,
-        message: '$error',
+        message: describe(error),
         cause: error,
         stackTrace: stackTrace,
       ),
       _ => FirestoreError(
         FirestoreErrorCode.unknown,
-        message: '$error',
+        message: describe(error),
         cause: error,
         stackTrace: stackTrace,
       ),
     };
+
+/// Describes [error] without the value that caused it, which can be data of a
+/// user. The whole text stays in `FirestoreError.cause`.
+String describe(Object error) => switch (error) {
+  FormatException(:final message) => 'FormatException: $message',
+  ArgumentError(:final name?, :final message) =>
+    'ArgumentError: $name: $message',
+  ArgumentError(:final message) => 'ArgumentError: $message',
+  _ => '$error',
+};
 
 /// Translates `FirebaseException.code`.
 ///
