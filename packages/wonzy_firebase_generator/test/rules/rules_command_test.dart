@@ -66,6 +66,9 @@ $clubPostsBlock
 Then add it to the conditions for create and update, such as:
 
 && request.resource.data.keys().hasOnly(clubPostsFields())
+
+This limits only the names of the fields. Check also who writes, and what only
+a server may change. The README of wonzy_firebase_generator has an example.
 ''',
       err: '',
     ));
@@ -92,35 +95,6 @@ Then add it to the conditions for create and update, such as:
     rulesOf(app).writeAsStringSync((await runIn(app)).out);
 
     expect((await runIn(app)).out, 'firestore.rules is up to date.\n');
-  });
-
-  test('names that MetaFields change have to be passed', () async {
-    final app = await createWith(
-      '// wonzy:begin clubPosts\n// wonzy:end clubPosts\n',
-      models: {
-        'lib/fire.dart': "const a = MetaFields(createdAt: 'created_at');",
-      },
-    );
-
-    final without = await runIn(app);
-    expect(without.exit, RulesExit.upToDate);
-    expect(
-      without.err,
-      'package:app/fire.dart creates MetaFields. Pass every name that it '
-      'changes, such as --meta-field=createdAt=created_at.\n',
-    );
-
-    final run = await runIn(app, const [
-      '--meta-field=createdAt=created_at',
-      '--meta-field',
-      'deletedBy=deleted_by',
-    ]);
-    expect(run.err, isEmpty);
-    expect(
-      rulesOf(app).readAsStringSync(),
-      contains(r"return ['it\'s.text', 'created_at', 'updatedAt'];"),
-    );
-    expect(run.out, contains("    'deletedAt',\n    'deleted_by'\n"));
   });
 
   test('a change that was saved during the analysis is kept', () async {
@@ -156,7 +130,8 @@ Then add it to the conditions for create and update, such as:
         '// wonzy:begin club\n// wonzy:end club\n',
         'firestore.rules has a mistake.\n'
             'Line 3: no collection has the accessor `club`. Remove the '
-            'block, or write another name in both markers: clubs, clubPosts.\n',
+            'block, or empty it and write another name in both markers: '
+            'clubs, clubPosts.\n',
       );
     });
 

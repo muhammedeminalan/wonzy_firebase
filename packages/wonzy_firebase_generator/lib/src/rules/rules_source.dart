@@ -107,10 +107,14 @@ final class _BlockReader {
 
   List<RulesBlock> read() {
     for (final match in _token.allMatches(_text)) {
-      final comment = match[0]!;
-      final marker = _markerPattern.firstMatch(comment.trimRight());
-      if (marker == null) continue;
-      _add(_Marker(_text, match.start, marker));
+      final token = match[0]!;
+      if (token.startsWith(RegExp('[\'"]'))) continue;
+      final marker = _markerPattern.firstMatch(token.trimRight());
+      if (marker != null) {
+        _add(_Marker(_text, match.start, marker));
+      } else if (_nearMiss.firstMatch(token) case final nearMiss?) {
+        _reject(match.start + nearMiss.start);
+      }
     }
     if (_open case final open?) {
       throw FormatException(
@@ -119,6 +123,17 @@ final class _BlockReader {
       );
     }
     return List.unmodifiable(_blocks);
+  }
+
+  /// To ignore the text at [offset] could mean to ignore a whole block.
+  Never _reject(int offset) {
+    final line = _lineAt(_text, offset);
+    final text = _decode(_text.split('\n')[line - 1]).trim();
+    throw FormatException(
+      'Line $line: this looks like a marker, but is none: `$text`. A marker is '
+      'exactly `// wonzy:begin clubs` or `// wonzy:end clubs`, on a line of its '
+      'own and not in another comment.',
+    );
   }
 
   void _add(_Marker marker) {
@@ -150,15 +165,12 @@ final class _BlockReader {
   }
 
   RulesBlock _block(_Marker begin, _Marker end) {
-    final content = utf8.decode(
-      latin1.encode(_text.substring(begin.lineEnd, end.lineStart)),
-      allowMalformed: true,
-    );
-    if (!_ownContent.hasMatch(content)) {
+    final content = _decode(_text.substring(begin.lineEnd, end.lineStart));
+    if (!_ownContent(begin.name).hasMatch(content)) {
       throw FormatException(
         'Line ${begin.line}: the block `${begin.name}` contains something '
-        'other than the function with its fields. Move it out of the block: '
-        'everything in there is replaced.',
+        'other than `${begin.name}Fields()` with a list of names. Move it out '
+        'of the block: everything in there is replaced.',
       );
     }
     return RulesBlock._(
@@ -186,16 +198,16 @@ final class _Marker {
   /// Where the comment starts.
   final int start;
 
-  late final int lineStart = start == 0
-      ? 0
-      : _text.lastIndexOf('\n', start - 1) + 1;
+  late final int lineStart = switch (_text.lastIndexOf('\n', start)) {
+    -1 => _text.startsWith(_byteOrderMark) ? _byteOrderMark.length : 0,
+    final lineBreak => lineBreak + 1,
+  };
 
   /// Behind the line break. Only the last line has none, and nothing follows
   /// it.
   late final int lineEnd = _text.indexOf('\n', start) + 1;
 
-  late final int line =
-      '\n'.allMatches(_text.substring(0, lineStart)).length + 1;
+  late final int line = _lineAt(_text, start);
 
   void check() {
     if (_text.substring(lineStart, start).trim().isNotEmpty) {
@@ -212,15 +224,36 @@ final class _Marker {
 
 const _string = r'''(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")''';
 
-/// A comment or a string. A marker inside of a block comment or of a string is
-/// none.
-final _token = RegExp('$_string|//[^\\n]*|/\\*[^]*?(?:\\*/|\$)');
+/// The one of UTF-8, with a character for every byte.
+const _byteOrderMark = '\xef\xbb\xbf';
+
+/// The characters in [bytes], which has one character for every byte.
+String _decode(String bytes) =>
+    utf8.decode(latin1.encode(bytes), allowMalformed: true);
+
+int _lineAt(String text, int offset) =>
+    '\n'.allMatches(text.substring(0, offset)).length + 1;
+
+/// A string, a comment, or other text that could be meant as a marker.
+final _token = RegExp(
+  '$_string|//[^\\n]*|/\\*[^]*?(?:\\*/|\$)|${_nearMiss.pattern}',
+  caseSensitive: false,
+);
 final _markerPattern = RegExp(r'^//\s*wonzy:(begin|end)\b(.*)$');
+
+/// Text that is probably meant as a marker, such as in `/// wonzy:begin clubs`.
+/// A note such as `wonzy: check this` is not.
+final _nearMiss = RegExp(
+  r'\bwonzy(?:[ \t:_-]+(?:begin|end|start|stop)|:\S)',
+  caseSensitive: false,
+);
 final _name = RegExp(r'^\w+$');
 
-/// What this package writes into a block, however it is formatted, or nothing.
-final _ownContent = RegExp(
-  r'^\s*(?:function\s+\w+Fields\s*\(\s*\)\s*\{\s*return\s*\['
+/// What this package writes into the block [name], however it is formatted, or
+/// nothing.
+RegExp _ownContent(String name) => RegExp(
+  '^\\s*(?:function\\s+${name}Fields'
+  r'\s*\(\s*\)\s*\{\s*return\s*\['
   '\\s*(?:$_string\\s*(?:,\\s*)?)*'
   r'\]\s*;?\s*\}\s*)?$',
 );

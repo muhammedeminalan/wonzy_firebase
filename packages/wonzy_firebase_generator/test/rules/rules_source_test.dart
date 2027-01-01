@@ -69,17 +69,39 @@ service cloud.firestore {
     ),
   };
   for (final MapEntry(key: name, value: (before, after)) in unusual.entries) {
-    test('keeps $name', () => expect(_rewrite(before), after));
+    test('keeps $name, and changes nothing the second time', () {
+      expect(_rewrite(before), after);
+
+      final block = RulesSource.parse(latin1.encode(after)).blocks.single;
+      expect(block.contains(_function), isTrue);
+    });
   }
 
-  test('bytes that are no UTF-8 and a byte order mark stay', () {
-    const mark = [0xef, 0xbb, 0xbf];
-    final block = ascii.encode('\n// wonzy:begin a\n// wonzy:end a\n');
-    final output = _rewriteBytes([...mark, ...block, 0xff, 0xfe, 0]);
+  test('bytes that are no UTF-8 stay', () {
+    final block = ascii.encode('// wonzy:begin a\n// wonzy:end a\n');
+    final output = _rewriteBytes([0xff, 10, ...block, 0xff, 0xfe, 0]);
 
-    expect(output.take(mark.length + 1), [...mark, 10]);
+    expect(output.take(2), [0xff, 10]);
     expect(output.skip(output.length - 4), [10, 0xff, 0xfe, 0]);
   });
+
+  for (final (next, indent) in const [('', ''), ('\n', ''), (' ', ' ')]) {
+    test('a byte order mark stays, with "${jsonEncode(next)}" after it', () {
+      const mark = [0xef, 0xbb, 0xbf];
+      List<int> fileWith(String function) => [
+        ...mark,
+        ...ascii.encode('$next// wonzy:begin clubs\n$function'),
+        ...ascii.encode('// wonzy:end clubs\n'),
+      ];
+      final expected = fileWith('$indent${_function.single}\n');
+
+      expect(_rewriteBytes(fileWith('')), expected);
+      expect(
+        RulesSource.parse(expected).blocks.single.contains(_function),
+        isTrue,
+      );
+    });
+  }
 
   test('names that are not ASCII are written as UTF-8', () {
     final source = RulesSource.parse(
@@ -130,15 +152,14 @@ function aFields() {
     );
   });
 
-  test('a marker in a block comment or in a string is none', () {
+  test('a string and a note about something else are no markers', () {
     const text = r'''
-/*
-// wonzy:begin clubs
-// wonzy:end clubs
-*/
-/* one line */ // a note: wonzy:begin clubs
-/// wonzy:begin clubs
-// wonzy:beginning
+/* Written by wonzy.
+   Start with the clubs. */
+// dart run wonzy_firebase_generator:rules --file=firestore.rules
+// TODO(wonzy): begin again
+// wonzy: why is this here?
+function wonzyBegin() { return true; }
 let a = 'it\'s /* no comment'; let b = "// wonzy:begin clubs";
 ''';
     expect(RulesSource.parse(utf8.encode(text)).blocks, isEmpty);
@@ -156,7 +177,7 @@ let c = '*/';
 
   for (final text in const [
     '  \n\t\n',
-    'function teamsFields() { return []; }',
+    'function clubsFields() { return []; }',
     'function clubsFields(){return["name",\'it\\\'s\',]}',
     "function clubsFields()\n{\n  return [\n    'name',\n    'a'\n  ];\n}\n",
   ]) {

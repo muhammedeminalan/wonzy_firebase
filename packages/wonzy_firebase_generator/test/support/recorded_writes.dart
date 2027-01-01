@@ -5,13 +5,15 @@ import 'package:test/test.dart';
 
 import 'app_package.dart';
 import 'generated.dart';
+import 'readme.dart';
 import 'sources.dart';
 
-/// An app with two collections, and what `wonzy_firebase` writes into them.
+/// An app with three collections, and what `wonzy_firebase` writes into them.
 final class RecordedApp {
   RecordedApp._(this.directory, this.writes);
 
-  /// The package of the app. Its `firestore.rules` has empty blocks.
+  /// The package of the app. Its `firestore.rules` has empty blocks, and
+  /// conditions that use the lists, for all but the class of the README.
   final Directory directory;
 
   /// Every write in the order in which it was sent.
@@ -20,18 +22,13 @@ final class RecordedApp {
   /// Generates the code of the models and runs it in the real runtime, which
   /// needs Flutter. Only the SDK is replaced: it writes down what it gets.
   static Future<RecordedApp> record() async {
-    final library = clubLibrary(_models);
+    final library = clubLibrary('$_models$readmeModel');
     final outputs = await generate({clubPath: library});
     final app = await createApp({
       'lib/club.dart': library,
       'lib/club.g.dart': outputs['app|lib/club.g.dart']!,
       'test/record_test.dart': _recorder,
-      'firestore.rules': '''
-// wonzy:begin clubs
-// wonzy:end clubs
-// wonzy:begin clubPosts
-// wonzy:end clubPosts
-''',
+      'firestore.rules': _rules,
     });
     // The workspace knows the packages that the recorder needs.
     final result = await Process.run(
@@ -58,6 +55,32 @@ final class RecordedWrite {
 
   /// The method of the collection, such as `add`.
   String get method => _json['method'] as String;
+
+  /// The path of the document.
+  String get path => _json['path'] as String;
+
+  /// What the REST API calls a write, for a document at [name].
+  ///
+  /// [extra] is a field that the package does not write.
+  Map<String, Object?> toRest(String name, {String? extra}) {
+    final write = _json['write'] as Map<String, dynamic>;
+    final update = write['update'] as Map<String, dynamic>;
+    final mask = write['updateMask'] as Map<String, dynamic>?;
+    return {
+      ...write,
+      'update': {
+        'name': name,
+        'fields': {
+          ...update['fields'] as Map<String, dynamic>,
+          ?extra: {'booleanValue': true},
+        },
+      },
+      if (mask != null)
+        'updateMask': {
+          'fieldPaths': [...mask['fieldPaths'] as List, ?extra],
+        },
+    };
+  }
 
   /// The top level names of the fields in this write.
   Set<String> get fields {
@@ -111,6 +134,29 @@ class Post {
   const Post(this.text, {this.isDeleted = false});
   final String text;
   final bool isDeleted;
+}
+''';
+
+/// Who signed in, and which fields are protected, is not what these are about.
+const _rules = '''
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // wonzy:begin clubs
+    // wonzy:end clubs
+    // wonzy:begin clubPosts
+    // wonzy:end clubPosts
+
+    match /clubs/{club} {
+      allow create, update:
+        if request.resource.data.keys().hasOnly(clubsFields());
+
+      match /posts/{post} {
+        allow create, update:
+          if request.resource.data.keys().hasOnly(clubPostsFields());
+      }
+    }
+  }
 }
 ''';
 
@@ -253,6 +299,13 @@ void main() {
       'set a post': () => posts.set('p', const Post('Hello')),
       'update a post': () =>
           posts.update('p', (p) => [p.text.set('Bye'), p.isDeleted.set(true)]),
+      'set a user': () => fire.users.set('ada', const User(name: 'Ada')),
+      'rename a user': () =>
+          fire.users.update('ada', (u) => [u.name.set('Ada L.')]),
+      'promote a user': () =>
+          fire.users.update('ada', (u) => [u.role.set('admin')]),
+      'softDelete a user': () =>
+          fire.users.softDelete('ada', actorId: 'ada'),
     };
     for (final MapEntry(key: method, value: call) in calls.entries) {
       _method = method;

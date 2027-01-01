@@ -2,8 +2,11 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:source_gen/source_gen.dart';
+import 'package:wonzy_firebase_generator/src/analysis/meta_names_reader.dart';
 import 'package:wonzy_firebase_generator/src/analysis/package_reader.dart';
 import 'package:wonzy_firebase_generator/src/rules/field_list.dart';
+import 'package:wonzy_firebase_generator/src/rules/meta_names.dart';
+import 'package:wonzy_firebase_generator/src/rules/replace_file.dart';
 import 'package:wonzy_firebase_generator/src/rules/rules_options.dart';
 import 'package:wonzy_firebase_generator/src/rules/rules_source.dart';
 import 'package:wonzy_firebase_generator/src/rules/written_fields.dart';
@@ -131,7 +134,7 @@ final class _RulesCommand {
 
   void _write(List<int> bytes) {
     try {
-      _file.writeAsBytesSync(bytes);
+      replaceFile(_file, bytes);
     } on FileSystemException catch (error) {
       throw _Failure('Cannot write ${_options.file}: ${_reasonOf(error)}.');
     }
@@ -167,16 +170,30 @@ final class _RulesCommand {
         'Run the command in the package that has your models.',
       );
     }
-    if (_options.renamed.isEmpty) {
-      for (final file in package.metaFields) {
-        _err.writeln(
-          '$file creates MetaFields. Pass every name that it changes, such as '
-          '--meta-field=createdAt=created_at.',
-        );
-      }
-    }
+    _checkMetaNames(package.metaNames);
     return collections;
   }
+
+  void _checkMetaNames(List<MetaName> found) {
+    final names = MetaNames.compare(found, _options.renamed);
+    if (names.wrong.isNotEmpty) {
+      throw _Failure(
+        'The code gives meta fields a name that the command line does not '
+        'have. Pass:\n'
+        '${names.wrong.map(_metaOption).join('\n')}',
+      );
+    }
+    for (final field in names.unconfirmed) {
+      _err.writeln(
+        'Warning: no constant in lib/ confirms '
+        '--meta-field=${field.name}=${_options.renamed[field]}.',
+      );
+    }
+  }
+
+  String _metaOption(MetaName found) =>
+      '--meta-field=${found.parameter}=${found.name ?? '<name>'} '
+      'for ${found.place}';
 
   String _packageRoot() {
     final start = p.normalize(p.absolute(_directory));
@@ -197,7 +214,7 @@ final class _RulesCommand {
     if (owners == null) {
       throw _mistake(
         'Line $line: no collection has the accessor `$name`. Remove the block, '
-        'or write another name in both markers: '
+        'or empty it and write another name in both markers: '
         '${collections.keys.join(', ')}.',
       );
     }
@@ -253,6 +270,9 @@ ${blocks.values.join('\n')}
 Then add it to the conditions for create and update, such as:
 
 && request.resource.data.keys().hasOnly(${blocks.keys.first}Fields())
+
+This limits only the names of the fields. Check also who writes, and what only
+a server may change. The README of wonzy_firebase_generator has an example.
 ''');
     }
     for (final MapEntry(key: name, value: owners) in collections.entries) {

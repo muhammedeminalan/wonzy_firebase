@@ -108,14 +108,50 @@ part 'club.dart';
     );
   });
 
-  test('finds the files that create MetaFields', () async {
+  test('finds the names in MetaFields, however they are created', () async {
+    const wonzy = "import 'package:wonzy_firebase/wonzy_firebase.dart'";
     final app = await createApp({
-      'lib/fire.dart': "const a = MetaFields(createdAt: 'created_at');",
-      'lib/other.dart': 'class MyMetaFields {} // MetaFields',
+      'lib/names.dart': "const prefix = 'my';",
+      'lib/a.dart':
+          '''
+$wonzy as fire;
+import 'names.dart';
+const a = fire.MetaFields(createdAt: 'created_at', deletedBy: '${r'${prefix}By'}');
+''',
+      'lib/b.dart':
+          '''
+$wonzy;
+typedef Names = MetaFields;
+const MetaFields a = .new(createdAt: 'a');
+const b = FireConfig(metaFields: .new(updatedAt: 'b'));
+final c = Names(isDeleted: 'c');
+final d = MetaFields.new(deletedAt: 'd');
+MetaFields e(String name) => MetaFields(deletedBy: name);
+const create = MetaFields.new;
+final f = create(createdAt: 'f');
+''',
+      'lib/other.dart':
+          '''
+$wonzy show FireConfig;
+class MetaFields { const MetaFields({String? createdAt}); }
+const a = MetaFields(createdAt: 'a'); // MetaFields(createdAt: 'b')
+const b = FireConfig();
+''',
     });
 
-    expect((await readPackage(app.path)).metaFields, [
-      Uri.parse('package:app/fire.dart'),
+    expect((await readPackage(app.path)).metaNames, const [
+      (
+        parameter: 'createdAt',
+        name: 'created_at',
+        place: 'package:app/a.dart:3:27',
+      ),
+      (parameter: 'deletedBy', name: 'myBy', place: 'package:app/a.dart:3:52'),
+      (parameter: 'createdAt', name: 'a', place: 'package:app/b.dart:3:27'),
+      (parameter: 'updatedAt', name: 'b', place: 'package:app/b.dart:4:39'),
+      (parameter: 'isDeleted', name: 'c', place: 'package:app/b.dart:5:17'),
+      (parameter: 'deletedAt', name: 'd', place: 'package:app/b.dart:6:26'),
+      (parameter: 'deletedBy', name: null, place: 'package:app/b.dart:7:41'),
+      (parameter: 'createdAt', name: 'f', place: 'package:app/b.dart:9:18'),
     ]);
   });
 
