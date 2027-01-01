@@ -17,4 +17,5 @@ export 'src/auth/second_factor.dart'
         SecondFactor,
         SecondFactorChallenge,
         TotpSecondFactor;
+export 'src/auth/sign_in_throttle.dart' show SignInThrottle;
 export 'src/auth/wonzy_auth.dart' show WonzyAuth;

@@ -205,7 +205,7 @@ void main() {
       '',
     ],
   };
-  const packageOnly = {AuthErrorCode.timeout};
+  const packageOnly = {AuthErrorCode.timeout, AuthErrorCode.lockedOut};
   final stack = StackTrace.fromString('the original stack');
 
   for (final MapEntry(key: code, value: codes) in sdkCodes.entries) {

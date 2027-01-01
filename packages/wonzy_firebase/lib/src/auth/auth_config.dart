@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/auth/auth_error.dart';
+import 'package:wonzy_firebase/src/auth/sign_in_throttle.dart';
 
 /// Settings of a `WonzyAuth`.
 @immutable
@@ -8,6 +9,7 @@ final class AuthConfig {
   const AuthConfig({
     this.timeout = const Duration(seconds: 15),
     this.onUnexpectedError,
+    this.throttle,
   });
 
   /// How long a call waits for the server before it fails with
@@ -20,11 +22,29 @@ final class AuthConfig {
   /// Called for every error with [AuthError.isUnexpected], for example to send
   /// it to a crash reporting service. Whatever it throws is ignored.
   final void Function(AuthError error)? onUnexpectedError;
+
+  /// Makes the user wait after several wrong passwords in a row. Off when
+  /// `null`.
+  ///
+  /// Not security: read [SignInThrottle] first.
+  final SignInThrottle? throttle;
 }
 
 /// Throws an [ArgumentError] when [config] cannot work.
 void checkAuthConfig(AuthConfig config) {
   if (config.timeout <= Duration.zero) {
     throw ArgumentError.value(config.timeout, 'timeout', 'must be positive');
+  }
+  final throttle = config.throttle;
+  if (throttle == null) return;
+  if (throttle.maxFailures < 1) {
+    throw ArgumentError.value(
+      throttle.maxFailures,
+      'maxFailures',
+      'must be positive',
+    );
+  }
+  if (throttle.lockout <= Duration.zero) {
+    throw ArgumentError.value(throttle.lockout, 'lockout', 'must be positive');
   }
 }
