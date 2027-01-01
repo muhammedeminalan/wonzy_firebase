@@ -9,7 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - The documentation in Turkish: `README.tr.md`, a Turkish version of every guide in `doc/`, and a
-  short part in the README. The code is the same as in 0.8.0.
+  short part in the README.
+
+### Fixed
+
+- `downloadBytes` always fails with `tooLarge` for a file above `maxBytes`. On iOS and macOS a
+  small file could come through when the device was busy.
 
 ## 0.8.0 (2027-01-01)
 

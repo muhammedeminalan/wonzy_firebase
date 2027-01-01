@@ -183,6 +183,10 @@ final class WonzyStorage {
     if (maxBytes <= 0) return _invalid('maxBytes must be positive.');
     final result = await _call(path, (file) => file.getData(maxBytes));
     switch (result) {
+      case FireSuccess(data: final bytes?) when bytes.length > maxBytes:
+        // iOS and macOS compare the limit with the last progress report only,
+        // and a small file can arrive before there is one.
+        return FireFailure(_tooLarge(maxBytes));
       case FireSuccess(data: final bytes?):
         // Windows cuts a larger file off at the limit and calls it a success.
         if (!_isOn(TargetPlatform.windows) || bytes.length < maxBytes) {

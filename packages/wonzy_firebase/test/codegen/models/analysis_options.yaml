@@ -1,0 +1,7 @@
+include: ../../../../../analysis_options.yaml
+
+linter:
+  rules:
+    # The deprecated field is what the test is about. The rule only reports it
+    # in versions like 0.9.0, so an ignore comment is wrong in all the others.
+    remove_deprecations_in_breaking_versions: false
