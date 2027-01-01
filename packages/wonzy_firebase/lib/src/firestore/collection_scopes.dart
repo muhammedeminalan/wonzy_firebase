@@ -7,7 +7,25 @@ final class FireBatch {
   const FireBatch._(this._fire, this._scope);
 
   final WonzyFire _fire;
-  final WriteScope _scope;
+  final BatchScope _scope;
+
+  /// The batch of the SDK, for a write that this package does not cover, such
+  /// as one that merges:
+  ///
+  /// ```dart
+  /// batch.nativeBatch.set(
+  ///   counters.nativeReference.doc(id),
+  ///   {'visits': FieldValue.increment(1)},
+  ///   SetOptions(merge: true),
+  /// );
+  /// ```
+  ///
+  /// Do not commit it: that happens at the end. Its writes do not add meta
+  /// fields, do not count towards the 500, and a [FireCache] does not hear of
+  /// them.
+  ///
+  /// Throws a [StateError] after the body of [WonzyFire.runBatch] has ended.
+  WriteBatch get nativeBatch => _scope.native;
 
   /// The cache of another [WonzyFire] would not hear of a write, and its
   /// database can be another one.
@@ -24,6 +42,17 @@ final class FireTransaction {
 
   final WonzyFire _fire;
   final TransactionScope _scope;
+
+  /// The transaction of the SDK, for a read or a write that this package does
+  /// not cover.
+  ///
+  /// Every read still has to come before the first write, which the SDK checks
+  /// in debug mode only. Its writes do not add meta fields, and a [FireCache]
+  /// does not hear of them.
+  ///
+  /// Throws a [StateError] after the body of [WonzyFire.runTransaction] has
+  /// ended.
+  Transaction get nativeTransaction => _scope.native;
 
   /// See [FireBatch._scopeFor].
   TransactionScope _scopeFor(WonzyFire fire) => identical(fire, _fire)
@@ -89,16 +118,32 @@ base mixin SoftDeleteWrites<T extends Object, F extends TypedFields>
   /// Hides the document [id] from reads and queries.
   ///
   /// See [TypedSoftDeleteCollection.softDelete].
-  void softDelete(String id, {required String actorId}) => _scope.softDelete(
-    _collection.nativeReference,
-    id,
-    _collection._payloads,
-    actorId: actorId,
+  void softDelete(
+    String id, {
+    required String actorId,
+    List<FieldChange> Function(F fields)? changes,
+  }) => _scope.attempt(
+    () => _scope.softDelete(
+      _collection.nativeReference,
+      id,
+      _collection._payloads,
+      actorId: actorId,
+      changes: _collection._optional(changes),
+    ),
   );
 
   /// Undoes [softDelete] for the document [id].
-  void restore(String id) =>
-      _scope.restore(_collection.nativeReference, id, _collection._payloads);
+  ///
+  /// See [TypedSoftDeleteCollection.restore].
+  void restore(String id, {List<FieldChange> Function(F fields)? changes}) =>
+      _scope.attempt(
+        () => _scope.restore(
+          _collection.nativeReference,
+          id,
+          _collection._payloads,
+          changes: _collection._optional(changes),
+        ),
+      );
 }
 
 final class _SoftDeleteBatchCollection<T extends Object, F extends TypedFields>

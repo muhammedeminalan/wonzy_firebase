@@ -2,6 +2,7 @@
 library;
 
 export 'core.dart';
+export 'src/core/fire_times.dart' show FireTimes;
 export 'src/firestore/field_rules.dart' show FieldRules;
 export 'src/firestore/fire_builder.dart' show FireBuilder;
 export 'src/firestore/fire_call.dart'
@@ -10,7 +11,7 @@ export 'src/firestore/fire_config.dart' show FireConfig, PageProbe;
 export 'src/firestore/fire_doc.dart' show FireDoc;
 export 'src/firestore/firestore_error.dart'
     show FirestoreError, FirestoreErrorCode, FirestoreResult, TransactionAbort;
-export 'src/firestore/live_pages.dart' show LivePage, LivePages;
+export 'src/firestore/live_pages.dart' show LivePages, LoadedPages;
 export 'src/firestore/meta_fields.dart' show MetaFields;
 export 'src/firestore/read_policy.dart' show ReadPolicy;
 export 'src/firestore/wonzy_fire.dart'

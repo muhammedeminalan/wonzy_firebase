@@ -2,7 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Reads the fields of a document, or of a map inside of one.
 ///
-/// Only generated code uses it, so it can change together with the generator.
+/// Only generated code uses it. It changes in a major version only, because an
+/// app can have different minor versions of this package and the generator.
 /// A value that does not fit is a [FormatException] with the place of the
 /// value and the expected type, such as
 /// `Club.tags[2]: expected a String, found an int.` It never contains the

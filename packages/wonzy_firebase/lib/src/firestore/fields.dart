@@ -32,7 +32,7 @@ final class DocFields extends TypedFields {
 
 /// One field of a document, with values of type [V].
 @immutable
-base class FieldRef<V> {
+final class FieldRef<V> {
   /// Creates a reference. Every segment but the last is the name of a map.
   ///
   /// Values are given to the SDK as they are. For a class that it does not
