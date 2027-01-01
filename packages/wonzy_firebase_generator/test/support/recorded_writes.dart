@@ -5,14 +5,15 @@ import 'package:test/test.dart';
 
 import 'app_package.dart';
 import 'generated.dart';
+import 'readme.dart';
 import 'sources.dart';
 
-/// An app with two collections, and what `wonzy_firebase` writes into them.
+/// An app with three collections, and what `wonzy_firebase` writes into them.
 final class RecordedApp {
   RecordedApp._(this.directory, this.writes);
 
   /// The package of the app. Its `firestore.rules` has empty blocks, and
-  /// conditions that use the lists.
+  /// conditions that use the lists, for all but the class of the README.
   final Directory directory;
 
   /// Every write in the order in which it was sent.
@@ -21,7 +22,7 @@ final class RecordedApp {
   /// Generates the code of the models and runs it in the real runtime, which
   /// needs Flutter. Only the SDK is replaced: it writes down what it gets.
   static Future<RecordedApp> record() async {
-    final library = clubLibrary(_models);
+    final library = clubLibrary('$_models$readmeModel');
     final outputs = await generate({clubPath: library});
     final app = await createApp({
       'lib/club.dart': library,
@@ -136,7 +137,7 @@ class Post {
 }
 ''';
 
-/// As in the README. Who signed in is not what these tests are about.
+/// Who signed in, and which fields are protected, is not what these are about.
 const _rules = '''
 rules_version = '2';
 service cloud.firestore {
@@ -298,6 +299,13 @@ void main() {
       'set a post': () => posts.set('p', const Post('Hello')),
       'update a post': () =>
           posts.update('p', (p) => [p.text.set('Bye'), p.isDeleted.set(true)]),
+      'set a user': () => fire.users.set('ada', const User(name: 'Ada')),
+      'rename a user': () =>
+          fire.users.update('ada', (u) => [u.name.set('Ada L.')]),
+      'promote a user': () =>
+          fire.users.update('ada', (u) => [u.role.set('admin')]),
+      'softDelete a user': () =>
+          fire.users.softDelete('ada', actorId: 'ada'),
     };
     for (final MapEntry(key: method, value: call) in calls.entries) {
       _method = method;

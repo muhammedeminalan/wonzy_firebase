@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 /// The Firestore emulator through its REST API.
 ///
 /// A request without credentials is one of a signed out user, so the Security
-/// Rules apply to it. The token `owner` is the one of an administrator.
+/// Rules apply to it. To the token `owner` they do not apply.
 final class FirestoreEmulator {
   /// Talks to the emulator at [host], such as `127.0.0.1:8080`.
   FirestoreEmulator(this.host);
@@ -60,12 +60,30 @@ final class FirestoreEmulator {
 
   /// Sends one [write] and returns the HTTP status: 200 when it was accepted,
   /// and 403 when the Security Rules rejected it.
-  Future<int> commit(Map<String, Object?> write, {bool asOwner = false}) async {
+  ///
+  /// [user] is the id of who signed in.
+  Future<int> commit(Map<String, Object?> write, {String? user}) async {
     final (status, body) = await _send('POST', 'v1/$_documents:commit', {
       'writes': [write],
-    }, asOwner: asOwner);
+    }, token: user == null ? null : _tokenOf(user));
     expect(status, anyOf(200, 403), reason: '$body');
     return status;
+  }
+
+  /// Sends one [write] like a server, whatever the rules say.
+  Future<void> commitAsServer(Map<String, Object?> write) async {
+    final (status, body) = await _send('POST', 'v1/$_documents:commit', {
+      'writes': [write],
+    }, token: 'owner');
+    expect(status, 200, reason: '$body');
+  }
+
+  /// The emulator reads tokens without a signature, which Firebase rejects.
+  static String _tokenOf(String user) {
+    String encode(Object json) =>
+        base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
+    final header = encode({'alg': 'none', 'typ': 'JWT'});
+    return '$header.${encode({'sub': user, 'user_id': user})}.';
   }
 
   /// The fields of the document at [path], whatever the rules say.
@@ -74,7 +92,7 @@ final class FirestoreEmulator {
       'GET',
       'v1/$_documents/$path',
       null,
-      asOwner: true,
+      token: 'owner',
     );
     expect(status, 200, reason: '$body');
     return body['fields']! as Map<String, Object?>;
@@ -84,13 +102,13 @@ final class FirestoreEmulator {
     String method,
     String path,
     Object? body, {
-    bool asOwner = false,
+    String? token,
   }) async {
     final request = await _client.openUrl(
       method,
       Uri.parse('http://$host/$path'),
     );
-    if (asOwner) request.headers.set('authorization', 'Bearer owner');
+    if (token != null) request.headers.set('authorization', 'Bearer $token');
     if (body != null) {
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonEncode(body)));
