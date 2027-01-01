@@ -6,7 +6,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// A value that does not fit is a [FormatException] with the place of the
 /// value and the expected type, such as
 /// `Club.tags[2]: expected a String, found an int.` It never contains the
-/// value itself, which may be private.
+/// value itself or a key of a map, which may be private: the place of a value
+/// in a map is `Club.scores[*]`.
 final class FireMapReader {
   /// Reads [_fields].
   ///
@@ -46,8 +47,8 @@ final class FireValueReader {
   /// What the value is a part of: a [FireValueReader], or the name of a model.
   final Object _owner;
 
-  /// The name of a field, or the index in a list.
-  final Object _key;
+  /// The name of a field, the index in a list, or `null` in a map.
+  final Object? _key;
 
   final bool _isMissing;
 
@@ -99,7 +100,7 @@ final class FireValueReader {
   };
 
   /// The value as a [DateTime], which is what the runtime makes of every
-  /// [Timestamp] before a model is read.
+  /// [Timestamp] before a model is read. A [Timestamp] itself does not fit.
   DateTime asDateTime() => switch (_value) {
     final DateTime value => value,
     _ => _fail('a DateTime'),
@@ -152,7 +153,7 @@ final class FireValueReader {
   /// The value as a map whose values [read] returns.
   Map<String, V> asMap<V>(V Function(FireValueReader value) read) => {
     for (final MapEntry(:key, :value) in _map().entries)
-      key: read(FireValueReader._(value, this, key)),
+      key: read(FireValueReader._(value, this, null)),
   };
 
   /// The stored map as a model, which [read] creates.
@@ -176,7 +177,11 @@ final class FireValueReader {
 
   /// The place of the value, such as `Club.tags[2]`.
   @override
-  String toString() => _key is int ? '$_owner[$_key]' : '$_owner.$_key';
+  String toString() => switch (_key) {
+    null => '$_owner[*]',
+    final int index => '$_owner[$index]',
+    final name => '$_owner.$name',
+  };
 }
 
 /// Names of types are not reliable on the web, where a release build shortens
@@ -188,6 +193,7 @@ String _typeOf(Object? value) => switch (value) {
   double() => 'a double',
   bool() => 'a bool',
   DateTime() => 'a DateTime',
+  Timestamp() => 'a Timestamp',
   List<Object?>() => 'a List',
   Map<Object?, Object?>() => 'a Map',
   GeoPoint() => 'a GeoPoint',
