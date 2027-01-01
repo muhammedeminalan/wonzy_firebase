@@ -63,6 +63,22 @@ $_types
   return describe(specs.first.fields.single.type);
 }
 
+const _movieCollection = {
+  'app|lib/collection.dart': '''
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+part 'collection.g.dart';
+@FireModel()
+class MovieCollection { const MovieCollection(this.name); final String name; }
+typedef Next = MovieCollection;
+enum ShowFields { first, last }
+''',
+  'app|lib/collection.g.dart': '''
+part of 'collection.dart';
+class MovieCollectionFieldRef {}
+extension MovieCollectionFireModel on MovieCollection {}
+''',
+};
+
 void main() {
   test('the code of a type has import prefixes and no dynamic', () async {
     const codes = {
@@ -93,6 +109,58 @@ $_types
 ''');
 
       expect(codeOf(specs.first.fields.single.type), code);
+    }
+  });
+
+  group('an imported class with the name of a generated one', () {
+    for (final type in [
+      'MovieCollection?',
+      'Map<String, List<MovieCollection>>',
+      'Next',
+      'ShowFields',
+    ]) {
+      test('is a build error for the type $type', () async {
+        final isShow = type == 'ShowFields';
+        final name = isShow ? type : 'MovieCollection';
+        final model = isShow ? 'Show' : 'Movie';
+
+        await expectInvalid(
+          '''
+@FireCollection('movies')
+class Movie { const Movie(this.next); final $type next; }
+@FireCollection('shows')
+class Show { const Show(this.name); final String name; }
+''',
+          imports: "import 'collection.dart';",
+          others: _movieCollection,
+          problem:
+              'Movie.next needs the `$name` of package:app/collection.dart, '
+              'but this is also the name of a class that is generated for '
+              '$model.',
+          fix: 'Import `$name` with a prefix, or rename $model.',
+          element: 'next',
+        );
+      });
+    }
+
+    for (final import in [
+      '',
+      "import 'collection.dart';",
+      "import 'collection.dart' hide MovieCollection;",
+    ]) {
+      test('has a name with a prefix next to "$import"', () async {
+        final models = await specsOf(
+          '''
+@FireCollection('movies')
+class Movie { const Movie(this.next); final c.MovieCollection? next; }
+''',
+          imports: "$import import 'collection.dart' as c;",
+          others: _movieCollection,
+        );
+
+        final type = models.single.fields.single.type;
+        expect(describe(type), 'model c.MovieCollection?');
+      });
     }
   });
 
@@ -302,6 +370,25 @@ class Place {
       );
     });
 
+    test('a class with documents of its own', () async {
+      await expectInvalid(
+        '''
+@FireCollection('owners')
+class Owner { const Owner(this.name); final String name; }
+@FireModel()
+class Club { const Club(this.owners); final List<Owner> owners; }
+''',
+        problem:
+            'Club.owners has the unsupported type `Owner` in `List<Owner>`.',
+        fix:
+            'The documents of `Owner` have a collection of their own. Store '
+            'their id as a String, copy what you need into a class with '
+            '@FireModel(), or exclude the field with '
+            '@FireField(ignore: true).',
+        element: 'owners',
+      );
+    });
+
     test('a class of the package, used in its tests', () async {
       await expectLater(
         specsOfLibrary(
@@ -381,6 +468,24 @@ class Club { const Club(this.value); final Plain value; }
       );
     });
 
+    for (final name in ['List', 'Set']) {
+      test('a $name when its library has another one', () async {
+        await expectInvalid(
+          '''
+class $name {}
+@FireModel()
+class Club { const Club(this.tags); final core.$name<String> tags; }
+''',
+          imports: "import 'dart:core';\nimport 'dart:core' as core;",
+          problem:
+              'Club.tags needs the `$name` of dart:core, but in its library '
+              'this name means something else.',
+          fix: 'Rename the other `$name`, or import it with a prefix.',
+          element: 'tags',
+        );
+      });
+    }
+
     test('a type that does not exist', () async {
       await expectUnsupported(
         'List<Missing>',
@@ -415,10 +520,27 @@ class Club { const Club(this.value); final Plain value; }
       await expectUnsupported(
         'Place',
         problem:
-            'Club.value needs `PlaceFireModel`, which is generated in '
+            'Club.value needs `PlaceFireModel`, which exists in '
             'package:app/other.dart and in package:app/place.dart.',
-        fix: 'Import one of them with a prefix, or hide its `PlaceFireModel`.',
+        fix: 'Import `Place` with a prefix.',
         imports: "import 'place.dart'; import 'others.dart' hide Place;",
+        others: _place,
+      );
+    });
+
+    test('a model whose generated code its user hides', () async {
+      await expectInvalid(
+        '''
+class PlaceFieldRef {}
+@FireModel()
+class Club { const Club(this.value); final Place value; }
+''',
+        problem:
+            'Club.value needs `PlaceFieldRef`, which exists in '
+            'package:app/club.dart and in package:app/place.dart.',
+        fix: 'Import `Place` with a prefix.',
+        element: 'value',
+        imports: "import 'place.dart';",
         others: _place,
       );
     });
