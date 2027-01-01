@@ -111,7 +111,8 @@ final class FirestoreWatcher {
             .parseAll(found.nonNulls, fromDoc)
             .map(
               (items) => LivePage(
-                items: items,
+                // Every listener gets the same list.
+                items: List.unmodifiable(items),
                 hasMore: hasMore,
                 isFromCache: snapshot.metadata.isFromCache,
               ),
@@ -164,7 +165,7 @@ final class FirestoreWatcher {
         documentCount: count,
         reads: switch (count) {
           _ when isLocal => 0,
-          0 => 1,
+          0 => isFirstAnswer ? 1 : 0, // The price of an empty answer.
           _ => count,
         },
         isLocal: isLocal,
