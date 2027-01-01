@@ -68,6 +68,17 @@ class StubAuth extends Fake implements FirebaseAuth {
   }) => _signIn('signInWithEmail $email $password');
 
   @override
+  Future<UserCredential> signInAnonymously() => _signIn('signInAnonymously');
+
+  @override
+  Future<UserCredential> signInWithProvider(AuthProvider provider) =>
+      _signIn('signInWithProvider ${provider.providerId}');
+
+  @override
+  Future<UserCredential> signInWithCredential(AuthCredential credential) =>
+      _signIn('signInWithCredential ${credential.providerId}');
+
+  @override
   Future<void> sendPasswordResetEmail({
     required String email,
     ActionCodeSettings? actionCodeSettings,

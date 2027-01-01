@@ -5,6 +5,8 @@ import 'package:wonzy_firebase/src/auth/auth_claims.dart';
 import 'package:wonzy_firebase/src/auth/auth_config.dart';
 import 'package:wonzy_firebase/src/auth/auth_error.dart';
 import 'package:wonzy_firebase/src/auth/auth_guard.dart';
+import 'package:wonzy_firebase/src/auth/fire_credential.dart';
+import 'package:wonzy_firebase/src/auth/fire_provider.dart';
 import 'package:wonzy_firebase/src/auth/fire_user.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 
@@ -107,6 +109,62 @@ final class WonzyAuth {
         email: email,
         password: password,
       ),
+    );
+  }
+
+  /// Signs in a guest, who has an id but no way to prove who they are.
+  ///
+  /// Returns the same guest when one is signed in already, and replaces any
+  /// other user. Signing out loses the account for good. Needs the network.
+  /// Works on every platform.
+  Future<AuthResult<FireUser>> signInAnonymously() =>
+      _signIn(nativeAuth.signInAnonymously);
+
+  /// Opens the window of [provider] and signs in with the account that the user
+  /// chooses. Creates the account at the first time.
+  ///
+  /// | | Android | iOS | macOS | Web | Windows |
+  /// |---|---|---|---|---|---|
+  /// | Google | browser (1) | browser (1) | no | pop-up | no |
+  /// | Apple | browser | system dialog | system dialog | pop-up | no |
+  ///
+  /// 1. The Firebase documentation only describes the `google_sign_in` plugin
+  ///    here, which shows the accounts of the device. Prefer it, and pass its
+  ///    token to [signInWithCredential].
+  ///
+  /// Where the table says no, it fails with
+  /// [AuthErrorCode.unsupportedPlatform], and [signInWithCredential] still
+  /// works. Setup: https://firebase.google.com/docs/auth/flutter/federated-auth
+  ///
+  /// Fails with [AuthErrorCode.cancelled] when the user closes the window, with
+  /// [AuthErrorCode.accountExistsWithDifferentCredential], with
+  /// [AuthErrorCode.popupBlocked] on the web, or with
+  /// [AuthErrorCode.misconfigured]. There is no time limit, because it waits
+  /// for the user. Needs the network.
+  Future<AuthResult<FireUser>> signInWithProvider(FireProvider provider) =>
+      _guard.runWithUser(
+        () async => _userOf(
+          await askProvider(
+            provider,
+            popup: nativeAuth.signInWithPopup,
+            native: nativeAuth.signInWithProvider,
+          ),
+        ),
+      );
+
+  /// Signs in with a token that the app holds already. Creates the account at
+  /// the first time. Works on every platform.
+  ///
+  /// Fails with [AuthErrorCode.invalidCredentials] when the token has expired
+  /// or is for another app, with [AuthErrorCode.invalidVerificationCode] for a
+  /// wrong code from an SMS, or with
+  /// [AuthErrorCode.accountExistsWithDifferentCredential]. Needs the network.
+  Future<AuthResult<FireUser>> signInWithCredential(
+    FireCredential credential,
+  ) async {
+    if (problemOf(credential) case final problem?) return FireFailure(problem);
+    return _signIn(
+      () => nativeAuth.signInWithCredential(credential.nativeCredential),
     );
   }
 
