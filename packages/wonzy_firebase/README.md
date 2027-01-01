@@ -1,5 +1,7 @@
 # wonzy_firebase
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.tr.md)
+
 Cloud Firestore for Flutter with typed results, soft delete, pages and writes that know
 about being offline. No exceptions to catch. Collections are generated from your classes, or
 written by hand.
@@ -22,6 +24,23 @@ final result = await clubs.softDelete(clubId, actorId: userId);
 The API is stable. The
 [roadmap](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/docs/roadmap.md) says
 what comes next.
+
+**On this page:**
+[Quick start](#quick-start) ·
+[Without the generator](#without-the-generator) ·
+[Queries and pages](#queries-and-pages) ·
+[Writes](#writes) ·
+[Batches and transactions](#batches-and-transactions) ·
+[Errors](#errors) ·
+[Sign in](#sign-in) ·
+[Files](#files) ·
+[Functions](#functions) ·
+[Remote Config](#remote-config) ·
+[Guides](#guides) ·
+[Limits](#limits) ·
+[Compared with other packages](#compared-with-other-packages) ·
+[Compatibility](#compatibility) ·
+[Versions](#versions)
 
 ## Quick start
 
@@ -371,6 +390,16 @@ shows enums, JSON and live updates.
 
 ## Guides
 
+Each call, setting and annotation, with an example and what it returns when it fails:
+
+- [Set up](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/setup.md):
+  every setting, the names of the fields, retries, the memory, the SDK below.
+- [Models and collections](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/models.md):
+  every annotation, a collection by hand, typed fields.
+- [Queries](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/queries.md):
+  one document, filters, sorting, pages, streams, a widget, sums.
+- [Writes](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/writes.md):
+  every change of a field, receipts, whole queries, batches, transactions.
 - [Soft delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.md):
   what is written, the trash, documents from before.
 - [Offline writes](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/offline-writes.md):
@@ -458,6 +487,72 @@ The package follows [semantic versioning](https://semver.org). A minor version c
   models is taken by then, the generator says so.
 
 What is marked `@experimental` can change in a minor version.
+
+## Türkçe
+
+Flutter için Cloud Firestore: exception yerine tipli sonuçlar, soft delete, sayfalama ve kuyruktaki yazmayı
+onaylanmış yazmadan ayıran bir API. Auth, Storage, Functions ve Remote Config de pakette. Koleksiyonlar
+sınıflarınızdan üretilir ya da elle yazılır. Bu erken bir sürüm: API 1.0'dan önce değişebilir.
+
+Bu bölüm kısa bir özet. **[Türkçe sayfanın tamamı](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.tr.md)**
+sorguları, yazmaları, hataları, sınırları ve bütün rehberleri anlatıyor.
+
+Paketi ekleyin. Uygulamanızın ayrıca bir
+[Firebase projesine](https://firebase.google.com/docs/flutter/setup) ihtiyacı var:
+
+```sh
+flutter pub add wonzy_firebase cloud_firestore firebase_core \
+  dev:wonzy_firebase_generator dev:build_runner
+```
+
+Bir sınıfa annotation ekleyin:
+
+```dart
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+
+part 'club.g.dart';
+
+@FireCollection('clubs', softDelete: true)
+class Club {
+  const Club({required this.id, required this.name, required this.memberCount});
+
+  @FireId()
+  final String id;
+  final String name;
+  final int memberCount;
+}
+```
+
+Koleksiyonu üretin:
+
+```sh
+dart run build_runner build
+```
+
+Ve kullanın:
+
+```dart
+final fire = WonzyFire(FirebaseFirestore.instance);
+```
+
+```dart
+final page = await fire.clubs
+    .where((c) => c.name.isEqualTo('Chess'))
+    .orderBy((c) => c.memberCount.descending())
+    .getPage(limit: 20);
+
+final updated = await fire.clubs.update(
+  id,
+  (c) => [c.memberCount.increment(1)],
+);
+if (updated.isSuccess) print('One more member.');
+
+final deleted = await fire.clubs.softDelete(id, actorId: uid);
+if (deleted.isSuccess) print('Deleted. restore() brings it back.');
+```
+
+Beklenen hatalarda hiçbir çağrı exception fırlatmaz: her sonuç ya `FireSuccess` ya da kodu olan bir
+`FireFailure`'dır.
 
 ## License
 

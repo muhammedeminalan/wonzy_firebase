@@ -4,10 +4,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 0.8.0 is the first version on pub.dev. The ones below it were steps in the repository.
 
-## 1.0.0 (Unreleased)
+## 1.0.0 (2027-01-02)
 
 The API of 0.8.0 is stable: a breaking change needs version 2.0.0. What is marked
 `@experimental` is not part of that promise.
+
+## 0.8.1 (2027-01-02)
+
+### Added
+
+- The documentation in Turkish: `README.tr.md`, a Turkish version of every guide in `doc/`, and a
+  short part in the README.
+- Four guides with every call, setting and annotation of Firestore, in both languages: set up,
+  models and collections, queries, writes. Each has examples that are compiled and run by the tests,
+  and says what a call returns when it fails.
+- The guides for sign in, files, functions, Remote Config and testing now have every call, setting
+  and error code too, and a list of their parts.
+
+### Fixed
+
+- `downloadBytes` always fails with `tooLarge` for a file above `maxBytes`. On iOS and macOS a
+  small file could come through when the device was busy.
+- The guide for functions said that a function with `consumeAppCheckToken` accepts each token only
+  once. The server only marks a used token: your function has to read `request.app.alreadyConsumed`
+  and refuse it.
+- The guide for sign in says how to delete an account together with its data: ask again who is
+  there, delete the data, and call `deleteAccount` last.
 
 ## 0.8.0 (2027-01-01)
 

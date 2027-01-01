@@ -2,11 +2,20 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 0.2.0 (Unreleased)
+## 0.2.0 (2027-01-02)
 
 ### Changed
 
 - The package depends on `wonzy_firebase_core` 1.0.0.
+
+## 0.1.1 (2027-01-02)
+
+### Added
+
+- The documentation in Turkish: `README.tr.md`, a Turkish version of both guides in `doc/`, and a
+  short part in the README. The code is the same as in 0.1.0.
+- The README has every call, setting, permission state and error code, with what a message
+  contains.
 
 ## 0.1.0 (2027-01-01)
 

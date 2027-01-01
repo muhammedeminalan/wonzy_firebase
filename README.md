@@ -1,5 +1,7 @@
 # wonzy_firebase
 
+**English** | [Türkçe](README.tr.md)
+
 An open source Flutter package that wraps the Firebase SDKs: typed results instead of
 exceptions, soft delete, pages, writes that know about being offline, and typed collections that
 are generated from your classes.

@@ -142,6 +142,16 @@ void main() {
       });
     }
 
+    // StorageReference.checkSizeOverflow of firebase-ios-sdk 13.3.0 only reads
+    // the progress that was reported last, and a small file can be faster.
+    test('a file above the limit that came through is tooLarge', () async {
+      sdk.at(_path).onGetData = (_) async => bytes;
+
+      final result = await storage.downloadBytes(_path, maxBytes: 2);
+
+      expect(result.errorOrNull?.code, StorageErrorCode.tooLarge);
+    });
+
     for (final (label, getMetadata) in [
       ('the file fits', () async => StubFullMetadata({'size': 3})),
       ('nobody knows the size', () async => throw storageException('unknown')),

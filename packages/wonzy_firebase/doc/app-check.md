@@ -1,5 +1,7 @@
 # App Check
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/app-check.tr.md)
+
 Your Firebase keys are in every copy of your app, so anybody can take them out and call your project
 with a script. App Check lets Android, Apple or reCAPTCHA confirm that a call comes from your real
 app, and Firebase rejects the other ones. It works for Firestore, Storage, Auth (a preview),

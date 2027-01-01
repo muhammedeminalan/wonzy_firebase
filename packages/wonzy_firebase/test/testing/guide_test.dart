@@ -3,9 +3,15 @@
 // The examples show the call, and leave out what to do with its result.
 // ignore_for_file: unused_result
 
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wonzy_firebase/auth.dart';
 import 'package:wonzy_firebase/firestore.dart';
+import 'package:wonzy_firebase/functions.dart';
+import 'package:wonzy_firebase/remote_config.dart';
+import 'package:wonzy_firebase/storage.dart';
 import 'package:wonzy_firebase/testing.dart';
 
 import '../support/club.dart';
@@ -37,6 +43,19 @@ class ClubNames extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// What the screens of an app know about the account.
+// The app of the example has one method, a real one has more.
+// ignore: one_member_abstracts
+abstract interface class Account {
+  Future<AuthResult<FireUser>> signIn(String email, String password);
+}
+
+class NoConnection implements Account {
+  @override
+  Future<AuthResult<FireUser>> signIn(String email, String password) async =>
+      const FireFailure(AuthError(AuthErrorCode.unavailable));
 }
 
 void main() {
@@ -95,6 +114,83 @@ void main() {
 
     await db.enableNetwork();
     expect((await receipt.settled).isSuccess, isTrue);
+  });
+
+  test('a test can wait until the server has the writes', () async {
+    final db = FakeFirestore();
+    final clubs = clubsOf(
+      WonzyFire(
+        db,
+        config: const FireConfig(writeTimeout: Duration(milliseconds: 1)),
+      ),
+    );
+    await db.disableNetwork();
+    final receipt = (await clubs.set('a', club)).dataOrNull!;
+    var isSaved = false;
+    receipt.settled.then((result) => isSaved = result.isSuccess).ignore();
+    final answer = Completer<FirestoreErrorCode?>();
+    db.onRequest = (_) => answer.future;
+    var hasWaited = false;
+
+    Future<void> waitForTheServer() async {
+      await db.enableNetwork();
+      await db.waitForPendingWrites();
+      hasWaited = true;
+    }
+
+    final waiting = waitForTheServer();
+    await pumpEventQueue();
+    expect((isSaved, hasWaited), (false, false));
+
+    answer.complete(null);
+    await waiting;
+    await pumpEventQueue();
+    expect(isSaved, isTrue);
+  });
+
+  test('a request says what it wants', () async {
+    final db = FakeFirestore();
+    final clubs = clubsOf(WonzyFire(db));
+    final asked = <String>[];
+    db.onRequest = (request) {
+      final hasData = request.data == null ? '' : ' with data';
+      asked.add('${request.kind.name} ${request.path}$hasData');
+      return null;
+    };
+    await clubs.set('a', club);
+    await clubs.set('a', club);
+    await clubs.softDelete('a', actorId: 'u1');
+    await clubs.restore('a');
+    await clubs.get('a');
+    await clubs.getList();
+    await clubs.count();
+    await clubs.hardDelete('a');
+    expect(asked, [
+      'create clubs/a with data',
+      'update clubs/a with data',
+      'update clubs/a with data',
+      'update clubs/a with data',
+      'get clubs/a',
+      'list clubs',
+      'list clubs',
+      'delete clubs/a',
+    ]);
+  });
+
+  test('the other products need no fake', () async {
+    final Account account = NoConnection();
+    final result = await account.signIn('a@example.com', 'secret1');
+    expect(result.errorOrNull?.code, AuthErrorCode.unavailable);
+    const success = FireSuccess<FireUser, AuthError>(FireUser(uid: 'u1'));
+    expect(success.dataOrNull?.uid, 'u1');
+    expect(
+      const <FireError>[
+        StorageError(StorageErrorCode.unavailable),
+        FunctionsError(FunctionsErrorCode.unavailable, function: 'joinClub'),
+        RemoteConfigError(RemoteConfigErrorCode.unavailable),
+      ].map((error) => error.isUnexpected),
+      everyElement(isFalse),
+    );
   });
 
   testWidgets('the screen hears about a new club', (tester) async {

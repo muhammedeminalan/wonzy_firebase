@@ -1,8 +1,20 @@
 # wonzy_firebase_generator
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_generator/README.tr.md)
+
 The code generator for
 [`wonzy_firebase`](https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase).
 It writes typed Firestore collections, filters and updates from annotated Dart classes.
+
+**On this page:**
+[Install](#install) ·
+[Use](#use) ·
+[What is generated](#what-is-generated) ·
+[Models](#models) ·
+[Security Rules](#security-rules) ·
+[Limits](#limits) ·
+[Build options](#build-options) ·
+[Build time](#build-time)
 
 ## Install
 
@@ -82,8 +94,8 @@ one variant work, and so does `json_serializable` on the same class.
 - Reading fails when a field is missing or has another type. Give a new field a default value
   or a type that accepts `null` while old documents exist.
 - `createdAt` and `updatedAt` are read and never written by the model: the package sets them.
-  `@FireCollection(times: FireTimes.created)` leaves the other one to you, and
-  `FireTimes.none` both.
+  `@FireCollection(times: FireTimes.created)` or `FireTimes.updated` sets that one and leaves
+  the other one to you, and `FireTimes.none` both.
   With `softDelete: true` the same is true for `isDeleted`, `deletedAt` and `deletedBy`.
   Another type, such as `int createdAt`, is a build error. The generator does not know the
   names that `FireConfig` sets, so this is also true when you have renamed them.
@@ -378,6 +390,65 @@ Measured with 20 libraries, each with one collection of eight or nine fields and
 
 After a change the generator runs for the changed library and for those that import it. Only
 files whose content is different are written.
+
+## Türkçe
+
+[`wonzy_firebase`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.tr.md)
+için kod üreteci. Annotation eklediğiniz Dart sınıflarından tipli Firestore koleksiyonları, filtreler ve
+güncellemeler yazar.
+
+Bu bölüm kısa bir özet.
+**[Türkçe sayfanın tamamı](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_generator/README.tr.md)**
+tipleri, alan sınırlarını ve Security Rules komutunu anlatıyor.
+
+Paketleri ekleyin. `wonzy_firebase` ile generator'ın minor sürümü aynı olmalıdır:
+
+```sh
+flutter pub add wonzy_firebase dev:wonzy_firebase_generator dev:build_runner
+```
+
+Bir sınıfa annotation ekleyin:
+
+```dart
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+
+part 'club.g.dart';
+
+@FireCollection('clubs', softDelete: true)
+class Club {
+  const Club({required this.id, required this.name, required this.memberCount});
+
+  @FireId()
+  final String id;
+  final String name;
+  final int memberCount;
+}
+```
+
+Generator'ı bir kez çalıştırın ya da dosyaları izlemesini sağlayın:
+
+```sh
+dart run build_runner build
+dart run build_runner watch
+```
+
+Koleksiyonu kullanın:
+
+```dart
+final page = await fire.clubs
+    .where((c) => c.name.isEqualTo('Chess'))
+    .orderBy((c) => c.memberCount.descending())
+    .getPage(limit: 20);
+
+final updated = await fire.clubs.update(
+  id,
+  (c) => [c.memberCount.increment(1)],
+);
+if (updated.isSuccess) print('One more member.');
+
+final deleted = await fire.clubs.softDelete(id, actorId: uid);
+if (deleted.isSuccess) print('Deleted. restore() brings it back.');
+```
 
 ## License
 

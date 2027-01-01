@@ -16,4 +16,5 @@ Closes #
 - [ ] Every acceptance criterion has a test
 - [ ] Public API is documented
 - [ ] CHANGELOG, README and feature matrix updated, or not needed
+- [ ] User documentation changed in English and in Turkish, or not needed
 - [ ] No breaking change, or marked with `!` and explained

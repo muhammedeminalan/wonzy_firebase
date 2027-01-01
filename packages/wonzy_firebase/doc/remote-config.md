@@ -1,5 +1,7 @@
 # Change values without an update
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/remote-config.tr.md)
+
 ```dart
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:wonzy_firebase/remote_config.dart';
@@ -14,6 +16,14 @@ has less code. The plugin `firebase_remote_config` is still a dependency of ever
 package.
 
 Everybody who has the app can read all values. Never put a key or a password there.
+
+- [Declare each parameter once](#declare-each-parameter-once)
+- [Read a value](#read-a-value)
+- [A wrong value in the console](#a-wrong-value-in-the-console)
+- [Get new values](#get-new-values)
+- [Settings](#settings)
+- [Live updates](#live-updates)
+- [Platforms](#platforms)
 
 ## Declare each parameter once
 
@@ -50,6 +60,8 @@ abstract final class Parameters {
 }
 ```
 
+Each of them is a `RemoteParameter`, with a `name` and a `defaultValue`.
+
 The default is in the code only, so there is no `setDefaults` to keep in step. The name of an enum
 value is the text in the console.
 
@@ -64,15 +76,16 @@ app fetched and made active. The device keeps that one, so it is there at the ne
 
 You get the default
 
-- before the first `refresh` on this device,
+- before the first `refresh` that succeeds on this device,
 - when the console has no value, or says "Use in-app default",
 - when the value in the console has the wrong type,
 - on the web also after each start, until the first `refresh` is done, whether it works or not.
 
 ## A wrong value in the console
 
-Somebody writes `many` where the app reads a number. The app does not crash, and it does not get `0`
-as with the SDK. It gets the default, and you get an error, once for each wrong value:
+Somebody writes `many` where the app reads a number. The app does not crash, and it does not get `0` as
+with the SDK. It gets the default, and you get an error, once for each wrong value after each start of
+the app:
 
 ```dart
 final reporting = WonzyRemoteConfig(
@@ -146,14 +159,30 @@ a pause that gets longer each time, up to some hours. On Android it goes on afte
 
 The SDKs are not equally good at telling these apart:
 
-- When `unavailable` never goes away on a device that is online, read `error.message`. The phones use the
-  same code when they cannot register the app, for example with a wrong API key.
-- `tooManyRequests` does not always mean that your app asked too often. The SDK makes the same pause when the
-  server has trouble of its own. On the web a refresh waits during the pause, so this comes only at the
-  end of the time limit.
-- On iPhones and Macs the SDK runs only one fetch at a time. A `refresh` during the one of a live update
-  fails with `cancelled`, and ends the other one too. That is why the first `refresh` comes before
-  `watchUpdates`.
+- When `unavailable` never goes away on a device that is online, read `error.message`. The phones use
+  the same code when they cannot register the app, for example with a wrong API key.
+- `tooManyRequests` does not always mean that your app asked too often. The SDK makes the same pause
+  when the server has trouble of its own. On the web a refresh waits during the pause, so this comes
+  only at the end of the time limit.
+- On iPhones and Macs the SDK runs only one fetch at a time. A `refresh` during the one of a live
+  update fails with `cancelled` when the values are older than `minimumFetchInterval`, and the first
+  `refresh` ends the other one too. That is why the first `refresh` comes before `watchUpdates`.
+
+`refresh` returns a `RemoteConfigResult`, short for `FireResult<T, RemoteConfigError>`. The error has
+the `code`, a `RemoteConfigErrorCode`, the `parameter` when it is about one, `isUnexpected`, and for
+your logs `message`, `cause` and `stackTrace`. They can hold a part of the value.
+
+## Settings
+
+| Setting of `RemoteConfigOptions` | Default | What it does |
+|---|---|---|
+| `timeout` | 15 seconds | How long `refresh` waits. At least one second |
+| `minimumFetchInterval` | 12 hours | How old the values may be before `refresh` asks the server again |
+| `onUnexpectedError` | Nothing | Hears of every error with `isUnexpected`, and is the only way to hear of a wrong value |
+
+Numbers that cannot work throw an `ArgumentError`. `config.nativeRemoteConfig` is the
+`FirebaseRemoteConfig` of the SDK, for example for custom signals. Its `setDefaults` has no effect on
+`value`.
 
 ## Live updates
 
@@ -177,20 +206,21 @@ that changed, and `config.value` has the new values already. Live updates do not
 What you can rely on, and what not:
 
 - There is a connection while somebody listens and the app is in the foreground. An app that comes back
-  hears of a change then. Cancel the subscription to close it. On the web it stays open until the page is
-  closed.
+  hears of a change then. Cancel the subscription to close it. On the web it stays open until the page
+  is closed.
 - A failure is an event, and the stream goes on. But in general only the web has one. On Android,
   iPhones and Macs the plugin loses the errors of the SDK, so nothing tells that live updates do not
   work. Call `refresh` at each start as well.
 - On the web, no event comes before the first successful `refresh`.
-- On Windows and Linux, the only event is a failure with `unsupportedPlatform`, and the stream ends.
-- New values are active at once, also in the middle of something. Keep a value in a variable when it must
-  not change while the user does something.
+- On Windows, the only event is a failure with `unsupportedPlatform`, and the stream ends.
+- New values are active at once, also in the middle of something. Keep a value in a variable when it
+  must not change while the user does something.
 
 ## Platforms
 
 Android, iOS, macOS, the web and Windows. macOS needs the capability "Keychain Sharing", or each fetch
-fails. On Linux there is no plugin: `value` returns the defaults, and `refresh` fails with `unknown`.
+fails. Firebase has no plugin for Linux: `Firebase.initializeApp` already fails there.
 
 There is no emulator for Remote Config. In a test, use the defaults, or read the values through a class
-of your own that the test can replace.
+of your own that the test can replace. The `clock` of `WonzyRemoteConfig` only says how old the last
+fetch is.
