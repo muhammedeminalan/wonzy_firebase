@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/core/page_result.dart';
-import 'package:wonzy_firebase/src/storage/local_file.dart';
 import 'package:wonzy_firebase/src/storage/sdk_upload.dart';
 import 'package:wonzy_firebase/src/storage/storage_entry.dart';
 import 'package:wonzy_firebase/src/storage/storage_error.dart';
@@ -11,6 +10,7 @@ import 'package:wonzy_firebase/src/storage/storage_error_mapper.dart';
 import 'package:wonzy_firebase/src/storage/storage_file_info.dart';
 import 'package:wonzy_firebase/src/storage/storage_page_cursor.dart';
 import 'package:wonzy_firebase/src/storage/storage_upload.dart';
+import 'package:wonzy_firebase/src/storage/upload_source.dart';
 
 /// Cloud Storage with typed results.
 ///
@@ -62,20 +62,18 @@ final class WonzyStorage {
     required String contentType,
     String? cacheControl,
     Map<String, String> customMetadata = const {},
-  }) {
-    final fullPath = _filePath(path);
-    if (fullPath == null) return SdkUpload.rejected(_invalidPath);
-    final metadata = SettableMetadata(
+  }) => _upload(
+    path,
+    FireSuccess((
+      size: bytes.length,
+      upload: (to, metadata) => to.putData(bytes, metadata),
+    )),
+    SettableMetadata(
       contentType: contentType,
       cacheControl: cacheControl,
       customMetadata: customMetadata,
-    );
-    return SdkUpload(
-      path: fullPath,
-      totalBytes: bytes.length,
-      start: () => _storage.ref(fullPath).putData(bytes, metadata),
-    );
-  }
+    ),
+  );
 
   /// Uploads the file at [localPath] on this device to [path], without reading
   /// it into memory. The upload starts at once.
@@ -93,15 +91,24 @@ final class WonzyStorage {
     required String contentType,
     String? cacheControl,
     Map<String, String> customMetadata = const {},
-  }) {
-    final fullPath = _filePath(path);
-    if (fullPath == null) return SdkUpload.rejected(_invalidPath);
-    final metadata = SettableMetadata(
+  }) => _upload(
+    path,
+    openLocalFile(localPath),
+    SettableMetadata(
       contentType: contentType,
       cacheControl: cacheControl,
       customMetadata: customMetadata,
-    );
-    return switch (openLocalFile(localPath)) {
+    ),
+  );
+
+  StorageUpload _upload(
+    String path,
+    StorageResult<UploadSource> source,
+    SettableMetadata metadata,
+  ) {
+    final fullPath = _filePath(path);
+    if (fullPath == null) return SdkUpload.rejected(_invalidPath);
+    return switch (source) {
       FireFailure(:final error) => SdkUpload.rejected(error),
       FireSuccess(data: (:final size, :final upload)) => SdkUpload(
         path: fullPath,

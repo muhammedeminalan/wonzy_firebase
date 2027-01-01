@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:wonzy_firebase/src/core/fire_result.dart';
-import 'package:wonzy_firebase/src/storage/local_file.dart';
 import 'package:wonzy_firebase/src/storage/storage_error.dart';
+import 'package:wonzy_firebase/src/storage/upload_source.dart';
 
 /// Looks at the file at [path] in the file system.
-StorageResult<LocalFile> openLocalFile(String path) {
+StorageResult<UploadSource> openLocalFile(String path) {
   final stat = FileStat.statSync(path);
   if (stat.type != FileSystemEntityType.file) {
     return const FireFailure(
