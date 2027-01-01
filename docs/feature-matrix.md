@@ -22,7 +22,7 @@ source at the commits pinned in `tool/fetch_refs.sh`. Refresh with the `wf-rival
 ## Firestore features
 
 The last column is the version that has the feature, or is planned to have it. Everything up to
-0.4 is in the repository. Nothing is published on pub.dev yet.
+0.5 is in the repository. Nothing is published on pub.dev yet.
 
 | Feature | firestore_odm | firestore_plus | firestore_builder | cloud_firestore_odm | wonzy target |
 |---|---|---|---|---|---|
