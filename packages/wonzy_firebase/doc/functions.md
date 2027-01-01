@@ -21,6 +21,16 @@ For functions in two regions, create two of these.
 you call a function. On Android it adds the permissions `WAKE_LOCK` and
 `com.google.android.c2dm.permission.RECEIVE` to the app.
 
+- [Declare it once, call it anywhere](#declare-it-once-call-it-anywhere)
+- [Errors](#errors)
+- [The time limit](#the-time-limit)
+- [Settings](#settings)
+- [Nothing is repeated](#nothing-is-repeated)
+- [App Check](#app-check)
+- [A function at another address](#a-function-at-another-address)
+- [The emulator](#the-emulator)
+- [Not covered](#not-covered)
+
 ## Declare it once, call it anywhere
 
 A function on the server:
@@ -72,6 +82,10 @@ final leaveAll = functions.callable<void, void>(
 await leaveAll(null);
 ```
 
+`callable` returns a `FireCallable`. It can be called like a function, and has the `name` and the
+`timeout` of the function. The answer is a `FunctionsResult`, short for `FireResult<T,
+FunctionsError>`.
+
 ## Errors
 
 ```dart
@@ -91,6 +105,16 @@ String textOf(FunctionsError error) => switch (error.code) {
 `details` is the third argument of the `HttpsError`. Use it, and not `message`, to choose a text:
 `message` is not translated, and the web adds the HTTP status to it.
 
+A `FunctionsError` has:
+
+| Property | Tells |
+|---|---|
+| `code` | What went wrong, for a `switch`. End it with `_`, because later versions can add codes |
+| `details` | The third argument of the `HttpsError`, as JSON, or `null` |
+| `function` | The name of the function, or its address without the query |
+| `message`, `cause`, `stackTrace` | The text, the exception and where it was thrown. For logs only |
+| `isUnexpected` | This looks like a bug, see the last column below |
+
 Your function can throw any code but `parse`. These also come from Firebase or from this package:
 
 | Code | Means | `isUnexpected` |
@@ -98,13 +122,13 @@ Your function can throw any code but `parse`. These also come from Firebase or f
 | `unavailable` | No answer, mostly because the device is offline | |
 | `deadlineExceeded` | No answer within the time limit | |
 | `unauthenticated` | Nobody is signed in, the session has ended, or App Check did not accept the app | |
-| `permissionDenied` | Google Cloud does not let everybody call the function | |
+| `permissionDenied` | On phones: Google Cloud does not let everybody call the function | |
 | `notFound` | There is no such function in this region | |
 | `resourceExhausted` | A quota is used up | |
-| `invalidArgument` | `encode` threw, or returned something that JSON does not have | yes |
+| `invalidArgument` | `encode` threw, or returned something that JSON does not have. Your function can throw it too | yes |
 | `internal` | The function crashed. Its log says why | yes |
 | `parse` | `decode` could not read the answer. The function did its work | yes |
-| `unknown` | Anything else, and every call on Windows and Linux | yes |
+| `unknown` | Anything else, and every call on Windows | yes |
 
 `cancelled`, `alreadyExists`, `failedPrecondition`, `aborted` and `outOfRange` come from your
 function, and so do `unimplemented` and `dataLoss`, which are unexpected.
@@ -129,9 +153,11 @@ Three things to know:
 - The SDKs have different codes for a device that is offline. This package returns `unavailable` for
   all of them. On the web, a wrong name or region looks the same.
 - On phones, a session that has ended makes every call fail with `unauthenticated`, also one to a
-  function that needs no user: the SDK renews the session first, and sends nothing when that fails.
-  Sign the user out, or let them sign in again.
-- Do not throw `internal` with details. On Apple platforms the SDK drops them.
+  function that needs no user. It begins when the id token runs out, at most an hour later: the SDK
+  renews it first, and sends nothing when that fails. Sign the user out, or let them sign in again.
+- Two codes are a bad choice for your function. `invalid-argument` counts as a bug of the app, so
+  throw `failed-precondition` for what a user typed. And `internal` loses its details on Apple
+  platforms, where `unknown` without details arrives as `unavailable`.
 
 ## The time limit
 
@@ -151,6 +177,23 @@ The limit counts everything, also the time to renew the session and the App Chec
 of the SDKs begin after that, and on Apple platforms they only count the time without any data.
 
 The limit ends the waiting and not the function. Set `timeoutSeconds` on the server as well.
+
+## Settings
+
+| Setting of `FunctionsConfig` | Default | What it does |
+|---|---|---|
+| `timeout` | 60 seconds | How long a call waits, when the function has no limit of its own |
+| `onUnexpectedError` | Nothing | Hears of every error with `isUnexpected`. What it throws is ignored |
+
+| Parameter of `callable` | Default | What it does |
+|---|---|---|
+| `encode`, `decode` | Required | Turn the request into JSON, and the answer into your type |
+| `timeout` | The one of the config | The limit of this function |
+| `limitedUseAppCheckToken` | `false` | See [App Check](#app-check) |
+
+A limit of zero throws an `ArgumentError`. `callableFromUri` takes the same. Everything else has the
+SDK: `functions.nativeFunctions` is its `FirebaseFunctions`, and its calls throw a
+`FirebaseFunctionsException`.
 
 ## Nothing is repeated
 
@@ -178,9 +221,10 @@ With App Check in the app, each call carries its token, with no code here. Witho
 function with `enforceAppCheck` answers `unauthenticated`. That is the same code as for a user who
 is not signed in, so check both.
 
-A function with `consumeAppCheckToken` accepts each token only once. Declare it with
-`limitedUseAppCheckToken: true`. Every call then gets a new token first, which takes time and counts
-against the quota of the provider.
+With `consumeAppCheckToken`, the server marks each token as used. It does not refuse a used one by
+itself: your function has to read `request.app.alreadyConsumed` and throw. Declare such a function
+with `limitedUseAppCheckToken: true`. Every call then gets a new token first, which takes time and
+counts against the quota of the provider.
 
 ## A function at another address
 
@@ -195,8 +239,8 @@ final quote = functions.callableFromUri<void, String>(
 For a domain of your own or another project. Functions of the second generation do not need it:
 their name and region are enough. The region and the emulator do not count for an address.
 
-The SDK sends the id token of the user to this address. Write it into the app, and never take it
-from a link or a document.
+The SDK sends the id token of the user and the token of App Check to this address. So use `https`,
+write the address into the app, and never take it from a link or a document.
 
 ## The emulator
 
@@ -204,10 +248,10 @@ from a link or a document.
 functions.nativeFunctions.useFunctionsEmulator('localhost', 5001);
 ```
 
-An iPhone that calls the emulator on your computer fails with `unauthenticated` as soon as somebody
-is signed in: the SDK does not send tokens over `http` to another machine. From `cloud_functions`
-7.0.0 on, `allowInsecureTokenAttachment` allows it in debug builds. The simulator has no such
-problem.
+An iPhone that calls the emulator on your computer fails with `unauthenticated` as soon as there is
+a token to send, of a user, App Check or Messaging: the SDK does not send tokens over `http` to
+another machine. From `cloud_functions` 7.0.0 on, `allowInsecureTokenAttachment` allows it in debug
+builds. The simulator has no such problem.
 
 ## Not covered
 

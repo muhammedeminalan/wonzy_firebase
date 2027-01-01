@@ -20,6 +20,16 @@ fonksiyonlar için bunlardan iki tane oluşturun.
 plugin'i ise bu paketi kullanan her uygulamanın bağımlılığıdır. Siz bir fonksiyon çağırana kadar hiçbir şey
 göndermez. Android'de uygulamaya `WAKE_LOCK` ve `com.google.android.c2dm.permission.RECEIVE` izinlerini ekler.
 
+- [Bir kez tanımlayın, her yerden çağırın](#bir-kez-tanımlayın-her-yerden-çağırın)
+- [Hatalar](#hatalar)
+- [Zaman sınırı](#zaman-sınırı)
+- [Ayarlar](#ayarlar)
+- [Hiçbir şey tekrarlanmaz](#hiçbir-şey-tekrarlanmaz)
+- [App Check](#app-check)
+- [Başka bir adresteki fonksiyon](#başka-bir-adresteki-fonksiyon)
+- [Emülatör](#emülatör)
+- [Kapsam dışı](#kapsam-dışı)
+
 ## Bir kez tanımlayın, her yerden çağırın
 
 Sunucudaki bir fonksiyon:
@@ -71,6 +81,9 @@ final leaveAll = functions.callable<void, void>(
 await leaveAll(null);
 ```
 
+`callable` bir `FireCallable` döndürür. Fonksiyon gibi çağrılabilir; fonksiyonun `name`'i ve `timeout`'u vardır.
+Cevap bir `FunctionsResult`'tır, yani `FireResult<T, FunctionsError>`'ın kısası.
+
 ## Hatalar
 
 ```dart
@@ -90,6 +103,16 @@ String textOf(FunctionsError error) => switch (error.code) {
 `details`, `HttpsError`'ın üçüncü argümanıdır. Metin seçmek için `message`'ı değil onu kullanın: `message`
 çevrilmez ve web ona HTTP durum kodunu ekler.
 
+Bir `FunctionsError`'da şunlar vardır:
+
+| Özellik | Ne söyler? |
+|---|---|
+| `code` | Neyin yanlış gittiği; `switch` için. Sonraki sürümler yeni kodlar ekleyebilir, bu yüzden `_` ile bitirin |
+| `details` | `HttpsError`'ın üçüncü argümanı, JSON olarak, ya da `null` |
+| `function` | Fonksiyonun adı ya da sorgu kısmı olmadan adresi |
+| `message`, `cause`, `stackTrace` | Metin, exception ve fırlatıldığı yer. Yalnızca loglar için |
+| `isUnexpected` | Bu bir bug'a benziyor, aşağıdaki son sütuna bakın |
+
 Fonksiyonunuz `parse` dışında her kodu fırlatabilir. Şunlar Firebase'den ya da bu paketten de gelir:
 
 | Kod | Anlamı | `isUnexpected` |
@@ -97,13 +120,13 @@ Fonksiyonunuz `parse` dışında her kodu fırlatabilir. Şunlar Firebase'den ya
 | `unavailable` | Cevap yok, çoğunlukla cihaz çevrimdışı olduğu için | |
 | `deadlineExceeded` | Zaman sınırı içinde cevap gelmedi | |
 | `unauthenticated` | Kimse giriş yapmamış, oturum sona ermiş ya da App Check uygulamayı kabul etmemiş | |
-| `permissionDenied` | Google Cloud, fonksiyonun herkes tarafından çağrılmasına izin vermiyor | |
+| `permissionDenied` | Telefonlarda: Google Cloud, fonksiyonun herkes tarafından çağrılmasına izin vermiyor | |
 | `notFound` | Bu bölgede böyle bir fonksiyon yok | |
 | `resourceExhausted` | Bir kota doldu | |
-| `invalidArgument` | `encode` exception fırlattı ya da JSON'da olmayan bir şey döndürdü | evet |
+| `invalidArgument` | `encode` exception fırlattı ya da JSON'da olmayan bir şey döndürdü. Fonksiyonunuz da fırlatabilir | evet |
 | `internal` | Fonksiyon çöktü. Sebebi kendi logunda | evet |
 | `parse` | `decode` cevabı okuyamadı. Fonksiyon işini yaptı | evet |
-| `unknown` | Diğer her şey ile Windows ve Linux'taki bütün çağrılar | evet |
+| `unknown` | Diğer her şey ile Windows'taki bütün çağrılar | evet |
 
 `cancelled`, `alreadyExists`, `failedPrecondition`, `aborted` ve `outOfRange` sizin fonksiyonunuzdan gelir.
 `unimplemented` ve `dataLoss` da öyledir, bu ikisi beklenmeyen hatalardır.
@@ -127,9 +150,12 @@ Bilmeniz gereken üç şey:
 - SDK'ların çevrimdışı bir cihaz için farklı kodları vardır. Bu paket hepsi için `unavailable` döndürür. Web'de
   yanlış bir ad ya da bölge de aynı görünür.
 - Telefonlarda sona ermiş bir oturum, kullanıcı gerektirmeyen bir fonksiyona yapılan dahil her çağrının
-  `unauthenticated` ile hata vermesine yol açar: SDK önce oturumu yeniler, bu olmazsa hiçbir şey göndermez.
-  Kullanıcının oturumunu kapatın ya da yeniden giriş yapmasını sağlayın.
-- `internal`'ı details ile fırlatmayın. Apple platformlarında SDK onları atar.
+  `unauthenticated` ile hata vermesine yol açar. Bu, id token'ın süresi dolunca, en geç bir saat sonra başlar: SDK
+  önce onu yeniler, bu olmazsa hiçbir şey göndermez. Kullanıcının oturumunu kapatın ya da yeniden giriş yapmasını
+  sağlayın.
+- Fonksiyonunuz için iki kod kötü bir seçimdir. `invalid-argument` uygulamanın bir bug'ı sayılır, bu yüzden
+  kullanıcının yazdığı bir şey için `failed-precondition` fırlatın. `internal` ise Apple platformlarında details'ını
+  kaybeder; orada details'sız `unknown` da `unavailable` olarak gelir.
 
 ## Zaman sınırı
 
@@ -149,6 +175,22 @@ Sınır her şeyi sayar, oturumu ve App Check token'ını yenileme süresi de bu
 sonra başlar ve Apple platformlarında yalnızca hiç veri gelmeyen süreyi sayar.
 
 Sınır, fonksiyonu değil beklemeyi bitirir. Sunucuda da `timeoutSeconds` ayarlayın.
+
+## Ayarlar
+
+| `FunctionsConfig` ayarı | Varsayılan | Ne yapar? |
+|---|---|---|
+| `timeout` | 60 saniye | Fonksiyonun kendi sınırı yoksa bir çağrı ne kadar bekler? |
+| `onUnexpectedError` | Yok | `isUnexpected` olan her hatayı alır. Onun fırlattığı şey dikkate alınmaz |
+
+| `callable` parametresi | Varsayılan | Ne yapar? |
+|---|---|---|
+| `encode`, `decode` | Zorunlu | İsteği JSON'a, cevabı sizin tipinize çevirir |
+| `timeout` | Config'teki | Bu fonksiyonun sınırı |
+| `limitedUseAppCheckToken` | `false` | Bkz. [App Check](#app-check) |
+
+Sıfır olan bir sınır `ArgumentError` fırlatır. `callableFromUri` da aynılarını alır. Geri kalan her şey SDK'dadır:
+`functions.nativeFunctions` onun `FirebaseFunctions`'ıdır ve çağrıları `FirebaseFunctionsException` fırlatır.
 
 ## Hiçbir şey tekrarlanmaz
 
@@ -176,7 +218,8 @@ Uygulamada App Check varsa her çağrı onun token'ını taşır, burada kod ger
 bir fonksiyon, geçerli token olmadan `unauthenticated` ile cevap verir. Bu kod, giriş yapmamış bir kullanıcı
 için dönen kodla aynıdır, bu yüzden ikisini de kontrol edin.
 
-`consumeAppCheckToken` kullanan bir fonksiyon her token'ı yalnızca bir kez kabul eder. Onu
+`consumeAppCheckToken` ile sunucu her token'ı kullanılmış olarak işaretler. Kullanılmış bir token'ı kendiliğinden
+reddetmez: fonksiyonunuz `request.app.alreadyConsumed`'u okuyup hata fırlatmalıdır. Böyle bir fonksiyonu
 `limitedUseAppCheckToken: true` ile tanımlayın. O zaman her çağrı önce yeni bir token alır; bu zaman alır ve
 sağlayıcının kotasından düşer.
 
@@ -193,8 +236,8 @@ final quote = functions.callableFromUri<void, String>(
 Kendi alan adınız ya da başka bir proje için. İkinci nesil fonksiyonlar buna ihtiyaç duymaz: adları ve bölgeleri
 yeter. Adres verildiğinde bölge ve emülatör dikkate alınmaz.
 
-SDK bu adrese kullanıcının id token'ını gönderir. Adresi uygulamanın içine yazın, asla bir linkten ya da
-dokümandan almayın.
+SDK bu adrese kullanıcının id token'ını ve App Check token'ını gönderir. Bu yüzden `https` kullanın, adresi
+uygulamanın içine yazın, asla bir linkten ya da dokümandan almayın.
 
 ## Emülatör
 
@@ -202,9 +245,10 @@ dokümandan almayın.
 functions.nativeFunctions.useFunctionsEmulator('localhost', 5001);
 ```
 
-Bilgisayarınızdaki emülatörü çağıran bir iPhone, biri giriş yapar yapmaz `unauthenticated` ile hata verir: SDK
-başka bir makineye `http` üzerinden token göndermez. `cloud_functions` 7.0.0'dan itibaren
-`allowInsecureTokenAttachment` debug build'lerde buna izin verir. Simülatörde böyle bir sorun yoktur.
+Bilgisayarınızdaki emülatörü çağıran bir iPhone, gönderilecek bir token (kullanıcının, App Check'in ya da
+Messaging'in) olur olmaz `unauthenticated` ile hata verir: SDK başka bir makineye `http` üzerinden token göndermez.
+`cloud_functions` 7.0.0'dan itibaren `allowInsecureTokenAttachment` debug build'lerde buna izin verir. Simülatörde
+böyle bir sorun yoktur.
 
 ## Kapsam dışı
 
