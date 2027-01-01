@@ -32,6 +32,8 @@ dependencies:
     sdk: flutter
   # Flutter depends on it too, so it adds nothing to an app.
   meta: ^1.16.0
+  # Also the base of the companion packages, see docs/adr/0006 in the repository.
+  wonzy_firebase_core: ^0.1.0
 
 dev_dependencies:
   fake_async: ^1.3.3

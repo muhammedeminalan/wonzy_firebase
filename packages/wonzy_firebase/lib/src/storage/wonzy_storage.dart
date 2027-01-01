@@ -1,7 +1,5 @@
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
-import 'package:wonzy_firebase/src/core/fire_result.dart';
-import 'package:wonzy_firebase/src/core/page_result.dart';
 import 'package:wonzy_firebase/src/storage/sdk_upload.dart';
 import 'package:wonzy_firebase/src/storage/storage_entry.dart';
 import 'package:wonzy_firebase/src/storage/storage_error.dart';
@@ -11,6 +9,7 @@ import 'package:wonzy_firebase/src/storage/storage_page_cursor.dart';
 import 'package:wonzy_firebase/src/storage/storage_upload.dart';
 import 'package:wonzy_firebase/src/storage/storage_upload_policy.dart';
 import 'package:wonzy_firebase/src/storage/upload_source.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// Cloud Storage with typed results.
 ///

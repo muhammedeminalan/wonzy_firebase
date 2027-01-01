@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/firestore/batch_runner.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 import 'package:wonzy_firebase/src/firestore/write_receipt.dart';
 import 'package:wonzy_firebase/src/firestore/write_scope.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// Adds the write for one document to a batch.
 typedef BulkWrite =

@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/storage/storage_error.dart';
 import 'package:wonzy_firebase/src/storage/storage_error_mapper.dart';
 import 'package:wonzy_firebase/src/storage/storage_upload.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// An upload that the SDK runs.
 ///

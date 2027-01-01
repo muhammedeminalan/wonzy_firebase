@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:wonzy_firebase/src/core/fire_clock.dart';
-import 'package:wonzy_firebase/src/core/fire_error.dart';
-import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// What a read for a [ReadCache] returns.
 ///

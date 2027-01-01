@@ -6,7 +6,7 @@ import 'package:meta/meta.dart';
 /// returned the page.
 @immutable
 abstract base class PageCursor {
-  /// Lets a product of this package, or a fake in a test, define its cursor.
+  /// Lets a package, or a fake in a test, define its cursor.
   const PageCursor();
 }
 

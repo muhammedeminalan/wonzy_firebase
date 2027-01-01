@@ -1,7 +1,7 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:wonzy_firebase/core.dart';
+import 'package:test/test.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
-import '../support/test_error.dart';
+import 'support/test_error.dart';
 
 void main() {
   const error = TestError('offline');

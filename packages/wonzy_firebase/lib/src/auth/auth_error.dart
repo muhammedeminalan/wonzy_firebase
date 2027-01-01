@@ -1,6 +1,5 @@
 import 'package:wonzy_firebase/src/auth/second_factor.dart';
-import 'package:wonzy_firebase/src/core/fire_error.dart';
-import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 
 /// The outcome of an Auth call.
 typedef AuthResult<T> = FireResult<T, AuthError>;
