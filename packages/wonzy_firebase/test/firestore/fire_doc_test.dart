@@ -9,12 +9,16 @@ void main() {
   final stored = Timestamp.fromDate(utc);
 
   test('has the id, the path and the fields of the snapshot', () {
-    final doc = FireDoc.fromSnapshot(StubSnapshot({'name': 'Chess'}));
+    final doc = docFrom(StubSnapshot({'name': 'Chess'}));
 
-    expect(doc.id, 'a');
-    expect(doc.path, 'clubs/a');
-    expect(doc.data, {'name': 'Chess'});
+    expect(doc?.id, 'a');
+    expect(doc?.path, 'clubs/a');
+    expect(doc?.data, {'name': 'Chess'});
     expect('$doc', 'FireDoc(clubs/a)');
+  });
+
+  test('a snapshot without a document gives null', () {
+    expect(docFrom(StubSnapshot(null)), isNull);
   });
 
   test('a time becomes a DateTime in UTC with microseconds', () {

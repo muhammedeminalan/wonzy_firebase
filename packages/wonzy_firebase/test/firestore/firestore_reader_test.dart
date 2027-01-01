@@ -109,27 +109,19 @@ void main() {
   });
 
   group('after the timeout of the server', () {
-    Future<DocumentSnapshot<Json>> serverHangs(
-      GetOptions options,
-      StubSnapshot cached,
-    ) => options.source == Source.cache
-        ? Future.value(cached)
-        : Completer<DocumentSnapshot<Json>>().future;
-
-    FirestoreResult<String?>? read(StubSnapshot cached) {
+    FirestoreResult<String?>? read(
+      Future<DocumentSnapshot<Json>> Function() cache,
+    ) {
       FirestoreResult<String?>? result;
       fakeAsync((async) {
+        final document = StubDocument(
+          onGet: (options) => options.source == Source.cache
+              ? cache()
+              : Completer<DocumentSnapshot<Json>>().future,
+        );
         unawaited(
           reader
-              .getDocument(
-                StubCollection(
-                  StubDocument(
-                    onGet: (options) => serverHangs(options, cached),
-                  ),
-                ),
-                'a',
-                _name,
-              )
+              .getDocument(StubCollection(document), 'a', _name)
               .then((value) => result = value),
         );
         async.elapse(const Duration(seconds: 10));
@@ -138,13 +130,21 @@ void main() {
     }
 
     test('the cached document is used', () {
-      final result = read(StubSnapshot({'name': 'Chess'}, isFromCache: true));
+      final result = read(
+        () async => StubSnapshot({'name': 'Chess'}, isFromCache: true),
+      );
 
       expect(result?.dataOrNull, 'Chess');
     });
 
-    test('a document that is not cached is a timeout, not null', () {
-      final result = read(StubSnapshot(null, isFromCache: true));
+    test('a document that the cache knows to be missing is null', () {
+      final result = read(() async => StubSnapshot(null, isFromCache: true));
+
+      expect(result, const FireSuccess<String?, FirestoreError>(null));
+    });
+
+    test('a document that the cache does not know is a timeout', () {
+      final result = read(() async => throw sdkError('unavailable'));
 
       expect(result?.errorOrNull?.code, FirestoreErrorCode.timeout);
     });
