@@ -228,6 +228,24 @@ final fire = WonzyFire(
 Reads are repeated when the server is unavailable. Writes never are, because they could be
 applied twice.
 
+## Sign in
+
+```dart
+import 'package:wonzy_firebase/auth.dart';
+```
+
+```dart
+final auth = WonzyAuth(FirebaseAuth.instance);
+final result = await auth.signInWithEmail(email: email, password: password);
+```
+
+Email and password, Google, Apple, phone, guests, a second factor, linking, reauthentication and
+deletion. Failures are typed, and do not tell whether an address has an account.
+[Sign in](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/auth.md)
+says what works on which platform.
+
+`firebase_auth` comes with this package, also for an app that only uses Firestore.
+
 ## Guides
 
 - [Soft delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.md):
@@ -240,6 +258,8 @@ applied twice.
   every code, missing indexes, documents that do not fit.
 - [Testing](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/testing.md):
   a Firestore in memory, calls that fail, a device that is offline.
+- [Sign in](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/auth.md):
+  every way to sign in, its platforms, and how to delete an account.
 - [From `cloud_firestore`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-cloud-firestore.md)
   and [from `cloud_firestore_odm`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-odm.md):
   move an app that you have.
@@ -282,12 +302,13 @@ has more packages, and what they do better.
 | Flutter | 3.38.1 or later |
 | Dart | 3.10 or later |
 | `cloud_firestore` | 6.10.0 up to, not including, 8.0.0 |
+| `firebase_auth` | 6.6.1 up to, not including, 8.0.0 |
 
 Recent versions of `cloud_firestore` need a newer Flutter than this. Pub picks the newest one
 that fits your SDK.
 
 The tests run against the Firestore emulator on macOS. Other platforms use the same Dart code,
-but are not tested automatically yet.
+but are not tested automatically yet. Signing in is tested without Firebase only.
 
 ## License
 
