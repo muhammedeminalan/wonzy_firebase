@@ -6,3 +6,4 @@ export 'firestore.dart';
 export 'src/annotations/annotations.dart'
     show FireCollection, FireField, FireId, FireModel;
 export 'src/codegen/codegen_version.dart' show wonzyCodegenV1;
+export 'src/codegen/field_readers.dart' show FireMapReader, FireValueReader;
