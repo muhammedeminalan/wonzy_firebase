@@ -19,7 +19,12 @@ void main() {
       'models/club',
       'models/club_post',
       'models/everything',
+      'models/message',
+      'models/movie',
+      'models/movie_collection',
+      'models/order',
       'models/place',
+      'models/profile',
     ];
     final outputs = await generate({
       for (final name in names)
