@@ -28,6 +28,9 @@ final class StubCollection implements CollectionReference<Json> {
   final ids = <String?>[];
 
   @override
+  Query<Json> limit(int limit) => query!.limit(limit);
+
+  @override
   Future<QuerySnapshot<Json>> get([GetOptions? options]) => query!.get(options);
 
   @override
