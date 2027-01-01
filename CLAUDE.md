@@ -38,16 +38,17 @@ typed result, soft delete, pagination, caching and code generation.
 - Before a breaking change to a published API.
 - At `WF-90` (packaging of Messaging, Analytics, Crashlytics).
 
-## 2. Git: branch, small commits, PR
+## 2. Git: branch, few commits, PR
 
 Full rules: `wf-git-flow` skill.
 
 - Nothing is committed to `main` directly. The only exception is the very first commit (`WF-01`).
 - One task = one GitHub issue = one branch = one PR.
-- **Small commits.** One logical change each, even when tiny. Tests for a change go in
-  the same commit or the one right after it.
+- **Few commits that say something.** Code, tests and docs of one change go together. No
+  commits for a typo, a rename or one more test: they belong to the change they are part of.
+  A task needs one to five.
 - **English Conventional Commits**: `feat(firestore): add soft delete payload`.
-- PRs are merged with a **merge commit**. Never squash: it destroys the small commits.
+- PRs are merged with a **merge commit**. Never squash: the commits are written to be read.
 - Never use `--no-verify`, `--force`, `reset --hard` or rewrite pushed history.
 
 ## 3. Architecture

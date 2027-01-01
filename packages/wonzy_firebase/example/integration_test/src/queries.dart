@@ -394,9 +394,17 @@ void testQueries(FirebaseFirestore Function() db) {
     );
     addTearDown(subscription.cancel);
 
+    // In 2 of 150 runs the emulator did not answer a listener of the longer
+    // query, neither ours nor one of the bare SDK. An app asks again too.
+    Future<LivePage<Fields>> loadMore() async {
+      final page = await pages.loadMore();
+      final isTimeout = page.errorOrNull?.code == FirestoreErrorCode.timeout;
+      return (isTimeout ? await pages.loadMore() : page).okay;
+    }
+
     Future<void> hears(String ids) => until(() => last == ids);
     await hears('d0d1');
-    (await pages.loadMore()).okay;
+    await loadMore();
     await hears('d0d1d2d3');
     (await things.set('new', {'rank': 5})).okay;
     await hears('d0newd1d2');
@@ -404,7 +412,7 @@ void testQueries(FirebaseFirestore Function() db) {
     await hears('newd1d2d3');
     (await things.update('new', (f) => [f['rank'].set(25)])).okay;
     await hears('d1d2newd3');
-    final all = (await pages.loadMore()).okay;
+    final all = await loadMore();
     expect([for (final thing in all.items) thing['id']].join(), 'd1d2newd3d4');
     expect(all.hasMore, isFalse);
   });

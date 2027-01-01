@@ -12,7 +12,7 @@ Closes #
 
 ## Checklist
 
-- [ ] One task, small commits in English
+- [ ] One task, a few meaningful commits in English
 - [ ] Every acceptance criterion has a test
 - [ ] Public API is documented
 - [ ] CHANGELOG, README and feature matrix updated, or not needed

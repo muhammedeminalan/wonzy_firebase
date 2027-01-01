@@ -5,13 +5,14 @@ typedef StorageResult<T> = FireResult<T, StorageError>;
 
 /// Why a Storage call failed.
 enum StorageErrorCode {
-  /// Security Rules rejected the call, or App Check rejected the app.
+  /// Security Rules rejected the call, or App Check rejected a web app.
   ///
   /// Rules that read `resource` also reject a call for a file that does not
   /// exist, so this can come instead of [notFound].
   permissionDenied,
 
-  /// Nobody is signed in, or the session has ended.
+  /// Nobody is signed in, the session has ended, or App Check rejected the app
+  /// on Android or an Apple platform.
   unauthenticated,
 
   /// There is no file at the path.
