@@ -50,15 +50,18 @@ final class FireCredential {
   String toString() => 'FireCredential($providerId)';
 }
 
+/// Somebody has confirmed without typing the code.
+const emptyCode = AuthError(
+  AuthErrorCode.invalidVerificationCode,
+  message: 'The code is empty.',
+);
+
 /// What makes [credential] useless before the SDK sees it, or `null`.
 ///
 /// Android answers an empty text with an error that says nothing.
 AuthError? problemOf(FireCredential credential) =>
     switch (credential.nativeCredential) {
-      PhoneAuthCredential(smsCode: '') => const AuthError(
-        AuthErrorCode.invalidVerificationCode,
-        message: 'The code is empty.',
-      ),
+      PhoneAuthCredential(smsCode: '') => emptyCode,
       EmailAuthCredential(email: '') => const AuthError(
         AuthErrorCode.invalidEmail,
         message: 'The email is empty.',
