@@ -73,6 +73,12 @@ final class StubReference extends Fake implements Reference {
   @override
   Future<FullMetadata> getMetadata() => onGetMetadata();
 
+  /// The answer to `delete`.
+  Future<void> Function() onDelete = _noAnswer;
+
+  @override
+  Future<void> delete() => onDelete();
+
   static Future<Never> _noAnswer() => throw UnimplementedError('no answer');
 
   UploadTask _start(StubUpload upload) {

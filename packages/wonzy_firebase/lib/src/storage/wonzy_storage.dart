@@ -162,6 +162,12 @@ final class WonzyStorage {
   Future<StorageResult<StorageFileInfo>> metadata(String path) =>
       _call(path, (file) async => _infoOf(await file.getMetadata()));
 
+  /// Deletes the file at [path] for good. There is no way back.
+  ///
+  /// Fails with [StorageErrorCode.notFound] when there is none.
+  Future<StorageResult<void>> hardDelete(String path) =>
+      _call(path, (file) => file.delete());
+
   static StorageFileInfo _infoOf(FullMetadata metadata) => StorageFileInfo(
     path: metadata.fullPath,
     // Every platform sends it. Without it something is wrong: fail, do not

@@ -73,6 +73,19 @@ void main() {
     );
   });
 
+  test('hardDelete deletes the file', () async {
+    var deleted = 0;
+    sdk.at(_path).onDelete = () async {
+      deleted++;
+    };
+
+    expect(
+      await storage.hardDelete(_path),
+      const FireSuccess<void, StorageError>(null),
+    );
+    expect(deleted, 1);
+  });
+
   group('downloadBytes', () {
     final bytes = Uint8List.fromList([1, 2, 3]);
 
@@ -158,11 +171,13 @@ void main() {
     'metadata': (path) => storage.metadata(path),
     'downloadUrl': (path) => storage.downloadUrl(path),
     'downloadBytes': (path) => storage.downloadBytes(path),
+    'hardDelete': (path) => storage.hardDelete(path),
   };
   void answerAll(Future<Never> Function() answer) => sdk.at(_path)
     ..onGetMetadata = answer
     ..onGetDownloadUrl = answer
-    ..onGetData = (_) => answer();
+    ..onGetData = ((_) => answer())
+    ..onDelete = answer;
 
   for (final MapEntry(key: name, value: call) in calls.entries) {
     test('$name returns the error of the SDK', () async {
