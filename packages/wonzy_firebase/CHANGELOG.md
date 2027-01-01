@@ -10,6 +10,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The documentation in Turkish: `README.tr.md`, a Turkish version of every guide in `doc/`, and a
   short part in the README. The code is the same as in 0.8.0.
+- Four guides with every call, setting and annotation of Firestore, in both languages: set up,
+  models and collections, queries, writes. Each has examples that are compiled and run by the tests,
+  and says what a call returns when it fails.
 
 ## 0.8.0 (2027-01-01)
 
