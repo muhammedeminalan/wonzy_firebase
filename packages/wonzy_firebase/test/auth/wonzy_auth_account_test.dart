@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/auth.dart';
+import 'package:wonzy_firebase/src/auth/auth_platform.dart';
 
 import '../support/auth_stubs.dart';
 
@@ -64,7 +65,6 @@ void main() {
       test('returns what goes wrong', () async {
         for (final (sdkCode, code) in const [
           ('requires-recent-login', AuthErrorCode.requiresRecentLogin),
-          ('user-mismatch', AuthErrorCode.userMismatch),
           ('wrong-password', AuthErrorCode.invalidCredentials),
           ('no-such-provider', AuthErrorCode.providerNotLinked),
           ('provider-already-linked', AuthErrorCode.providerAlreadyLinked),
@@ -78,6 +78,75 @@ void main() {
       });
     });
   }
+
+  test('a missing user is the one of the session', () async {
+    for (final MapEntry(key: name, value: call) in calls.entries) {
+      if (name.startsWith('reauthenticate')) continue;
+      failWith('user-not-found');
+
+      final result = await call();
+
+      expect(
+        result.errorOrNull?.code,
+        AuthErrorCode.unauthenticated,
+        reason: name,
+      );
+    }
+  });
+
+  test('in a browser, each call opens its own pop-up', () async {
+    debugIsWebOverride = true;
+    addTearDown(() => debugIsWebOverride = null);
+
+    final linked = await auth.linkWithProvider(FireProvider.google());
+    final proven = await auth.reauthenticateWithProvider(FireProvider.apple());
+
+    expect(linked.isSuccess, isTrue);
+    expect(proven.isSuccess, isTrue);
+    expect(script.calls, [
+      'linkWithPopup google.com',
+      'reauthenticateWithPopup apple.com',
+    ]);
+  });
+
+  group('reauthenticating', () {
+    // The SDK documents both. The web has only the second one, for an address
+    // that nobody has as well.
+    const otherAccount = ['user-not-found', 'user-mismatch'];
+
+    test('tells nobody whether an address has an account', () async {
+      for (final sdkCode in [...otherAccount, 'wrong-password']) {
+        failWith(sdkCode);
+
+        final error = (await auth.reauthenticateWithCredential(
+          email,
+        )).errorOrNull;
+
+        expect(error?.code, AuthErrorCode.invalidCredentials, reason: sdkCode);
+        expect(error?.message, 'raw $sdkCode', reason: 'logs still know');
+        expect(error?.cause, same(script.error));
+      }
+    });
+
+    test('tells the owner of an account that it is the wrong one', () async {
+      for (final prove in [
+        () => auth.reauthenticateWithProvider(FireProvider.google()),
+        () => auth.reauthenticateWithCredential(google),
+      ]) {
+        for (final sdkCode in otherAccount) {
+          failWith(sdkCode);
+
+          final result = await prove();
+
+          expect(
+            result.errorOrNull?.code,
+            AuthErrorCode.userMismatch,
+            reason: sdkCode,
+          );
+        }
+      }
+    });
+  });
 
   group('linking', () {
     test('returns the user with the new account', () async {

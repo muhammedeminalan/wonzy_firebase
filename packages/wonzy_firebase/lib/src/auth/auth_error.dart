@@ -8,13 +8,14 @@ typedef AuthResult<T> = FireResult<T, AuthError>;
 /// Why an Auth call failed, and what to tell the user.
 ///
 /// No code says whether an account exists, except to somebody who has proven
-/// to own it.
+/// to own it. The one exception is [userDisabled].
 enum AuthErrorCode {
   /// The account is not accepted as it was given.
   ///
   /// One code on purpose for a wrong password, an unknown address, an expired
-  /// token and, when registering, an address that is taken. Telling them apart
-  /// would let anybody find out who has an account. Show:
+  /// token, when registering an address that is taken, and when proving again
+  /// who is there the address of somebody else. Telling them apart would let
+  /// anybody find out who has an account. Show:
   ///
   /// - after signing in: "The email or the password is wrong."
   /// - after registering: "We could not create this account. If you already
@@ -29,6 +30,10 @@ enum AuthErrorCode {
   weakPassword,
 
   /// An administrator has disabled the account. Point to your support.
+  ///
+  /// Firebase can say so before it checks the password, so anybody can find out
+  /// that this account exists. It is a code of its own all the same: the user
+  /// could try passwords for ever, and only your support can help.
   userDisabled,
 
   /// Firebase blocks this device or number for a while, or the project has used
@@ -40,7 +45,9 @@ enum AuthErrorCode {
 
   /// The server did not answer in time. Show the same as for [network].
   ///
-  /// The call may still get through later. Only this package returns it.
+  /// That does not stop the call. It may still get through later, and a sign-in
+  /// then signs the user in, even after a `signOut()`. Only this package
+  /// returns it.
   timeout,
 
   /// The last sign-in is too long ago for a sensitive change: a new password, a
@@ -116,7 +123,8 @@ enum AuthErrorCode {
   /// for example a provider that is not enabled. [AuthError.message] says what.
   misconfigured,
 
-  /// The platform has no such call. The methods say where they work.
+  /// The platform has no such call, or not in this version of the SDK. The
+  /// methods say where they work.
   unsupportedPlatform,
 
   /// Any other error of the SDK. Look at [AuthError.cause].

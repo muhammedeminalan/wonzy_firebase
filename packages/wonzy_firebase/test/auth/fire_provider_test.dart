@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/auth.dart';
+import 'package:wonzy_firebase/src/auth/auth_platform.dart';
 import 'package:wonzy_firebase/src/auth/fire_provider.dart' show askProvider;
 
 import '../support/auth_stubs.dart';
@@ -40,7 +41,7 @@ void main() {
     final popup = StubUserCredential(null);
     final native = StubUserCredential(null);
 
-    Future<UserCredential> ask({required bool isWeb}) => askProvider(
+    Future<UserCredential> ask() => askProvider(
       provider,
       popup: (given) async {
         expect(given, same(provider.nativeProvider));
@@ -50,15 +51,18 @@ void main() {
         expect(given, same(provider.nativeProvider));
         return native;
       },
-      isWeb: isWeb,
     );
 
-    tearDown(() => debugDefaultTargetPlatformOverride = null);
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      debugIsWebOverride = null;
+    });
 
     test('opens a pop-up in a browser, on Windows too', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      debugIsWebOverride = true;
 
-      expect(await ask(isWeb: true), same(popup));
+      expect(await ask(), same(popup));
     });
 
     test('uses the native flow elsewhere', () async {
@@ -69,14 +73,14 @@ void main() {
       ]) {
         debugDefaultTargetPlatformOverride = platform;
 
-        expect(await ask(isWeb: false), same(native), reason: platform.name);
+        expect(await ask(), same(native), reason: platform.name);
       }
     });
 
     test('does not try on Windows', () {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
 
-      expect(() => ask(isWeb: false), throwsUnsupportedError);
+      expect(ask, throwsUnsupportedError);
     });
   });
 }
