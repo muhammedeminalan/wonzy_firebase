@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/auth/auth_error.dart';
+import 'package:wonzy_firebase/src/core/fire_clock.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 
 /// Makes somebody who types wrong passwords wait.
@@ -20,16 +21,12 @@ import 'package:wonzy_firebase/src/core/fire_result.dart';
 /// Disable the button while one runs.
 @immutable
 final class SignInThrottle {
-  /// Creates the settings. Pass `DateTime.now` as [now], and a clock that you
-  /// can move in a test.
+  /// Creates the settings.
   const SignInThrottle({
-    required this.now,
     this.maxFailures = 5,
     this.lockout = const Duration(seconds: 30),
+    this.clock = systemClock,
   });
-
-  /// Tells the time.
-  final DateTime Function() now;
 
   /// How many wrong passwords in a row an address has before it is locked.
   final int maxFailures;
@@ -37,6 +34,9 @@ final class SignInThrottle {
   /// How long an address is locked after the last wrong password, and how long
   /// a wrong password counts. The count starts again after that.
   final Duration lockout;
+
+  /// Tells the time. Replace it to test the lock.
+  final FireClock clock;
 }
 
 /// Counts wrong passwords, for each address.
@@ -82,7 +82,7 @@ final class SignInLock {
   Duration? _timeLeft(String key, SignInThrottle settings) {
     final attempts = _attempts[key];
     if (attempts == null) return null;
-    final left = attempts.countUntil.difference(settings.now());
+    final left = attempts.countUntil.difference(settings.clock());
     // More than the whole time is left when somebody has set the clock back.
     if (left <= Duration.zero || left > settings.lockout) {
       _attempts.remove(key);
@@ -97,7 +97,7 @@ final class SignInLock {
     if (failures >= settings.maxFailures) return;
     _attempts[key] = (
       failures: failures + 1,
-      countUntil: settings.now().add(settings.lockout),
+      countUntil: settings.clock().add(settings.lockout),
     );
   }
 }

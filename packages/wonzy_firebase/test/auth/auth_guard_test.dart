@@ -105,7 +105,7 @@ void main() {
     DateTime now() => DateTime.utc(2027);
     AuthConfig throttled({int maxFailures = 1, int seconds = 1}) => AuthConfig(
       throttle: SignInThrottle(
-        now: now,
+        clock: now,
         maxFailures: maxFailures,
         lockout: Duration(seconds: seconds),
       ),

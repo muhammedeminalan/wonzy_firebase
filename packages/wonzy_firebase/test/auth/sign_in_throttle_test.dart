@@ -19,7 +19,7 @@ void main() {
     sdk = StubAuth();
     auth = WonzyAuth(
       sdk,
-      config: AuthConfig(throttle: SignInThrottle(now: () => now)),
+      config: AuthConfig(throttle: SignInThrottle(clock: () => now)),
     );
   });
 
@@ -150,7 +150,7 @@ void main() {
       config: AuthConfig(
         // A second goes by whenever the lock looks at the clock.
         throttle: SignInThrottle(
-          now: () => now = now.add(const Duration(seconds: 1)),
+          clock: () => now = now.add(const Duration(seconds: 1)),
         ),
       ),
     );
@@ -242,7 +242,7 @@ void main() {
       sdk,
       config: AuthConfig(
         throttle: SignInThrottle(
-          now: () => now,
+          clock: () => now,
           maxFailures: 2,
           lockout: const Duration(minutes: 1),
         ),
