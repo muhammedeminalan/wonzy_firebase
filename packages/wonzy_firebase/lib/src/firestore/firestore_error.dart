@@ -44,7 +44,9 @@ enum FirestoreErrorCode {
 
   /// The server did not answer in time and the local cache has no answer.
   ///
-  /// Only this package returns it. Writes never do: a late write is queued.
+  /// Only this package returns it. Plain writes never do: a late write is
+  /// queued. A transaction with this code may still be applied afterwards, so
+  /// read the document before you run it again.
   timeout,
 
   /// A document does not fit the model. [FirestoreError.path] says which one.
@@ -59,7 +61,7 @@ enum FirestoreErrorCode {
 }
 
 /// A failed Firestore call. Switch on [code].
-final class FirestoreError implements FireError {
+final class FirestoreError implements FireError, Exception {
   /// Creates an error, for example to return a failure from a fake in a test.
   const FirestoreError(
     this.code, {
