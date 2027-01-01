@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase/src/core/page_result.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/document_id.dart';
+import 'package:wonzy_firebase/src/firestore/fire_config.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
@@ -9,6 +11,18 @@ import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
 /// Turns a document into a model. Whatever it throws becomes a
 /// [FirestoreErrorCode.parse] error with the path of the document.
 typedef FromDoc<T> = T Function(FireDoc doc);
+
+/// Points to the document before the next page.
+///
+/// It holds the whole document, not only its sort values: documents with equal
+/// values would otherwise be lost or repeated.
+final class DocumentCursor extends PageCursor {
+  /// Continues after [document].
+  const DocumentCursor(this.document);
+
+  /// The last document of a page.
+  final DocumentSnapshot<Json> document;
+}
 
 /// Reads documents and turns them into models.
 final class FirestoreReader {
@@ -28,6 +42,11 @@ final class FirestoreReader {
   /// The cache only.
   static const cacheOnly = GetOptions(
     source: Source.cache,
+    serverTimestampBehavior: ServerTimestampBehavior.estimate,
+  );
+
+  static const _serverOnly = GetOptions(
+    source: Source.server,
     serverTimestampBehavior: ServerTimestampBehavior.estimate,
   );
 
@@ -65,21 +84,71 @@ final class FirestoreReader {
     Query<Json> query,
     FromDoc<T> fromDoc,
   ) async {
-    final result = await _guard.read<QuerySnapshot<Json>>(
-      () async {
-        final snapshot = await query.get(serverOrCache);
-        if (snapshot.docs.isEmpty && snapshot.metadata.isFromCache) {
-          throw notInCache('The local cache has no document for the query.');
-        }
-        return snapshot;
-      },
-      cache: () async {
-        final snapshot = await query.get(cacheOnly);
-        return snapshot.docs.isEmpty ? null : snapshot;
-      },
-    );
+    final result = await _getSnapshot(query);
     return result.flatMap((snapshot) => parseAll(snapshot.docs, fromDoc));
   }
+
+  /// Reads the next [limit] documents of [query].
+  ///
+  /// Only the first page can come from the cache. A later one needs the server:
+  /// the cache may know a part of it only, which would look like the end.
+  Future<FirestoreResult<PageResult<T>>> getPage<T>(
+    Query<Json> query,
+    FromDoc<T> fromDoc, {
+    required int limit,
+    required PageProbe probe,
+    PageCursor? after,
+  }) async {
+    if (limit < 1) return _invalid('The limit of a page is $limit.');
+    final count = switch (probe) {
+      PageProbe.lookahead => limit + 1,
+      PageProbe.optimistic => limit,
+    };
+    final result = switch (after) {
+      null => await _getSnapshot(query.limit(count)),
+      DocumentCursor(:final document) => await _guard.read(
+        () => query.startAfterDocument(document).limit(count).get(_serverOnly),
+      ),
+      _ => _invalid<QuerySnapshot<Json>>('The cursor is not from Firestore.'),
+    };
+    return result.flatMap((snapshot) {
+      final found = snapshot.docs;
+      final docs = found.length > limit ? found.sublist(0, limit) : found;
+      final hasNext = switch (probe) {
+        // A short page of the cache does not say that the list ends here.
+        _ when snapshot.metadata.isFromCache => docs.isNotEmpty,
+        PageProbe.lookahead => found.length > limit,
+        PageProbe.optimistic => found.length == limit,
+      };
+      return parseAll(docs, fromDoc).map(
+        (items) => PageResult(
+          items: items,
+          next: hasNext ? DocumentCursor(docs.last) : null,
+        ),
+      );
+    });
+  }
+
+  Future<FirestoreResult<QuerySnapshot<Json>>> _getSnapshot(
+    Query<Json> query,
+  ) => _guard.read(
+    () async {
+      final snapshot = await query.get(serverOrCache);
+      if (snapshot.docs.isEmpty && snapshot.metadata.isFromCache) {
+        throw notInCache('The local cache has no document for the query.');
+      }
+      return snapshot;
+    },
+    cache: () async {
+      final snapshot = await query.get(cacheOnly);
+      return snapshot.docs.isEmpty ? null : snapshot;
+    },
+  );
+
+  FirestoreResult<T> _invalid<T>(String message) => _guard.failure(
+    FirestoreError(FirestoreErrorCode.invalidArgument, message: message),
+    StackTrace.current,
+  );
 
   /// Turns [snapshot] into a model.
   FirestoreResult<T> parse<T>(
