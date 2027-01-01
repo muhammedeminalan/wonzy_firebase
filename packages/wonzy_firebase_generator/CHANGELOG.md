@@ -12,3 +12,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A class such as `ClubFields` with a getter for every stored field. A filter with a value of
   the wrong type does not compile, and `c.address.city` is the field `city` in the map
   `address`.
+- The same fields make typed changes: `c.memberCount.increment(1)`,
+  `c.tags.arrayUnion(['new'])`, `c.address.city.set('Ankara')`. Only numbers can be
+  incremented, and only lists have items.
