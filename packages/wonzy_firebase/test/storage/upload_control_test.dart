@@ -36,10 +36,48 @@ void main() {
       expect(await states, const [
         _running,
         StorageUploadPaused(bytesTransferred: 1, totalBytes: 4),
+        StorageUploadRunning(bytesTransferred: 1, totalBytes: 4),
         StorageUploadRunning(bytesTransferred: 2, totalBytes: 4),
         _succeeded,
       ]);
       expect(sdk.upload.requests, ['pause', 'resume']);
+    });
+
+    test('resume is a change also when the SDK sends nothing for it', () async {
+      // The plugin for iOS and macOS only sends the next progress.
+      final upload = start();
+      final states = upload.states.toList();
+      sdk.upload.send(TaskState.paused, 1, 4);
+
+      expect(await upload.resume(), isTrue);
+      expect(
+        upload.state,
+        const StorageUploadRunning(bytesTransferred: 1, totalBytes: 4),
+      );
+      sdk.upload
+        // What Android sends for it changes nothing any more.
+        ..progress(1, 4)
+        ..succeed(totalBytes: 4);
+
+      expect(await states, const [
+        _running,
+        StorageUploadPaused(bytesTransferred: 1, totalBytes: 4),
+        StorageUploadRunning(bytesTransferred: 1, totalBytes: 4),
+        _succeeded,
+      ]);
+    });
+
+    test('the upload stays paused when the SDK does not resume it', () async {
+      final upload = start();
+      sdk.upload
+        ..onResume = (() async => false)
+        ..send(TaskState.paused, 1, 4);
+
+      expect(await upload.resume(), isFalse);
+      expect(
+        upload.state,
+        const StorageUploadPaused(bytesTransferred: 1, totalBytes: 4),
+      );
     });
 
     final requests = <String, Future<bool> Function(StorageUpload upload)>{
@@ -110,7 +148,7 @@ void main() {
       expect(await upload.cancel(), isTrue);
 
       expect(await states, [_running, _cancelled]);
-      expect(sdk.upload.hasListener, isTrue);
+      expect(sdk.upload.hasListener, isFalse);
     });
 
     test('is false when the upload was faster', () async {
@@ -136,6 +174,7 @@ void main() {
 
         expect(await upload.cancel(), isFalse);
         expect(upload.state, _running);
+        expect(sdk.upload.hasListener, isTrue);
 
         sdk.upload.succeed(totalBytes: 4);
         expect((await upload.result).isSuccess, isTrue);

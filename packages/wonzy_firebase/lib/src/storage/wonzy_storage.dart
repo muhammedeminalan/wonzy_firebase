@@ -1,6 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/core/page_result.dart';
 import 'package:wonzy_firebase/src/storage/sdk_upload.dart';
@@ -27,21 +26,27 @@ import 'package:wonzy_firebase/src/storage/upload_source.dart';
 /// ```
 ///
 /// No call throws: a failure is a [StorageError]. A path is the full path of a
-/// file in the bucket, such as `users/u1/avatar.jpg`. An empty one, one that
-/// ends with `/` and one with `//` in it fail with
+/// file in the bucket, such as `users/u1/avatar.jpg`. An empty one, `.`, `..`,
+/// one that ends with `/` and one with `//` or a line break in it fail with
 /// [StorageErrorCode.invalidArgument].
 ///
 /// There are no timeouts and no retries here, because the SDK has its own.
-/// Without a connection it tries an upload or a download again for 10 minutes
-/// and every other call for 2 minutes. Then the call fails with
+/// Without a connection it tries an upload or a download again for about 10
+/// minutes and every other call for about 2 minutes. Then the call fails with
 /// [StorageErrorCode.unavailable]. Nothing is queued for the next start of the
-/// app. To wait less, change the SDK:
+/// app. To wait less, change the SDK before the first call:
 ///
 /// ```dart
 /// FirebaseStorage.instance
 ///   ..setMaxUploadRetryTime(const Duration(minutes: 1))
+///   ..setMaxDownloadRetryTime(const Duration(minutes: 1))
 ///   ..setMaxOperationRetryTime(const Duration(seconds: 10));
 /// ```
+///
+/// Two platforms differ. iOS and macOS do not try again when the device is
+/// online and only the server cannot be found. On Windows, up to
+/// firebase_storage 14.2.0, a call without a connection fails at once with
+/// [StorageErrorCode.unknown], and the setters above do nothing.
 final class WonzyStorage {
   /// Uses the bucket of a [FirebaseStorage], and uploads only what
   /// [uploadPolicy] allows.
@@ -155,10 +160,13 @@ final class WonzyStorage {
   ///
   /// Fails with [StorageErrorCode.tooLarge] when it has more than [maxBytes]
   /// bytes, 10 MiB by default. Do not raise it without need: the whole file
-  /// has to fit into the memory of the device.
+  /// has to fit into the memory of the device. Windows takes memory for
+  /// [maxBytes] bytes before it starts, however small the file is.
   ///
-  /// On the web the bucket needs a CORS configuration that allows the site.
-  /// Without one this fails with [StorageErrorCode.unknown].
+  /// On the web the bucket needs a CORS configuration that allows the site. The
+  /// SDK gets the content with one request that it does not try again. Without
+  /// CORS, or when the connection breaks there, this fails with
+  /// [StorageErrorCode.unknown].
   Future<StorageResult<Uint8List>> downloadBytes(
     String path, {
     int maxBytes = 10 * 1024 * 1024,
@@ -167,18 +175,32 @@ final class WonzyStorage {
     final result = await _call(path, (file) => file.getData(maxBytes));
     switch (result) {
       case FireSuccess(data: final bytes?):
-        return FireSuccess(bytes);
+        // Windows cuts a larger file off at the limit and calls it a success.
+        if (!_isOn(TargetPlatform.windows) || bytes.length < maxBytes) {
+          return FireSuccess(bytes);
+        }
+        return switch (await metadata(path)) {
+          FireFailure(:final error) => FireFailure(error),
+          FireSuccess(:final data) when data.sizeBytes > maxBytes =>
+            FireFailure(_tooLarge(maxBytes)),
+          FireSuccess() => FireSuccess(bytes),
+        };
       case FireSuccess():
         // What the SDK returns on the web.
         return FireFailure(_tooLarge(maxBytes));
       case FireFailure(:final error):
-        // Android does not say that the file is too large.
+        // Only Android does not say that the file is too large. Elsewhere this
+        // is often a lost connection, and a question would wait for it again.
         final isTooLarge =
+            _isOn(TargetPlatform.android) &&
             error.code == StorageErrorCode.unknown &&
             await _isLargerThan(maxBytes, path);
         return FireFailure(isTooLarge ? _tooLarge(maxBytes) : error);
     }
   }
+
+  static bool _isOn(TargetPlatform platform) =>
+      !kIsWeb && defaultTargetPlatform == platform;
 
   Future<bool> _isLargerThan(int maxBytes, String path) async {
     final size = (await metadata(path)).dataOrNull?.sizeBytes;
@@ -236,7 +258,8 @@ final class WonzyStorage {
     switch (after) {
       case null:
         token = null;
-      case StoragePageCursor() when after.folder == folder:
+      case StoragePageCursor()
+          when after.bucket == _storage.bucket && after.folder == folder:
         token = after.token;
       default:
         return _invalid('after is not a cursor of this folder.');
@@ -255,7 +278,11 @@ final class WonzyStorage {
         ],
         next: next == null
             ? null
-            : StoragePageCursor(folder: folder, token: next),
+            : StoragePageCursor(
+                bucket: _storage.bucket,
+                folder: folder,
+                token: next,
+              ),
       );
     });
   }
@@ -312,7 +339,15 @@ final class WonzyStorage {
   static String? _filePath(String path) {
     final full = path.startsWith('/') ? path.substring(1) : path;
     final isValid =
-        full.isNotEmpty && !full.endsWith('/') && !path.contains('//');
+        full.isNotEmpty &&
+        full != '.' &&
+        full != '..' &&
+        !full.endsWith('/') &&
+        !path.contains(_forbidden);
     return isValid ? full : null;
   }
+
+  // Cloud Storage allows no line breaks in a name:
+  // https://cloud.google.com/storage/docs/objects#naming
+  static final _forbidden = RegExp(r'//|[\r\n]');
 }

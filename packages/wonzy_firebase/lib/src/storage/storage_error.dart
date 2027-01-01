@@ -20,7 +20,9 @@ enum StorageErrorCode {
 
   /// The server cannot be reached.
   ///
-  /// The SDK has tried again by itself until its retry time was over.
+  /// The SDK has tried again by itself before, in most cases: `WonzyStorage`
+  /// says when. Windows does not tell this from other errors and returns
+  /// [unknown], and so does a download on the web that breaks off.
   unavailable,
 
   /// The call was cancelled.
@@ -34,8 +36,10 @@ enum StorageErrorCode {
   /// Only this package returns it.
   contentTypeNotAllowed,
 
-  /// The local file does not exist, cannot be read or has changed during the
-  /// upload.
+  /// There is no file at the local path.
+  ///
+  /// This is checked once, before the upload starts. When the app may not read
+  /// the file, or the file disappears later, the SDK says [unknown].
   unreadableFile,
 
   /// The call itself is wrong, for example an empty path.
@@ -54,7 +58,8 @@ enum StorageErrorCode {
   /// web.
   unsupported,
 
-  /// Any other error of the SDK. Look at [StorageError.cause].
+  /// Any other error. Look at [StorageError.cause] and
+  /// [StorageError.stackTrace].
   unknown,
 }
 
@@ -69,6 +74,10 @@ final class StorageError implements FireError {
   @override
   final String? message;
 
+  /// What the SDK threw, if anything.
+  ///
+  /// An exception that is not from Firebase is left out, because on the web it
+  /// can hold a download URL, and whoever has this URL can read the file.
   @override
   final Object? cause;
 
