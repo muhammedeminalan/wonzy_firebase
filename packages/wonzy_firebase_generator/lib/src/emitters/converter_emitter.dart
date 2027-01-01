@@ -1,4 +1,5 @@
 import 'package:wonzy_firebase_generator/src/emitters/dart_string.dart';
+import 'package:wonzy_firebase_generator/src/emitters/rule_emitter.dart';
 import 'package:wonzy_firebase_generator/src/emitters/value_emitter.dart';
 import 'package:wonzy_firebase_generator/src/specs.dart';
 
@@ -61,20 +62,35 @@ String _argument(ArgumentSpec argument) {
   }
 }
 
+/// Only a whole document is checked here. The map of a model inside of it is
+/// used by filters too.
 String _toMap(ModelSpec model) {
-  final ModelSpec(:name, :fields) = model;
+  final ModelSpec(:name, :collection, :fields) = model;
   final entries = fields.map((field) {
     final value = emitWrite(field.type, '\$model.${field.name}');
     return '${dartString(field.storedName)}: $value';
   });
-  return 'Map<String, Object?> _\$${name}ToMap($name \$model) => '
-      '{${entries.join(', ')}};';
+  final map = '{${entries.join(', ')}}';
+  final isChecked =
+      collection != null && fields.any((field) => emitRules(field) != null);
+  final code = isChecked
+      ? 'FieldRules.checked(${dartString(name)}, ${emitModelRules(model)}, '
+            '$map,)'
+      : map;
+  return 'Map<String, Object?> _\$${name}ToMap($name \$model) => $code;';
 }
 
 /// The private functions do not exist in the library of another model, which
 /// therefore uses these.
 String _converter(ModelSpec model) {
-  final ModelSpec(:name) = model;
+  final ModelSpec(:name, :hasRules) = model;
+  final rules = hasRules
+      ? '''
+
+  /// What a write may contain. The document that contains the model checks it.
+  static Map<String, FieldRules> fireRules() => ${emitModelRules(model)};
+'''
+      : '';
   return '''
 /// Stores the model inside of a document.
 extension ${converterOf(name)} on $name {
@@ -89,5 +105,5 @@ extension ${converterOf(name)} on $name {
 
   /// The map that Firestore stores.
   Map<String, Object?> toFireMap() => _\$${name}ToMap(this);
-}''';
+$rules}''';
 }

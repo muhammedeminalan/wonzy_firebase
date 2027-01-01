@@ -4,6 +4,7 @@ import 'package:analyzer/dart/element/type.dart';
 import 'package:wonzy_firebase_generator/src/analysis/annotation_reader.dart';
 import 'package:wonzy_firebase_generator/src/analysis/diagnostics.dart';
 import 'package:wonzy_firebase_generator/src/analysis/library_scope.dart';
+import 'package:wonzy_firebase_generator/src/analysis/rule_reader.dart';
 import 'package:wonzy_firebase_generator/src/specs.dart';
 
 /// Reads the type of one field. Throws when it cannot be stored.
@@ -60,7 +61,11 @@ final class TypeReader {
       ),
       InterfaceType(:final ClassElement element)
           when FireAnnotation.model.valueOn(element) != null =>
-        ModelTypeSpec(_codeForModel(element), isNullable: isNullable),
+        ModelTypeSpec(
+          _codeForModel(element),
+          hasRules: hasRules(element),
+          isNullable: isNullable,
+        ),
       _ => throw _unsupported(type, whole),
     };
   }

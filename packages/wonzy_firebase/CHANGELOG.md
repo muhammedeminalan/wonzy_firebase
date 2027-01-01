@@ -2,7 +2,7 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 0.4.0-dev (Unreleased)
+## 0.4.0 (Unreleased)
 
 ### Added
 
@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   wait, and a device that goes offline.
 - Guides to move an app from `cloud_firestore` and from `cloud_firestore_odm`.
 
-## 0.3.0-dev (Unreleased)
+## 0.3.0 (Unreleased)
 
 ### Added
 
@@ -31,6 +31,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `collectionGroup()`: the documents of every collection with one name.
 - `FireConfig.observer` hears about every call of the SDK: operation, path
   without ids, duration, documents, estimated reads, cache or server.
+- `@Min`, `@Max`, `@MaxLength` and `@NotEmpty` for the fields of a model. A write that
+  breaks one sends nothing and fails with `invalidArgument`. Only Security Rules protect
+  the data.
 - Guides: soft delete, offline writes, costs and errors.
 
 ### Changed

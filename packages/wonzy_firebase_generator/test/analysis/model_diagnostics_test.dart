@@ -153,6 +153,28 @@ ${isModel ? '' : 'class $name {}'}
     }
   }
 
+  test(
+    'a class called FieldRules matters only to a model with a limit',
+    () async {
+      String library(String limit) =>
+          '''
+class FieldRules {}
+@FireModel()
+class Club { const Club(this.a); $limit final int a; }
+''';
+
+      expect(await specsOf(library('')), hasLength(1));
+      await expectInvalid(
+        library('@Min(1)'),
+        problem:
+            'Generated code needs the `FieldRules` of wonzy_firebase, but in '
+            'the library of Club this name means something else.',
+        fix: 'Rename the other `FieldRules`, or import it with a prefix.',
+        element: 'Club',
+      );
+    },
+  );
+
   test('an import that hides a name of generated code', () async {
     await expectLater(
       specsOfLibrary('''
