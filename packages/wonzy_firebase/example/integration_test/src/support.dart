@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter_test/flutter_test.dart' show fail;
+import 'package:flutter_test/flutter_test.dart' show Timeout, fail;
 import 'package:wonzy_firebase/wonzy_firebase.dart';
 
 export 'package:cloud_firestore/cloud_firestore.dart'
@@ -8,6 +8,13 @@ export 'package:flutter_test/flutter_test.dart';
 export 'package:wonzy_firebase/wonzy_firebase.dart';
 
 typedef Fields = Map<String, Object?>;
+
+/// How long a test with full batches may take, and each of its writes.
+///
+/// On a runner of GitHub, 500 writes can take 15 seconds. A test that runs into
+/// its timeout goes on writing, and breaks the next one.
+const Timeout slowTest = Timeout(Duration(minutes: 5));
+const slowWrite = Duration(minutes: 1);
 
 /// Does not wait long, because nothing but the emulator has to answer.
 WonzyFire newFire(
