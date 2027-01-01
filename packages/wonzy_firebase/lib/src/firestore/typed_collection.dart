@@ -67,24 +67,14 @@ base class TypedCollection<T extends Object, F extends TypedFields>
     this._toMap,
     this._cache,
     this._live,
-  ) : _payloads = WritePayloads(fire._meta, softDelete: _live != null),
-      super._(
-        fire,
-        _baseOf(fire, nativeReference.path, _live),
+  ) : super._(
+        _Source(fire, nativeReference.path, _live),
         fields,
         fromDoc,
+        WritePayloads(fire._meta, softDelete: _live != null),
       ) {
     _cache?._check();
   }
-
-  static Query<Json> Function() _baseOf(
-    WonzyFire fire,
-    String path,
-    DeletedFilter? filter,
-  ) => () {
-    final collection = fire.nativeFirestore.collection(path);
-    return filter?.apply(collection) ?? collection;
-  };
 
   static String _withIds(String path, Map<String, String> ids) {
     final unused = {...ids.keys};
@@ -126,7 +116,6 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   final CollectionReference<Map<String, Object?>> nativeReference;
 
   final Map<String, Object?> Function(T value) _toMap;
-  final WritePayloads _payloads;
   final FireCache? _cache;
 
   /// Hides soft deleted documents. `null` without soft delete.
@@ -139,35 +128,22 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   /// [FirestoreErrorCode.timeout] when the connection is slow: that it is
   /// missing is not known.
   ///
-  /// Costs one read. With a [FireCache] a document in memory costs nothing,
-  /// unless [refresh] asks for a new read.
-  Future<FirestoreResult<T?>> get(String id, {bool refresh = false}) =>
-      _get(id, refresh: refresh, filter: _live);
+  /// Costs one read. With a [FireCache] a document in memory costs nothing.
+  ///
+  /// [policy] can say something else about the server and the cache. Calls for
+  /// one document at the same time share one read, except with
+  /// [ReadPolicy.serverOnly].
+  Future<FirestoreResult<T?>> get(
+    String id, {
+    ReadPolicy policy = ReadPolicy.serverFirst,
+  }) => _get(id, policy, _live);
 
   Future<FirestoreResult<T?>> _get(
-    String id, {
-    required bool refresh,
-    required DeletedFilter? filter,
-  }) async {
-    final snapshot = switch (_cache) {
-      null => await _fire._reader.getSnapshot(nativeReference, id),
-      final cache => await _fire._cacheFor(nativeReference.path, cache).load(
-        id,
-        () async {
-          final result = await _fire._reader.getSnapshot(nativeReference, id);
-          final metadata = result.dataOrNull?.metadata;
-          return (
-            result: result,
-            // Only what the server said. A local write can still be rejected.
-            storable:
-                metadata != null &&
-                !metadata.isFromCache &&
-                !metadata.hasPendingWrites,
-          );
-        },
-        forceRefresh: refresh,
-      ),
-    };
+    String id,
+    ReadPolicy policy,
+    DeletedFilter? filter,
+  ) async {
+    final snapshot = await _getSnapshot(id, policy);
     return snapshot.flatMap<T?>(
       (snapshot) => _fire._reader.parseDocument(
         docFrom(snapshot),
@@ -177,14 +153,50 @@ base class TypedCollection<T extends Object, F extends TypedFields>
     );
   }
 
+  Future<FirestoreResult<DocumentSnapshot<Json>>> _getSnapshot(
+    String id,
+    ReadPolicy policy,
+  ) async {
+    Future<FirestoreResult<DocumentSnapshot<Json>>> read(ReadPolicy policy) =>
+        _fire._reader.getSnapshot(nativeReference, id, policy: policy);
+
+    if (_cache == null) return read(policy);
+    final memory = _fire._cacheFor(nativeReference.path, _cache);
+    switch (policy) {
+      case ReadPolicy.cacheFirst || ReadPolicy.cacheOnly:
+        if (memory.peek(id) case final kept?) return FireSuccess(kept);
+        // The cache of the SDK may be older than the memory allows.
+        return read(policy);
+      case ReadPolicy.serverFirst || ReadPolicy.serverOnly:
+        return memory.load(id, () async {
+          final result = await read(policy);
+          final metadata = result.dataOrNull?.metadata;
+          return (
+            result: result,
+            // Only what the server said. A local write can still be rejected.
+            storable:
+                metadata != null &&
+                !metadata.isFromCache &&
+                !metadata.hasPendingWrites,
+          );
+        }, forceRefresh: policy == ReadPolicy.serverOnly);
+    }
+  }
+
   /// Returns the document [id] now, and again after every change. `null` when
   /// it does not exist.
   ///
-  /// A failure is an event and does not end the stream. When the local cache
-  /// does not have the document and the server does not answer within two
-  /// seconds, the event is [FirestoreErrorCode.unavailable].
+  /// A failure is an event. After one of the server, such as
+  /// [FirestoreErrorCode.permissionDenied], no other event follows: listen
+  /// again to try again. When the local cache does not have the document and
+  /// the server does not answer within two seconds, the event is
+  /// [FirestoreErrorCode.unavailable], and the answer follows when it comes.
   ///
-  /// Costs a read at the start and for each change, for every listener.
+  /// A write of this device arrives at once. It can arrive a second time, when
+  /// the server has set its times.
+  ///
+  /// Costs a read at the start and for each change, for every listener, unless
+  /// the SDK already listens to the same document.
   Stream<FirestoreResult<T?>> watch(String id) => _watch(id, _live);
 
   Stream<FirestoreResult<T?>> _watch(String id, DeletedFilter? filter) => _fire
@@ -220,6 +232,9 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   /// Without a change, with two changes of one field, or with a change of a
   /// field that is written automatically, it fails with
   /// [FirestoreErrorCode.invalidArgument] and sends nothing.
+  ///
+  /// A change inside of a map that is `null` or missing creates an incomplete
+  /// map, see [MapFieldRef].
   Future<FirestoreResult<WriteReceipt>> update(
     String id,
     List<FieldChange> Function(F fields) changes,
@@ -248,6 +263,36 @@ base class TypedCollection<T extends Object, F extends TypedFields>
   TransactionCollection<T, F> inTransaction(FireTransaction transaction) =>
       TransactionCollection._(this, transaction._scopeFor(_fire));
 
+  /// The documents of every collection that has the same name as this one,
+  /// wherever it is.
+  ///
+  /// ```dart
+  /// // The posts of all clubs. Only the name "posts" counts, not the id.
+  /// fire.posts(clubId: 'any')
+  ///     .collectionGroup()
+  ///     .where((p) => p.authorId.isEqualTo(userId))
+  /// ```
+  ///
+  /// It needs two things that other queries do not need:
+  ///
+  /// - An index with the scope "collection group" for every filter and every
+  ///   order, also for a single field. With soft delete there always is a
+  ///   filter. Without the index it fails with
+  ///   [FirestoreErrorCode.failedPrecondition].
+  /// - Security Rules for the name at any depth, in version 2:
+  ///   `match /{path=**}/posts/{postId}`. Without them it fails with
+  ///   [FirestoreErrorCode.permissionDenied].
+  ///
+  /// The id of a parent is only in [FireDoc.path], so store it in a field when
+  /// the model needs it. A filter on the id of the document takes its whole
+  /// path.
+  FireQuery<T, F> collectionGroup() => FireQuery._(
+    _Source(_fire, nativeReference.id, _live, isGroup: true),
+    _fields,
+    _fromDoc,
+    _payloads,
+  );
+
   /// Runs [build], which calls code of the app, and turns what it throws into a
   /// failure.
   Future<FirestoreResult<R>> _send<I, R>(
@@ -270,7 +315,9 @@ base class TypedCollection<T extends Object, F extends TypedFields>
 /// something else. A document without the meta field, which this package did
 /// not create, can be read by its id, but no query finds it.
 base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
-    extends TypedCollection<T, F> {
+    extends TypedCollection<T, F>
+    with _LiveDocuments<T, F>
+    implements SoftDeleteQuery<T, F> {
   /// Creates a collection. See [TypedCollection.new].
   TypedSoftDeleteCollection(
     super.fire, {
@@ -289,9 +336,9 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
   @override
   Future<FirestoreResult<T?>> get(
     String id, {
-    bool refresh = false,
+    ReadPolicy policy = ReadPolicy.serverFirst,
     bool includeDeleted = false,
-  }) => _get(id, refresh: refresh, filter: includeDeleted ? null : _live);
+  }) => _get(id, policy, includeDeleted ? null : _live);
 
   /// Returns the document [id] now, and again after every change. `null` when
   /// it does not exist, or is soft deleted and [includeDeleted] is `false`.
@@ -301,21 +348,22 @@ base class TypedSoftDeleteCollection<T extends Object, F extends TypedFields>
   Stream<FirestoreResult<T?>> watch(String id, {bool includeDeleted = false}) =>
       _watch(id, includeDeleted ? null : _live);
 
+  @override
+  SoftDeleteQuery<T, F> collectionGroup() =>
+      SoftDeleteQuery._(super.collectionGroup());
+
   /// Every document, also the soft deleted ones.
   FireQuery<T, F> includeDeleted() => _query(DeletedDocuments.include);
 
   /// Only the soft deleted documents, for example for a trash can.
-  FireQuery<T, F> onlyDeleted() => _query(DeletedDocuments.only);
+  DeletedQuery<T, F> onlyDeleted() =>
+      DeletedQuery._(_query(DeletedDocuments.only));
 
   FireQuery<T, F> _query(DeletedDocuments documents) => FireQuery._(
-    _fire,
-    TypedCollection._baseOf(
-      _fire,
-      nativeReference.path,
-      DeletedFilter(_live!.field, documents),
-    ),
+    _Source(_fire, _source.path, DeletedFilter(_live!.field, documents)),
     _fields,
     _fromDoc,
+    _payloads,
   );
 
   /// Hides the document [id] from reads and queries. [restore] brings it back.

@@ -56,6 +56,9 @@ final class ReadCache<K, V, E extends FireError> {
   /// without one is not in the map.
   final _reads = <K, List<Completer<FireResult<V, E>>>>{};
 
+  /// The kept value of [key], without reading anything.
+  V? peek(K key) => _use(key)?.value;
+
   /// Returns the kept value of [key], or reads it with [fetch].
   ///
   /// While a read of [key] is running, further calls wait for it instead of

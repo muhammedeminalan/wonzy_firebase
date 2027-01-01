@@ -11,6 +11,7 @@ final class ModelProperty {
     required this.fullName,
     required this.parameter,
     required this.isId,
+    required this.rules,
     required DartObject? annotation,
   }) : _annotation = annotation;
 
@@ -51,6 +52,7 @@ final class ModelProperty {
       fullName: fullName,
       parameter: parameter,
       isId: id != null,
+      rules: {for (final rule in FireAnnotation.rules) rule: ?annotation(rule)},
       annotation: field,
     );
   }
@@ -66,6 +68,9 @@ final class ModelProperty {
 
   /// Whether it has `@FireId()`.
   final bool isId;
+
+  /// The values of its annotations that limit what a write may contain.
+  final Map<FireAnnotation, DartObject> rules;
 
   final DartObject? _annotation;
 

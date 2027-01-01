@@ -4,6 +4,7 @@ import 'package:analyzer/dart/element/type.dart';
 import 'package:wonzy_firebase_generator/src/analysis/annotation_reader.dart';
 import 'package:wonzy_firebase_generator/src/analysis/diagnostics.dart';
 import 'package:wonzy_firebase_generator/src/analysis/library_scope.dart';
+import 'package:wonzy_firebase_generator/src/analysis/rule_reader.dart';
 import 'package:wonzy_firebase_generator/src/specs.dart';
 
 /// Reads the type of one field. Throws when it cannot be stored.
@@ -33,6 +34,7 @@ final class TypeReader {
       );
     }
     final isNullable = type.nullabilitySuffix == NullabilitySuffix.question;
+    if (type.isDartCoreList || type.isDartCoreSet) _checkName(type.element!);
     final scalar = _scalarKindOf(type);
     if (scalar != null) {
       return ScalarTypeSpec(
@@ -59,9 +61,26 @@ final class TypeReader {
       ),
       InterfaceType(:final ClassElement element)
           when FireAnnotation.model.valueOn(element) != null =>
-        ModelTypeSpec(_codeForModel(element), isNullable: isNullable),
+        ModelTypeSpec(
+          _codeForModel(element),
+          hasRules: hasRules(element),
+          isNullable: isNullable,
+        ),
       _ => throw _unsupported(type, whole),
     };
+  }
+
+  /// Generated code writes the names of these types without a prefix. `Map` is
+  /// checked for every model.
+  void _checkName(Element type) {
+    final name = type.displayName;
+    if (_scope.lookup(name) == type) return;
+    throw invalid(
+      element,
+      '$fieldName needs the `$name` of dart:core, but in its library this name '
+      'means something else.',
+      fix: 'Rename the other `$name`, or import it with a prefix.',
+    );
   }
 
   /// Firestore rejects a list directly inside of a list when it is written.
@@ -98,6 +117,14 @@ final class TypeReader {
   List<ScopedName> _namesOf(InterfaceElement element) {
     final names = _scope.namesOf(element).toList();
     if (names.isNotEmpty) return names;
+    if (_scope.generatedNames[element.displayName] case final model?) {
+      throw invalid(
+        this.element,
+        '$fieldName needs the `${element.name}` of ${element.library.uri}, but '
+        'this is also the name of a class that is generated for $model.',
+        fix: 'Import `${element.name}` with a prefix, or rename $model.',
+      );
+    }
     throw invalid(
       this.element,
       '$fieldName needs `${element.name}`, which its library does not import.',
@@ -130,9 +157,9 @@ final class TypeReader {
     final uris = libraries.map((library) => '${library.uri}').toList()..sort();
     throw invalid(
       this.element,
-      '$fieldName needs `$missing`, which is generated in '
+      '$fieldName needs `$missing`, which exists in '
       '${uris.join(' and in ')}.',
-      fix: 'Import one of them with a prefix, or hide its `$missing`.',
+      fix: 'Import `$model` with a prefix.',
     );
   }
 
@@ -156,6 +183,16 @@ final class TypeReader {
   Exception _unsupported(DartType type, DartType whole) {
     final inside = type == whole ? '' : ' in `$whole`';
     final element = type.element;
+    if (element != null && FireAnnotation.collection.valueOn(element) != null) {
+      return invalid(
+        this.element,
+        '$fieldName has the unsupported type `$type`$inside.',
+        fix:
+            'The documents of `${element.name}` have a collection of their '
+            'own. Store their id as a String, copy what you need into a class '
+            'with @FireModel(), or $ignoreHint.',
+      );
+    }
     // Nobody can annotate a class of somebody else.
     final canBeModel =
         element is ClassElement &&

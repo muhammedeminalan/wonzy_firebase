@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:wonzy_firebase/src/firestore/document_id.dart';
+import 'package:wonzy_firebase/src/firestore/fire_call.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
@@ -39,7 +40,12 @@ final class FirestoreWriter {
     String id,
     WritePayloads payloads,
     Json fields,
-  ) => _send(collection, id, (ref) => ref.set(payloads.create(fields)));
+  ) => _send(
+    FireOperation.set,
+    collection,
+    id,
+    (ref) => ref.set(payloads.create(fields)),
+  );
 
   /// Changes some fields of the document [id], which must exist.
   Future<FirestoreResult<WriteReceipt>> update(
@@ -47,7 +53,12 @@ final class FirestoreWriter {
     String id,
     WritePayloads payloads,
     Map<Object, Object?> changes,
-  ) => _send(collection, id, (ref) => ref.update(payloads.update(changes)));
+  ) => _send(
+    FireOperation.update,
+    collection,
+    id,
+    (ref) => ref.update(payloads.update(changes)),
+  );
 
   /// Marks the document [id] as deleted by [actorId]. It must exist.
   Future<FirestoreResult<WriteReceipt>> softDelete(
@@ -56,6 +67,7 @@ final class FirestoreWriter {
     WritePayloads payloads, {
     required String actorId,
   }) => _send(
+    FireOperation.softDelete,
     collection,
     id,
     (ref) => ref.update(payloads.softDelete(actorId: actorId)),
@@ -66,22 +78,40 @@ final class FirestoreWriter {
     CollectionReference<Json> collection,
     String id,
     WritePayloads payloads,
-  ) => _send(collection, id, (ref) => ref.update(payloads.restore()));
+  ) => _send(
+    FireOperation.restore,
+    collection,
+    id,
+    (ref) => ref.update(payloads.restore()),
+  );
 
   /// Deletes the document [id] for good. A missing document is a success.
   Future<FirestoreResult<WriteReceipt>> hardDelete(
     CollectionReference<Json> collection,
     String id,
-  ) => _send(collection, id, (ref) => ref.delete());
+  ) => _send(FireOperation.hardDelete, collection, id, (ref) => ref.delete());
 
   Future<FirestoreResult<WriteReceipt>> _send(
+    FireOperation operation,
     CollectionReference<Json> collection,
     String id,
     Future<void> Function(DocumentReference<Json> ref) send,
-  ) => _guard.write(() {
-    final ref = documentAt(collection, id);
-    final sent = send(ref);
-    _onWrite(ref.path);
-    return sent.whenComplete(() => _onWrite(ref.path));
-  });
+  ) async {
+    final DocumentReference<Json> ref;
+    try {
+      ref = documentAt(collection, id);
+    } on FirestoreError catch (error, stackTrace) {
+      return _guard.failure(error, stackTrace);
+    }
+    return _guard.observe(
+      operation,
+      ref.path,
+      () => _guard.write(() {
+        final sent = send(ref);
+        _onWrite(ref.path);
+        return sent.whenComplete(() => _onWrite(ref.path));
+      }),
+      (receipt) => (documentCount: 1, reads: 0, isLocal: !receipt.isConfirmed),
+    );
+  }
 }
