@@ -16,6 +16,10 @@ void main() {
     ('pageSize', const FireConfig(pageSize: 0)),
     ('pageSize', const FireConfig(pageSize: -1)),
     ('retry.maxAttempts', const FireConfig(retry: RetryPolicy(maxAttempts: 0))),
+    (
+      'retry.maxAttempts',
+      const FireConfig(retry: RetryPolicy(maxAttempts: -1)),
+    ),
   ]) {
     test('$name must be positive', () {
       expect(
