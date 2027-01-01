@@ -69,8 +69,14 @@ jobs:
         run: |
           flutter pub downgrade
           flutter analyze --no-pub
-          # Without the generator: with the lowest versions its test runner may not start.
-          cd packages/wonzy_firebase && flutter test --no-pub
+          # Without the packages in pure Dart: with the lowest versions their test runner
+          # may not start.
+          status=0
+          for package in packages/*/; do
+            grep -q 'sdk: flutter' "$package/pubspec.yaml" || continue
+            (cd "$package" && flutter test --no-pub) || status=1
+          done
+          exit $status
 
   package-score:
     name: Package score

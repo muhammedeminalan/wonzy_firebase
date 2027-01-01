@@ -8,6 +8,7 @@ on:
     tags:
       - 'wonzy_firebase-v[0-9]+.[0-9]+.[0-9]+*'
       - 'wonzy_firebase_generator-v[0-9]+.[0-9]+.[0-9]+*'
+      - 'wonzy_firebase_core-v[0-9]+.[0-9]+.[0-9]+*'
 
 permissions: {}
 
