@@ -2,6 +2,77 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.6.0-dev (Unreleased)
+
+### Added
+
+- `WonzyStorage` in `storage.dart`: uploads with progress, pause, resume and cancel, downloads,
+  URLs, metadata, lists in pages and `hardDelete`, with a typed `StorageError`.
+- `StorageUploadPolicy`: checks size and content type before an upload.
+
+### Changed
+
+- The package depends on `firebase_storage`.
+
+## 0.5.0-dev (Unreleased)
+
+### Added
+
+- `WonzyAuth` in `auth.dart`: email and password, Google, Apple, phone, guests and other
+  providers, with a typed `AuthError` that does not tell whether an address has an account.
+- Linking, unlinking, reauthentication and deletion of an account, and custom claims.
+- Signing in with a second factor. It needs Identity Platform.
+- `SignInThrottle`: makes somebody who types wrong passwords wait. Off by default.
+
+### Changed
+
+- The package depends on `firebase_auth`.
+
+## 0.4.0-dev (Unreleased)
+
+### Added
+
+- `FakeFirestore` in `testing.dart`: a Firestore in memory for tests, with calls that fail or
+  wait, and a device that goes offline.
+- Guides to move an app from `cloud_firestore` and from `cloud_firestore_odm`.
+
+## 0.3.0-dev (Unreleased)
+
+### Added
+
+- `&` and `|` join filters, in any depth.
+- `count`, `sum` and `average` on the server.
+- Bounds of a sorted query: `ascending` and `descending` take `startAt`,
+  `startAfter`, `endAt` and `endBefore`.
+- `limitToLast`.
+- `updateAll`, `softDeleteAll`, `restoreAll` and `hardDeleteAll` write to every
+  document of a query. A failure says how many documents were written before it.
+- `ReadPolicy` for `get` and `getList`: server first, server only, cache first
+  or cache only.
+- Equal reads at the same time share one read of the server.
+- `FireQuery.watchPages`: a list that hears about changes and grows page by
+  page, with one listener.
+- `FireBuilder`: a widget for a query that can be written in `build`. Queries,
+  filters and orders with the same conditions are equal.
+- `collectionGroup()`: the documents of every collection with one name.
+- `FireConfig.observer` hears about every call of the SDK: operation, path
+  without ids, duration, documents, estimated reads, cache or server.
+- Guides: soft delete, offline writes, costs and errors.
+
+### Changed
+
+- `get(id, refresh: true)` is now `get(id, policy: ReadPolicy.serverOnly)`, and
+  fails offline instead of returning what the cache has.
+
+## 0.2.0 (Unreleased)
+
+### Added
+
+- `@FireCollection`, `@FireModel`, `@FireId` and `@FireField` describe models for
+  `wonzy_firebase_generator`, which writes `fire.clubs`, typed filters and typed updates.
+- `ListFieldRef`, `MapFieldRef`, and changes that fit the type of the field: `increment`,
+  `arrayUnion`, `arrayRemove` and `serverTimestamp`.
+
 ## 0.1.0 (Unreleased)
 
 ### Added

@@ -1,4 +1,3 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'support.dart';
 
 /// Turns the network off for [body] and always on again.
@@ -43,6 +42,74 @@ void testOffline(FirebaseFirestore Function() db) {
         );
       }
     });
+  });
+
+  test('the policy of a read decides who answers', () async {
+    final things = newCollection(newFire(db()));
+    (await things.set('a', {'n': 1})).okay;
+    (await things.get('a')).okay;
+
+    Future<List<Object?>> outcomes(ReadPolicy policy) async => [
+      for (final result in <FirestoreResult<Object?>>[
+        await things.get('a', policy: policy),
+        await things.getList(policy: policy),
+        await things.get('unknown', policy: policy),
+      ])
+        result.errorOrNull?.code ?? (result.dataOrNull == null ? 'null' : 'ok'),
+    ];
+    const unavailable = FirestoreErrorCode.unavailable;
+
+    await _offline(db(), () async {
+      expect(await outcomes(ReadPolicy.serverFirst), ['ok', 'ok', unavailable]);
+      expect(await outcomes(ReadPolicy.cacheFirst), ['ok', 'ok', unavailable]);
+      expect(await outcomes(ReadPolicy.cacheOnly), ['ok', 'ok', unavailable]);
+      expect(
+        await outcomes(ReadPolicy.serverOnly),
+        List.filled(3, unavailable),
+      );
+    });
+
+    expect(await outcomes(ReadPolicy.cacheOnly), ['ok', 'ok', unavailable]);
+    expect(await outcomes(ReadPolicy.cacheFirst), ['ok', 'ok', 'null']);
+    // The cache has learned that the document does not exist.
+    expect(await outcomes(ReadPolicy.cacheOnly), ['ok', 'ok', 'null']);
+    expect(await outcomes(ReadPolicy.serverOnly), ['ok', 'ok', 'null']);
+  });
+
+  test('equal queries are equal for the SDK, so they share a read', () {
+    final things = newCollection(newFire(db()));
+    FireQuery<Fields, DocFields> query(int n) => things
+        .where((f) => f['n'].isGreaterThan(n) | f['tags'].containsAny(['a']))
+        .orderBy((f) => f['n'].descending(startAt: 9))
+        .limit(3);
+
+    expect(query(1).nativeQuery, query(1).nativeQuery);
+    expect(query(1).nativeQuery.hashCode, query(1).nativeQuery.hashCode);
+    expect(query(1).nativeQuery, isNot(query(2).nativeQuery));
+  });
+
+  test('live pages stay when the next one cannot be loaded', () async {
+    final fire = newFire(db(), readTimeout: const Duration(seconds: 1));
+    final things = newCollection(fire);
+    for (final id in ['a', 'b', 'c']) {
+      (await things.set(id, {})).okay;
+    }
+    final pages = things.watchPages(pageSize: 2);
+    FirestoreResult<LivePage<Fields>>? last;
+    final subscription = pages.stream.listen((list) => last = list);
+    addTearDown(subscription.cancel);
+    await until(() => last != null && !last!.okay.isFromCache);
+
+    await _offline(db(), () async {
+      // The cache knows a third document, but not whether there is a fourth.
+      final more = await pages.loadMore();
+      expect(more.errorOrNull?.code, FirestoreErrorCode.timeout);
+      expect(last!.okay.items, hasLength(2));
+    });
+
+    final more = (await pages.loadMore()).okay;
+    expect(more.items, hasLength(3));
+    expect(more.hasMore, isFalse);
   });
 
   test('a write is queued, visible at once, and confirmed later', () async {
@@ -103,29 +170,6 @@ void testOffline(FirebaseFirestore Function() db) {
 
     final settled = await receipt.settled;
     expect(settled.errorOrNull?.code, FirestoreErrorCode.notFound);
-  });
-
-  // disableNetwork is not enough here: the SDK of Apple platforms still sends
-  // transactions after it.
-  test('a transaction fails when there is no server', () async {
-    final app = await Firebase.initializeApp(
-      name: 'nowhere',
-      options: Firebase.app().options,
-    );
-    addTearDown(app.delete);
-    final nowhere = FirebaseFirestore.instanceFor(app: app)
-      ..useFirestoreEmulator('localhost', 1);
-    final fire = newFire(nowhere);
-    final things = newCollection(fire);
-
-    final result = await fire.runTransaction((transaction) async {
-      await things.inTransaction(transaction).get('a');
-    });
-
-    expect(
-      result.errorOrNull?.code,
-      anyOf(FirestoreErrorCode.unavailable, FirestoreErrorCode.timeout),
-    );
   });
 
   test('a stream learns later that the list is really empty', () async {

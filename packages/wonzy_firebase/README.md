@@ -1,19 +1,23 @@
 # wonzy_firebase
 
 Cloud Firestore for Flutter with typed results, soft delete, pages and writes that know
-about being offline. No exceptions to catch, no generator needed.
+about being offline. No exceptions to catch. Collections are generated from your classes, or
+written by hand.
 
 ```dart
 final result = await clubs.softDelete(clubId, actorId: userId);
 ```
 
 - **Typed results.** Every call returns a success or a failure with a code to switch on.
+- **Typed fields.** `c.memberCount.isGreaterThan('10')` does not compile.
 - **Honest offline behaviour.** A queued write is not called saved. A document that is not in
   the cache is not called missing.
 - **Soft delete.** Who and when are written, queries hide the document, `restore` brings it
   back.
-- **Pages** that do not lose or repeat documents with equal sort values.
-- **Batches, transactions, streams and a memory cache** with the same typed collections.
+- **Pages** that do not lose or repeat documents with equal sort values, also as a live list.
+- **Costs you can see.** An observer tells how many documents each call reads.
+- **Everything else you need:** batches, transactions, streams, aggregates, OR filters, writes
+  to a whole query, a memory cache and a widget.
 
 This is an early version: the API can change before 1.0. The
 [roadmap](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/docs/roadmap.md) says
@@ -25,10 +29,57 @@ Add the package. Your app also needs `firebase_core` and a Firebase project, as 
 the [Firebase documentation](https://firebase.google.com/docs/flutter/setup).
 
 ```sh
-flutter pub add wonzy_firebase cloud_firestore firebase_core
+flutter pub add wonzy_firebase cloud_firestore firebase_core \
+  dev:wonzy_firebase_generator dev:build_runner
 ```
 
-Describe a collection once. Any model works, also one with `json_serializable` or `freezed`:
+Annotate a class. It can use `json_serializable` or `freezed` too:
+
+```dart
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+
+part 'club.g.dart';
+
+@FireCollection('clubs', softDelete: true)
+class Club {
+  const Club({required this.id, required this.name, required this.memberCount});
+
+  @FireId()
+  final String id;
+  final String name;
+  final int memberCount;
+}
+```
+
+Generate the collection, and use it:
+
+```sh
+dart run build_runner build
+```
+
+```dart
+final fire = WonzyFire(FirebaseFirestore.instance);
+```
+
+```dart
+final page = await fire.clubs
+    .where((c) => c.name.isEqualTo('Chess'))
+    .orderBy((c) => c.memberCount.descending())
+    .getPage(limit: 20);
+
+await fire.clubs.update(id, (c) => [c.memberCount.increment(1)]);
+await fire.clubs.softDelete(id, actorId: uid);
+```
+
+The
+[generator](https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase_generator)
+says which types a field can have, and how subcollections work.
+
+## Without the generator
+
+Describe a collection by hand. Any model works. The fields have no types then: what is
+`c.memberCount` with the generator is `f['memberCount']` without it. The rest of this page is
+written that way, and everything in it works with both.
 
 ```dart
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -39,24 +90,25 @@ import 'package:wonzy_firebase/wonzy_firebase.dart';
 class Club {
   const Club({required this.name, this.id = '', this.members = 0});
 
+  Club.fromDoc(FireDoc doc)
+    : id = doc.id,
+      name = doc.data['name']! as String,
+      members = doc.data['members']! as int;
+
   final String id;
   final String name;
   final int members;
+
+  Map<String, Object?> toMap() => {'name': name, 'members': members};
 }
 
 SoftDeleteCollectionRef<Club> clubsOf(WonzyFire fire) => SoftDeleteCollectionRef(
   fire,
   path: 'clubs',
-  fromDoc: (doc) => Club(
-    id: doc.id,
-    name: doc.data['name']! as String,
-    members: doc.data['members']! as int,
-  ),
-  toMap: (club) => {'name': club.name, 'members': club.members},
+  fromDoc: Club.fromDoc,
+  toMap: (club) => club.toMap(),
 );
 ```
-
-Then use it:
 
 ```dart
 final fire = WonzyFire(FirebaseFirestore.instance);
@@ -64,7 +116,7 @@ final clubs = clubsOf(fire);
 ```
 
 ```dart
-final added = await clubs.add(const Club(name: 'Chess'));
+await clubs.add(const Club(name: 'Chess'));
 
 switch (await clubs.get(clubId)) {
   case FireSuccess(data: final club?):
@@ -106,6 +158,47 @@ final subscription = query.watchList().listen((event) {
   }
 });
 ```
+
+A list that hears about changes and grows page by page:
+
+```dart
+final pages = clubs.orderBy((f) => f['name'].ascending()).watchPages();
+final subscription = pages.stream.listen((event) {
+  if (event case FireSuccess(:final data)) showClubs(data.items);
+});
+await pages.loadMore(); // When the user has scrolled to the end.
+```
+
+A widget, with the query right in `build`. A rebuild with an equal query reads nothing again:
+
+```dart
+final widget = FireBuilder(
+  query: clubs.orderBy((f) => f['name'].ascending()),
+  builder: (context, clubs) => switch (clubs) {
+    null => const Text('Loading'),
+    FireSuccess(:final data) => Text('${data.length} clubs'),
+    FireFailure(:final error) => Text(error.code.name),
+  },
+);
+```
+
+Conditions can be joined, counted and written to:
+
+```dart
+final popular = clubs.where(
+  (f) => f['members'].isGreaterThan(20) | f['name'].isEqualTo('Chess'),
+);
+
+final count = await popular.count();
+final members = await popular.sum((f) => f['members'].asNumber);
+final result = await popular.updateAll((f) => [f['popular'].set(true)]);
+```
+
+A condition that compares also sorts by its field: a club without `members` is not in this result,
+even if its name is Chess.
+
+`collectionGroup()` finds the documents of every collection with one name, such as the posts
+of all clubs.
 
 ## Writes
 
@@ -182,15 +275,62 @@ final fire = WonzyFire(
 Reads are repeated when the server is unavailable. Writes never are, because they could be
 applied twice.
 
-## What it costs
+## Sign in
 
-Firestore bills reads, so this matters:
+```dart
+import 'package:wonzy_firebase/auth.dart';
+```
 
-- `getPage` reads one document more than it shows, to know whether there is another page.
-  `PageProbe.optimistic` does not, but then the last page can be empty.
-- A collection with a `FireCache` keeps single documents in memory: reading one again is
-  free until a time limit, or until you write it.
-- Every listener of a stream pays for its own documents.
+```dart
+final auth = WonzyAuth(FirebaseAuth.instance);
+final result = await auth.signInWithEmail(email: email, password: password);
+```
+
+Email and password, Google, Apple, phone, guests, a second factor, linking, reauthentication and
+deletion. Failures are typed, and do not tell whether an address has an account.
+[Sign in](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/auth.md)
+says what works on which platform.
+
+`firebase_auth` comes with this package, also for an app that only uses Firestore.
+
+## Files
+
+```dart
+import 'package:wonzy_firebase/storage.dart';
+```
+
+```dart
+final storage = WonzyStorage(FirebaseStorage.instance);
+final upload = storage.uploadBytes(path, bytes, contentType: 'image/jpeg');
+final result = await upload.result;
+```
+
+Uploads show their progress and can be paused, resumed and cancelled. Also: download, URL,
+metadata, lists in pages and deletion.
+[Files](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/files.md)
+has the limits for size and type, and who can read a URL.
+
+`firebase_storage` comes with this package too.
+
+## Guides
+
+- [Soft delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.md):
+  what is written, the trash, documents from before.
+- [Offline writes](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/offline-writes.md):
+  what to tell the user, and when.
+- [What it costs](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/cost.md):
+  the reads of every call, and how to have fewer.
+- [Errors](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/errors.md):
+  every code, missing indexes, documents that do not fit.
+- [Testing](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/testing.md):
+  a Firestore in memory, calls that fail, a device that is offline.
+- [Sign in](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/auth.md):
+  every way to sign in, its platforms, and how to delete an account.
+- [Files](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/files.md):
+  uploads, limits, URLs, lists.
+- [From `cloud_firestore`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-cloud-firestore.md)
+  and [from `cloud_firestore_odm`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-odm.md):
+  move an app that you have.
 
 ## Limits
 
@@ -218,8 +358,10 @@ has more packages, and what they do better.
 | Soft delete | Yes | No | No |
 | Tells queued from confirmed writes | Yes | No | No |
 | Works without code generation | Yes | Yes | No |
-| Typed field names | Planned | No | Yes |
-| Aggregates, OR filters | Planned | Yes | Yes |
+| Typed field names | Yes, with the generator | No | Yes |
+| Aggregates, OR filters | Yes | Yes | Yes |
+| Live list that grows page by page | Yes | No | No |
+| Tells how many documents a call reads | Yes | No | No |
 
 ## Compatibility
 
@@ -228,12 +370,16 @@ has more packages, and what they do better.
 | Flutter | 3.38.1 or later |
 | Dart | 3.10 or later |
 | `cloud_firestore` | 6.10.0 up to, not including, 8.0.0 |
+| `firebase_auth` | 6.6.1 up to, not including, 8.0.0 |
+| `firebase_storage` | 13.6.0 up to, not including, 15.0.0 |
+| `wonzy_firebase_generator` | The same minor version as `wonzy_firebase` |
 
 Recent versions of `cloud_firestore` need a newer Flutter than this. Pub picks the newest one
 that fits your SDK.
 
 The tests run against the Firestore emulator on macOS. Other platforms use the same Dart code,
-but are not tested automatically yet.
+but are not tested automatically yet. Signing in and files are tested without
+Firebase only.
 
 ## License
 

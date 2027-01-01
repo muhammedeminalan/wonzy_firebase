@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:wonzy_firebase_example/firebase.dart';
 
+import 'src/apps.dart';
 import 'src/offline.dart';
 import 'src/queries.dart';
 import 'src/rules.dart';
@@ -21,4 +22,5 @@ Future<void> main() async {
   group('transactions', () => testTransactions(() => db));
   group('rules', () => testRules(() => db));
   group('offline', () => testOffline(() => db));
+  group('apps', () => testApps(() => db));
 }

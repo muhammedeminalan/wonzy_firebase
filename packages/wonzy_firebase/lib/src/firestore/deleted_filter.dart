@@ -42,4 +42,13 @@ final class DeletedFilter {
     DeletedDocuments.include => true,
     DeletedDocuments.only => fields[field] == true,
   };
+
+  @override
+  bool operator ==(Object other) =>
+      other is DeletedFilter &&
+      other.field == field &&
+      other.documents == documents;
+
+  @override
+  int get hashCode => Object.hash(field, documents);
 }

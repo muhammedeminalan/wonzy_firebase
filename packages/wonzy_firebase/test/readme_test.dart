@@ -1,34 +1,38 @@
 // The code of README.md, compiled and run. The last test fails when the README
-// has a block that is not in this file.
+// has a block that is not in this file or in the test of the generated code.
 //
 // The code prints and names things that it does not use, as examples do.
 // ignore_for_file: avoid_print, unused_local_variable
 
-import 'dart:io';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/wonzy_firebase.dart';
+
+import 'support/snippets.dart';
 
 class Club {
   const Club({required this.name, this.id = '', this.members = 0});
 
+  Club.fromDoc(FireDoc doc)
+    : id = doc.id,
+      name = doc.data['name']! as String,
+      members = doc.data['members']! as int;
+
   final String id;
   final String name;
   final int members;
+
+  Map<String, Object?> toMap() => {'name': name, 'members': members};
 }
 
 SoftDeleteCollectionRef<Club> clubsOf(WonzyFire fire) =>
     SoftDeleteCollectionRef(
       fire,
       path: 'clubs',
-      fromDoc: (doc) => Club(
-        id: doc.id,
-        name: doc.data['name']! as String,
-        members: doc.data['members']! as int,
-      ),
-      toMap: (club) => {'name': club.name, 'members': club.members},
+      fromDoc: Club.fromDoc,
+      toMap: (club) => club.toMap(),
     );
 
 void create() {
@@ -72,7 +76,7 @@ void main() {
 
   test('quick start', () async {
     await expectLater(() async {
-      final added = await clubs.add(const Club(name: 'Chess'));
+      await clubs.add(const Club(name: 'Chess'));
 
       switch (await clubs.get(clubId)) {
         case FireSuccess(data: final club?):
@@ -119,6 +123,53 @@ void main() {
     await pumpEventQueue();
     expect(shown.single.single.name, 'Go');
     await subscription.cancel();
+  });
+
+  test('live pages', () async {
+    final shown = <List<Club>>[];
+    void showClubs(List<Club> clubs) => shown.add(clubs);
+
+    final pages = clubs.orderBy((f) => f['name'].ascending()).watchPages();
+    final subscription = pages.stream.listen((event) {
+      if (event case FireSuccess(:final data)) showClubs(data.items);
+    });
+    await pages.loadMore(); // When the user has scrolled to the end.
+
+    await pumpEventQueue();
+    expect(shown.last.single.name, 'Go');
+    await subscription.cancel();
+  });
+
+  testWidgets('a widget', (tester) async {
+    final widget = FireBuilder(
+      query: clubs.orderBy((f) => f['name'].ascending()),
+      builder: (context, clubs) => switch (clubs) {
+        null => const Text('Loading'),
+        FireSuccess(:final data) => Text('${data.length} clubs'),
+        FireFailure(:final error) => Text(error.code.name),
+      },
+    );
+
+    await tester.pumpWidget(
+      Directionality(textDirection: TextDirection.ltr, child: widget),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('1 clubs'), findsOne);
+  });
+
+  test('filters, aggregates and writes to a query', () async {
+    final popular = clubs.where(
+      (f) => f['members'].isGreaterThan(20) | f['name'].isEqualTo('Chess'),
+    );
+
+    final count = await popular.count();
+    final members = await popular.sum((f) => f['members'].asNumber);
+    final result = await popular.updateAll((f) => [f['popular'].set(true)]);
+
+    expect(count.dataOrNull, 1);
+    expect(members.dataOrNull, 29);
+    expect(result.dataOrNull?.count, 1);
   });
 
   test('an update and its receipt', () async {
@@ -189,22 +240,15 @@ void main() {
   });
 
   test('every block of the README is in this file', () {
-    String withoutSpaces(String text) => text.replaceAll(RegExp(r'\s'), '');
-    final here = withoutSpaces(
-      File('test/readme_test.dart').readAsStringSync(),
+    expectSnippets(
+      'README.md',
+      sources: [
+        'test/readme_test.dart',
+        'test/auth/guide_test.dart',
+        'test/storage/guide_test.dart',
+        'test/codegen/design/club.dart',
+        'test/codegen/design/design_test.dart',
+      ],
     );
-    final blocks = RegExp(r'```dart\n(.*?)```', dotAll: true)
-        .allMatches(File('README.md').readAsStringSync())
-        .map((match) => match[1]!)
-        .toList();
-
-    expect(blocks, hasLength(greaterThan(5)));
-    for (final block in blocks) {
-      // The imports of this file are sorted, with others in between.
-      final parts = block.startsWith('import ') ? block.split('\n') : [block];
-      for (final part in parts) {
-        expect(here.contains(withoutSpaces(part)), isTrue, reason: part);
-      }
-    }
   });
 }

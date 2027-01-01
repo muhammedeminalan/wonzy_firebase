@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:wonzy_firebase/wonzy_firebase.dart';
 import 'package:wonzy_firebase_example/club.dart';
@@ -7,16 +8,32 @@ import 'package:wonzy_firebase_example/firebase.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final fire = WonzyFire(await connectToEmulator());
-  runApp(MaterialApp(home: ClubsPage(fire: fire)));
+  final reads = ValueNotifier(0);
+  final fire = WonzyFire(
+    await connectToEmulator(),
+    config: FireConfig(
+      observer: (call) {
+        reads.value += call.reads;
+        debugPrint('$call');
+      },
+    ),
+  );
+  runApp(
+    MaterialApp(
+      home: ClubsPage(fire: fire, reads: reads),
+    ),
+  );
 }
 
 /// Loads clubs page by page. A club can be added, renamed, and deleted with a
 /// way back.
 class ClubsPage extends StatefulWidget {
-  const ClubsPage({required this.fire, super.key});
+  const ClubsPage({required this.fire, required this.reads, super.key});
 
   final WonzyFire fire;
+
+  /// What the app has cost since it was opened.
+  final ValueListenable<int> reads;
 
   @override
   State<ClubsPage> createState() => _ClubsPageState();
@@ -95,7 +112,16 @@ class _ClubsPageState extends State<ClubsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Clubs')),
+    appBar: AppBar(
+      title: const Text('Clubs'),
+      actions: [
+        ValueListenableBuilder(
+          valueListenable: widget.reads,
+          builder: (_, reads, _) => Text('$reads reads'),
+        ),
+        const SizedBox(width: 16),
+      ],
+    ),
     floatingActionButton: FloatingActionButton(
       onPressed: _add,
       tooltip: 'Add a club',
