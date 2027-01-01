@@ -127,12 +127,18 @@ final class WonzyAuth {
   ///
   /// | | Android | iOS | macOS | Web | Windows |
   /// |---|---|---|---|---|---|
-  /// | Google | browser (1) | browser (1) | no | pop-up | no |
+  /// | Google | browser (1) | browser (1, 2) | no | pop-up | no |
   /// | Apple | browser | system dialog | system dialog | pop-up | no |
   ///
   /// 1. The Firebase documentation only describes the `google_sign_in` plugin
   ///    here, which shows the accounts of the device. Prefer it, and pass its
   ///    token to [signInWithCredential].
+  /// 2. On iOS the SDK loses the code of what goes wrong after the window has
+  ///    closed, for every provider but Apple. A disabled account, no network
+  ///    and a second factor are all [AuthErrorCode.unknown] there, so nobody
+  ///    with a second factor can sign in this way. Only
+  ///    [AuthErrorCode.accountExistsWithDifferentCredential] keeps its code.
+  ///    [signInWithCredential] does not have this problem.
   ///
   /// Where the table says no, it fails with
   /// [AuthErrorCode.unsupportedPlatform], and [signInWithCredential] still
@@ -143,6 +149,10 @@ final class WonzyAuth {
   /// [AuthErrorCode.popupBlocked] on the web, or with
   /// [AuthErrorCode.misconfigured]. There is no time limit, because it waits
   /// for the user. Needs the network.
+  ///
+  /// Disable the button while this runs. On iOS and macOS, a second call for
+  /// Apple fails while the dialog of the first one is open, with the same
+  /// [AuthErrorCode.misconfigured] as a provider that is not enabled.
   Future<AuthResult<FireUser>> signInWithProvider(FireProvider provider) =>
       _guard.runWithUser(
         () async => _userOf(
@@ -174,9 +184,13 @@ final class WonzyAuth {
   /// for example `+905551112233`.
   ///
   /// ```dart
-  /// final result = await auth.verifyPhoneNumber('+905551112233');
-  /// // After a success, ask the user for the code. Then:
-  /// await auth.signInWithCredential(verification.withCode(code));
+  /// switch (await auth.verifyPhoneNumber('+905551112233')) {
+  ///   case FireSuccess(data: final verification):
+  ///     final code = await askForCode(); // A screen of your app.
+  ///     await auth.signInWithCredential(verification.withCode(code));
+  ///   case FireFailure(:final error):
+  ///     showError(error.code);
+  /// }
   /// ```
   ///
   /// The credential can also be linked to the signed-in user. To send another
@@ -367,6 +381,10 @@ final class WonzyAuth {
   ///
   /// Succeeds when nobody is signed in. A guest cannot come back to the account
   /// afterwards.
+  ///
+  /// Does not stop a sign-in that is still on its way, such as one that has
+  /// failed with [AuthErrorCode.timeout]. When it gets through after this, the
+  /// user is signed in again, and [watchUser] says so.
   Future<AuthResult<void>> signOut() => _guard.run(nativeAuth.signOut);
 
   /// What the id token of the signed-in user says, custom claims included.
@@ -378,10 +396,24 @@ final class WonzyAuth {
   /// Fails with [AuthErrorCode.unauthenticated] when nobody is signed in or the
   /// session was ended elsewhere. Works offline while the kept token is valid,
   /// and fails with [AuthErrorCode.network] after that.
+  ///
+  /// Two platforms need a later SDK than this package does:
+  ///
+  /// - Windows needs `firebase_auth` 7.2.0. Before it, the SDK does not pass on
+  ///   the claims, and this fails with [AuthErrorCode.unsupportedPlatform].
+  /// - Android needs 7.1.0 to say that the session was ended. Before it, that
+  ///   is [AuthErrorCode.unknown], because the SDK loses the code.
   Future<AuthResult<AuthClaims>> getClaims({bool forceRefresh = false}) =>
       _withUser((user) async {
         final token = await user.getIdTokenResult(forceRefresh);
-        return AuthClaims(token.claims ?? const {});
+        // Every token has claims, such as `sub`. Without this, somebody with a
+        // role would look like somebody without one.
+        final claims =
+            token.claims ??
+            (throw UnsupportedError(
+              'This version of firebase_auth does not pass on the claims here.',
+            ));
+        return AuthClaims(claims);
       });
 
   Future<AuthResult<FireUser>> _signIn(

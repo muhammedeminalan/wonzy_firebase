@@ -134,7 +134,9 @@ void main() {
       'unauthorized-domain',
       'unsupported-first-factor',
     ],
-    // Bugs, and calls that this package does not make.
+    // Bugs, calls that this package does not make, and codes that hide what
+    // went wrong: iOS says 'sign-in-failed' for almost everything after the
+    // window of a provider has closed.
     AuthErrorCode.unknown: [
       'already-initialized',
       'alternate-client-identifier-required',

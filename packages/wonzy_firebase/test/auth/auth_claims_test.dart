@@ -28,6 +28,26 @@ void main() {
       expect(claims.value<List<Object?>>('clubs'), ['chess']);
     });
 
+    test('value reads claims in claims, also in a list', () {
+      // What the message codec of Flutter and the web make of an object.
+      final nested = AuthClaims(const {
+        'firebase': <Object?, Object?>{
+          'identities': <Object?, Object?>{'email': <Object?>[]},
+        },
+        'clubs': <Object?>[
+          <Object?, Object?>{'id': 'chess'},
+        ],
+      });
+
+      final firebase = nested.value<Map<String, Object?>>('firebase');
+      final clubs = nested.value<List<Object?>>('clubs');
+
+      expect(firebase?['identities'], isA<Map<String, Object?>>());
+      expect(clubs?.single, isA<Map<String, Object?>>());
+      expect(firebase?.clear, throwsUnsupportedError);
+      expect(clubs?.clear, throwsUnsupportedError);
+    });
+
     test('value is null for a missing claim and for another type', () {
       expect(claims.value<String>('missing'), isNull);
       expect(claims.value<String>('level'), isNull);
@@ -71,10 +91,14 @@ void main() {
       expect(script.calls, ['getIdTokenResult false', 'getIdTokenResult true']);
     });
 
-    test('a token without claims has none', () async {
+    test('fails when the SDK does not pass on the claims', () async {
+      // Windows before firebase_auth 7.2.0.
       final auth = WonzyAuth(StubAuth(currentUser: StubUser()));
 
-      expect((await auth.getClaims()).dataOrNull?.all, isEmpty);
+      final result = await auth.getClaims();
+
+      expect(result.errorOrNull?.code, AuthErrorCode.unsupportedPlatform);
+      expect(result.errorOrNull?.message, contains('claims'));
     });
 
     test('fails when nobody is signed in', () async {

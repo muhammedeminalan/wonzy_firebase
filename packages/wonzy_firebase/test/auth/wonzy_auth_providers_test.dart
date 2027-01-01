@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/auth.dart';
+import 'package:wonzy_firebase/src/auth/auth_platform.dart';
 
 import '../support/auth_stubs.dart';
 
@@ -80,6 +81,16 @@ void main() {
       expect(provider, isNull);
       expect(credential?.errorOrNull?.code, AuthErrorCode.timeout);
     });
+  });
+
+  test('a provider opens a pop-up in a browser', () async {
+    debugIsWebOverride = true;
+    addTearDown(() => debugIsWebOverride = null);
+
+    final result = await auth.signInWithProvider(FireProvider.google());
+
+    expect(result.dataOrNull, const FireUser(uid: 'u1'));
+    expect(sdk.script.calls, ['signInWithPopup google.com']);
   });
 
   test('a provider fails on Windows without asking the SDK', () async {

@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:wonzy_firebase/src/auth/auth_platform.dart';
 
 /// A provider whose own window asks the user to sign in.
 final class FireProvider {
@@ -44,7 +45,6 @@ Future<UserCredential> askProvider(
   FireProvider provider, {
   required Future<UserCredential> Function(AuthProvider provider) popup,
   required Future<UserCredential> Function(AuthProvider provider) native,
-  bool isWeb = kIsWeb,
 }) {
   if (isWeb) return popup(provider.nativeProvider);
   if (defaultTargetPlatform == TargetPlatform.windows) {

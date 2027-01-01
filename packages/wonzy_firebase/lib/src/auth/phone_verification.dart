@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:wonzy_firebase/src/auth/auth_platform.dart';
 import 'package:wonzy_firebase/src/auth/fire_credential.dart';
 
 /// An SMS that is on its way to a phone number.
@@ -70,7 +71,7 @@ Future<PhoneVerification> verifyPhone(
     phoneNumber: phoneNumber,
     forceResendingToken: resendToken,
     codeSent: (verificationId, resendToken) {
-      if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      if (isWeb || defaultTargetPlatform != TargetPlatform.android) {
         finish(null);
       }
       if (sent.isCompleted) return;
@@ -91,7 +92,8 @@ Future<PhoneVerification> verifyPhone(
     verificationFailed: (error) {
       finish(null);
       if (sent.isCompleted) return;
-      sent.completeError(error, error.stackTrace ?? StackTrace.current);
+      // The SDK has no stack trace for it.
+      sent.completeError(error, StackTrace.current);
     },
     codeAutoRetrievalTimeout: (_) => finish(null),
   );
