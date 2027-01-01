@@ -23,7 +23,7 @@ void testValues(FirebaseFirestore Function() db) {
     };
 
     (await things.set('a', fields)).okay;
-    final saved = (await things.get('a', refresh: true)).okay!;
+    final saved = (await things.get('a', policy: ReadPolicy.serverOnly)).okay!;
 
     for (final MapEntry(:key, :value) in fields.entries) {
       expect(saved[key], value, reason: key);
