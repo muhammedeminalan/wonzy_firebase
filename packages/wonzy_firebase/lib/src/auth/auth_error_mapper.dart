@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:wonzy_firebase/src/auth/auth_error.dart';
+import 'package:wonzy_firebase/src/auth/second_factor.dart';
 
 /// Turns anything that an Auth call threw into an [AuthError].
 ///
@@ -26,6 +27,11 @@ AuthError toAuthError(
     message: message,
     cause: error,
     stackTrace: stackTrace,
+    secondFactor: switch (error) {
+      FirebaseAuthMultiFactorException(:final resolver) =>
+        SecondFactorChallenge(resolver),
+      _ => null,
+    },
   ),
   // Covers UnimplementedError, which the SDK throws for a missing platform.
   UnsupportedError(:final message) => AuthError(

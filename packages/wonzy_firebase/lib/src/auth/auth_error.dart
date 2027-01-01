@@ -1,3 +1,4 @@
+import 'package:wonzy_firebase/src/auth/second_factor.dart';
 import 'package:wonzy_firebase/src/core/fire_error.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 
@@ -65,6 +66,10 @@ enum AuthErrorCode {
   ///   if (proof.isSuccess) await auth.deleteAccount();
   /// }
   /// ```
+  ///
+  /// When the account has a second factor, the proof fails with
+  /// [secondFactorRequired]. Go on like after a sign-in, see
+  /// [SecondFactorChallenge], and repeat the call after that.
   requiresRecentLogin,
 
   /// Nobody is signed in, or the session has ended. Show the sign-in screen.
@@ -110,7 +115,8 @@ enum AuthErrorCode {
   /// The user has not linked an account of this provider.
   providerNotLinked,
 
-  /// The password was right, and the account wants a second proof.
+  /// The password was right, and the account wants a second proof. Go on with
+  /// [AuthError.secondFactor]: [SecondFactorChallenge] shows how.
   secondFactorRequired,
 
   /// The project refuses this user: a blocking function said no, or signing up
@@ -132,7 +138,13 @@ enum AuthErrorCode {
 /// A failed Auth call. Switch on [code].
 final class AuthError implements FireError {
   /// Creates an error, for example to return a failure from a fake in a test.
-  const AuthError(this.code, {this.message, this.cause, this.stackTrace});
+  const AuthError(
+    this.code, {
+    this.message,
+    this.cause,
+    this.stackTrace,
+    this.secondFactor,
+  });
 
   /// What went wrong.
   final AuthErrorCode code;
@@ -153,6 +165,17 @@ final class AuthError implements FireError {
 
   @override
   final StackTrace? stackTrace;
+
+  /// What is needed to go on after [AuthErrorCode.secondFactorRequired].
+  ///
+  /// `null` for every other code, and in two cases where the SDK loses it:
+  ///
+  /// - After `reauthenticateWithProvider` on the web. Use another way to
+  ///   reauthenticate there.
+  /// - After `signInWithProvider` on iOS, for every provider but Apple. Even
+  ///   the code is [AuthErrorCode.unknown] then. Use `signInWithCredential`
+  ///   there, with a token from the plugin of the provider.
+  final SecondFactorChallenge? secondFactor;
 
   @override
   bool get isUnexpected => switch (code) {

@@ -10,6 +10,7 @@ import 'package:wonzy_firebase/src/auth/fire_credential.dart';
 import 'package:wonzy_firebase/src/auth/fire_provider.dart';
 import 'package:wonzy_firebase/src/auth/fire_user.dart';
 import 'package:wonzy_firebase/src/auth/phone_verification.dart';
+import 'package:wonzy_firebase/src/auth/second_factor.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 
 /// Firebase Authentication with typed results.
@@ -217,6 +218,84 @@ final class WonzyAuth {
         phoneNumber: phoneNumber,
         resendToken: resend?.resendToken,
       ),
+    );
+  }
+
+  /// Sends an SMS for the second step of a sign-in: see
+  /// [SecondFactorChallenge]. Pass the code to [confirmSecondFactorSms].
+  ///
+  /// Let the user type the code. [PhoneVerification.automatic] is for a first
+  /// step only, because the SDK does not accept its credential here.
+  ///
+  /// [resend], the platforms, the time limit and the failures are those of
+  /// [verifyPhoneNumber]. Also fails with [AuthErrorCode.unknown] when Android
+  /// verifies the number without an SMS, which the SDK does not accept here:
+  /// offer another factor then. Needs the network, and an SMS can cost money.
+  Future<AuthResult<PhoneVerification>> sendSecondFactorCode(
+    SecondFactorChallenge challenge, {
+    required PhoneSecondFactor factor,
+    PhoneVerification? resend,
+  }) => _guard.runWithUser(() async {
+    final sent = await verifyPhone(
+      nativeAuth,
+      challenge: challenge,
+      factor: factor,
+      resendToken: resend?.resendToken,
+    );
+    if (sent.verificationId == null) {
+      throw StateError(
+        'Android verified the number without an SMS, and the SDK does not '
+        'accept that as a second factor.',
+      );
+    }
+    return sent;
+  });
+
+  /// Ends the second step of a sign-in with the [smsCode] of a [verification]
+  /// from [sendSecondFactorCode], and signs the user in.
+  ///
+  /// Fails with [AuthErrorCode.invalidVerificationCode] for a wrong code. The
+  /// user can try again with the same [challenge]. When the right code fails as
+  /// well, the sign-in has expired: start again with the first step. Needs the
+  /// network.
+  Future<AuthResult<FireUser>> confirmSecondFactorSms(
+    SecondFactorChallenge challenge, {
+    required PhoneVerification verification,
+    required String smsCode,
+  }) => _confirmSecondFactor(
+    challenge,
+    code: smsCode,
+    proof: () async => PhoneMultiFactorGenerator.getAssertion(
+      verification.withCode(smsCode).nativeCredential as PhoneAuthCredential,
+    ),
+  );
+
+  /// Ends the second step of a sign-in with the [code] that the authenticator
+  /// app shows for [factor], and signs the user in.
+  ///
+  /// Works on Android, on iOS, on macOS and on the web. Fails like
+  /// [confirmSecondFactorSms]. Needs the network.
+  Future<AuthResult<FireUser>> confirmSecondFactorTotp(
+    SecondFactorChallenge challenge, {
+    required TotpSecondFactor factor,
+    required String code,
+  }) => _confirmSecondFactor(
+    challenge,
+    code: code,
+    proof: () => TotpMultiFactorGenerator.getAssertionForSignIn(
+      factor.nativeFactor.uid,
+      code,
+    ),
+  );
+
+  Future<AuthResult<FireUser>> _confirmSecondFactor(
+    SecondFactorChallenge challenge, {
+    required String code,
+    required Future<MultiFactorAssertion> Function() proof,
+  }) async {
+    if (code.isEmpty) return const FireFailure(emptyCode);
+    return _signIn(
+      () async => challenge.nativeResolver.resolveSignIn(await proof()),
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:wonzy_firebase/src/auth/auth_platform.dart';
 import 'package:wonzy_firebase/src/auth/fire_credential.dart';
+import 'package:wonzy_firebase/src/auth/second_factor.dart';
 
 /// An SMS that is on its way to a phone number.
 final class PhoneVerification {
@@ -54,9 +55,13 @@ final class PhoneVerification {
 /// Completes when the SMS is sent or is not needed, and throws what the SDK
 /// reports. The web works the same way: the SDK implements the method there
 /// with an invisible reCAPTCHA.
+///
+/// Takes a [phoneNumber], or a [challenge] with one of its factors.
 Future<PhoneVerification> verifyPhone(
   FirebaseAuth auth, {
-  required String phoneNumber,
+  String? phoneNumber,
+  SecondFactorChallenge? challenge,
+  PhoneSecondFactor? factor,
   int? resendToken,
 }) async {
   final sent = Completer<PhoneVerification>();
@@ -69,6 +74,8 @@ Future<PhoneVerification> verifyPhone(
 
   await auth.verifyPhoneNumber(
     phoneNumber: phoneNumber,
+    multiFactorInfo: factor?.nativeFactor,
+    multiFactorSession: challenge?.nativeResolver.session,
     forceResendingToken: resendToken,
     codeSent: (verificationId, resendToken) {
       if (isWeb || defaultTargetPlatform != TargetPlatform.android) {
