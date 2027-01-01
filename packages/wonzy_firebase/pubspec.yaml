@@ -1,6 +1,6 @@
 name: wonzy_firebase
 description: Cloud Firestore with typed results instead of exceptions, soft delete, pagination, a memory cache, and writes that tell confirmed from queued.
-version: 0.2.0
+version: 0.6.0
 repository: https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase
 issue_tracker: https://github.com/muhammedeminalan/wonzy_firebase/issues
 topics:

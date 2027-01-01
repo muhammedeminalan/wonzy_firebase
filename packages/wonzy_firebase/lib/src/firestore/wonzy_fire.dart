@@ -9,6 +9,7 @@ import 'package:wonzy_firebase/src/firestore/batch_runner.dart';
 import 'package:wonzy_firebase/src/firestore/bulk_writer.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/document_id.dart';
+import 'package:wonzy_firebase/src/firestore/field_rules.dart';
 import 'package:wonzy_firebase/src/firestore/fire_config.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';

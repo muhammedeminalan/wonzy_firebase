@@ -80,7 +80,9 @@ Do not run it later: it would bring every deleted document back.
 ## What it does not do
 
 - Firestore does not know about soft delete. Another client, or an old version of your app,
-  sees the documents. Your Security Rules have to hide them, and to forbid `delete`.
+  sees the documents. Your Security Rules have to hide them, and to forbid `delete`. The
+  [generator](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_generator/README.md#security-rules)
+  writes the names of the fields into your rules, with an example that protects them.
 - Every query has one more field, `isDeleted`. So a query that sorts, compares or adds up another
   field needs an index, also if that is its only condition. See
   [Errors](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/errors.md#a-missing-index).
