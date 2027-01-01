@@ -4,6 +4,8 @@ import 'package:wonzy_firebase/storage.dart';
 void main() {
   const error = StorageError(StorageErrorCode.unavailable);
   const running = StorageUploadRunning(bytesTransferred: 1, totalBytes: 4);
+  const paused = StorageUploadPaused(bytesTransferred: 1, totalBytes: 4);
+  const cancelled = StorageUploadCancelled(bytesTransferred: 1, totalBytes: 4);
   const succeeded = StorageUploadSucceeded(path: 'a', totalBytes: 4);
   const failed = StorageUploadFailed(error, bytesTransferred: 1, totalBytes: 4);
 
@@ -27,8 +29,10 @@ void main() {
 
   test('isFinal tells whether another state can follow', () {
     expect(running.isFinal, isFalse);
+    expect(paused.isFinal, isFalse);
     expect(succeeded.isFinal, isTrue);
     expect(failed.isFinal, isTrue);
+    expect(cancelled.isFinal, isTrue);
   });
 
   test('states are equal when everything in them is', () {
@@ -41,6 +45,8 @@ void main() {
     for (final other in <StorageUploadState>[
       StorageUploadRunning(bytesTransferred: 2, totalBytes: 4),
       StorageUploadRunning(bytesTransferred: 1, totalBytes: 5),
+      paused,
+      cancelled,
       failed,
     ]) {
       expect(other, isNot(running));
@@ -51,6 +57,8 @@ void main() {
 
   test('toString shows the progress and the outcome', () {
     expect('$running', 'StorageUploadRunning(1/4)');
+    expect('$paused', 'StorageUploadPaused(1/4)');
+    expect('$cancelled', 'StorageUploadCancelled(1/4)');
     expect('$succeeded', 'StorageUploadSucceeded(4/4, a)');
     expect('$failed', 'StorageUploadFailed(1/4, StorageError(unavailable))');
   });

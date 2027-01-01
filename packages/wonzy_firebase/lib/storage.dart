@@ -10,7 +10,9 @@ export 'src/storage/storage_error.dart'
 export 'src/storage/storage_upload.dart'
     show
         StorageUpload,
+        StorageUploadCancelled,
         StorageUploadFailed,
+        StorageUploadPaused,
         StorageUploadRunning,
         StorageUploadState,
         StorageUploadSucceeded;

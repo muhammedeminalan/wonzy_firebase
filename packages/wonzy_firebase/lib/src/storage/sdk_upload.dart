@@ -23,7 +23,8 @@ final class SdkUpload implements StorageUpload {
          totalBytes: totalBytes,
        ) {
     try {
-      start().snapshotEvents.listen(
+      _task = start();
+      _task.snapshotEvents.listen(
         _onSnapshot,
         onError: _onError,
         onDone: _onDone,
@@ -41,6 +42,8 @@ final class SdkUpload implements StorageUpload {
   }
 
   final String _path;
+  // Only missing when the upload has failed at the start.
+  late final UploadTask _task;
   final _changes = StreamController<StorageUploadState>.broadcast();
   final _result = Completer<StorageResult<String>>();
   StorageUploadState _state;
@@ -60,22 +63,58 @@ final class SdkUpload implements StorageUpload {
   @override
   Future<StorageResult<String>> get result => _result.future;
 
+  @override
+  Future<bool> pause() => _ask((task) => task.pause());
+
+  @override
+  Future<bool> resume() => _ask((task) => task.resume());
+
+  @override
+  Future<bool> cancel() async {
+    // The SDK does not always send an event for it.
+    if (await _ask((task) => task.cancel())) _cancelled();
+    return _state is StorageUploadCancelled;
+  }
+
+  /// Whether the SDK did [what] and the upload has not ended.
+  ///
+  /// After the end the SDK must not be asked: iOS says yes and then forgets
+  /// how the upload ended.
+  Future<bool> _ask(Future<bool> Function(UploadTask task) what) async {
+    if (_state.isFinal) return false;
+    try {
+      return await what(_task) && !_state.isFinal;
+    } on Object catch (_) {
+      // On the web this is an upload that ended before the SDK could do it.
+      return false;
+    }
+  }
+
   void _onSnapshot(TaskSnapshot snapshot) {
+    final bytesTransferred = snapshot.bytesTransferred;
     final total = snapshot.totalBytes;
     final totalBytes = total > 0 ? total : _state.totalBytes;
     switch (snapshot.state) {
       case TaskState.running:
         _change(
           StorageUploadRunning(
-            bytesTransferred: snapshot.bytesTransferred,
+            bytesTransferred: bytesTransferred,
+            totalBytes: totalBytes,
+          ),
+        );
+      case TaskState.paused:
+        _change(
+          StorageUploadPaused(
+            bytesTransferred: bytesTransferred,
             totalBytes: totalBytes,
           ),
         );
       case TaskState.success:
         _change(StorageUploadSucceeded(path: _path, totalBytes: totalBytes));
-      // The SDK sends these as an error of the stream.
-      case TaskState.canceled || TaskState.error:
-      case TaskState.paused:
+      case TaskState.canceled:
+        _cancelled();
+      case TaskState.error:
+        // The error itself follows.
         break;
     }
   }
@@ -84,20 +123,33 @@ final class SdkUpload implements StorageUpload {
       _fail(toStorageError(error, stackTrace));
 
   // Changes nothing after an outcome.
-  void _onDone() => _fail(
-    const StorageError(
-      StorageErrorCode.unknown,
-      message: 'The SDK ended the upload without an outcome.',
-    ),
-  );
+  void _onDone() {
+    if (_task.snapshot.state == TaskState.canceled) return _cancelled();
+    _fail(
+      const StorageError(
+        StorageErrorCode.unknown,
+        message: 'The SDK ended the upload without an outcome.',
+      ),
+    );
+  }
 
-  void _fail(StorageError error) => _change(
-    StorageUploadFailed(
-      error,
+  void _cancelled() => _change(
+    StorageUploadCancelled(
       bytesTransferred: _state.bytesTransferred,
       totalBytes: _state.totalBytes,
     ),
   );
+
+  void _fail(StorageError error) {
+    if (error.code == StorageErrorCode.cancelled) return _cancelled();
+    _change(
+      StorageUploadFailed(
+        error,
+        bytesTransferred: _state.bytesTransferred,
+        totalBytes: _state.totalBytes,
+      ),
+    );
+  }
 
   /// Everything goes through here, and nothing after a final state.
   void _change(StorageUploadState next) {
@@ -105,12 +157,16 @@ final class SdkUpload implements StorageUpload {
     _state = next;
     _changes.add(next);
     switch (next) {
-      case StorageUploadRunning():
+      case StorageUploadRunning() || StorageUploadPaused():
         return;
       case StorageUploadSucceeded(:final path):
         _result.complete(FireSuccess(path));
       case StorageUploadFailed(:final error):
         _result.complete(FireFailure(error));
+      case StorageUploadCancelled():
+        _result.complete(
+          const FireFailure(StorageError(StorageErrorCode.cancelled)),
+        );
     }
     unawaited(_changes.close());
   }
