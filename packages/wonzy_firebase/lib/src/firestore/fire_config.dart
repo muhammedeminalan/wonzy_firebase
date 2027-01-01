@@ -34,10 +34,11 @@ final class FireConfig {
   /// The names of the fields that are written automatically.
   final MetaFields metaFields;
 
-  /// How long a read or a transaction waits for the server.
+  /// How long one attempt of a read, or a transaction, waits for the server.
   ///
-  /// A read then tries the local cache once. Without an answer there, it fails
-  /// with [FirestoreErrorCode.timeout].
+  /// A read then asks the local cache once, for the same time at most. Without
+  /// an answer there, it fails with [FirestoreErrorCode.timeout] and is not
+  /// tried again.
   final Duration readTimeout;
 
   /// How long a write waits for the server to confirm it.
@@ -46,10 +47,12 @@ final class FireConfig {
   /// SDK, and its receipt says so.
   final Duration writeTimeout;
 
-  /// How reads and transactions are tried again on
-  /// [FirestoreErrorCode.unavailable] and [FirestoreErrorCode.aborted].
+  /// How reads are tried again on [FirestoreErrorCode.unavailable] and
+  /// [FirestoreErrorCode.aborted].
   ///
-  /// Other writes are never repeated, because they would be applied twice.
+  /// Writes are never repeated, because they could be applied twice. The SDK
+  /// itself repeats the body of a transaction when a document changed
+  /// meanwhile, whatever this policy says.
   final RetryPolicy retry;
 
   /// The number of documents on a page when the call does not say it.
