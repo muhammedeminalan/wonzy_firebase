@@ -133,7 +133,9 @@ final class WonzyStorage {
           size: size,
           contentType: contentType,
         );
-        if (violation != null) return SdkUpload.rejected(violation);
+        if (violation != null) {
+          return SdkUpload.rejected(violation, totalBytes: size);
+        }
         final metadata = SettableMetadata(
           contentType: contentType,
           cacheControl: cacheControl,

@@ -52,6 +52,8 @@ void main() {
         final rejected = upload(storage, size, type);
 
         expect(rejected.state, isA<StorageUploadFailed>());
+        expect(rejected.state.bytesTransferred, 0);
+        expect(rejected.state.totalBytes, size);
         expect(await rejected.states.toList(), [rejected.state]);
         expect((await rejected.result).errorOrNull?.code, code);
         expect(sdk.references, isEmpty, reason: 'the SDK was called');
