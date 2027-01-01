@@ -261,18 +261,24 @@ void main() {
       expect(calls, hasLength(1));
     });
 
-    test('an observer that throws changes nothing', () async {
-      final clubs = CollectionRef<String>(
-        WonzyFire(
-          FakeFirebaseFirestore(),
-          config: FireConfig(observer: (_) => throw StateError('no')),
-        ),
-        path: 'clubs',
-        fromDoc: (doc) => doc.id,
-        toMap: (_) => {},
-      );
+    test('an observer that throws changes nothing, also later', () async {
+      for (final observer in <FireObserver>[
+        (_) => throw StateError('no'),
+        (_) async => throw StateError('no'),
+      ]) {
+        final clubs = CollectionRef<String>(
+          WonzyFire(
+            FakeFirebaseFirestore(),
+            config: FireConfig(observer: observer),
+          ),
+          path: 'clubs',
+          fromDoc: (doc) => doc.id,
+          toMap: (_) => {},
+        );
 
-      expect((await clubs.add('x')).isSuccess, isTrue);
+        expect((await clubs.add('x')).isSuccess, isTrue);
+        await pumpEventQueue();
+      }
     });
   });
 
