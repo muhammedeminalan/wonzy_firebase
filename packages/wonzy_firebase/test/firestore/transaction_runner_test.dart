@@ -233,6 +233,60 @@ void main() {
     });
   });
 
+  test('the SDK cannot start the body again when nobody waits', () {
+    fakeAsync((async) {
+      var runs = 0;
+      final conflict = Completer<void>();
+      FirestoreResult<int>? result;
+      unawaited(
+        runnerFor(
+              StubFirestore(
+                onTransaction: (body, _) async {
+                  await body(StubTransaction());
+                  await conflict.future;
+                  return body(transaction);
+                },
+              ),
+            )
+            .run((tx) async {
+              runs++;
+              tx.hardDelete(clubs, 'a');
+              return 1;
+            })
+            .then((value) => result = value),
+      );
+      async.elapse(timeout);
+      expect(result?.errorOrNull?.code, FirestoreErrorCode.timeout);
+
+      conflict.complete();
+      async.flushMicrotasks();
+
+      expect(runs, 1);
+      expect(transaction.writes, isEmpty);
+    });
+  });
+
+  test('a read that fails throws a FirestoreError and stops it', () async {
+    Object? caught;
+    final result =
+        await runnerFor(
+          StubFirestore(
+            onTransaction: (body, _) =>
+                body(StubTransaction({}, sdkError('permission-denied'))),
+          ),
+        ).run((tx) async {
+          try {
+            await tx.get(clubs, 'a', _count);
+          } on FirestoreError catch (error) {
+            caught = error.code;
+          }
+          tx.hardDelete(clubs, 'b');
+        });
+
+    expect(caught, FirestoreErrorCode.permissionDenied);
+    expect(result.errorOrNull?.code, FirestoreErrorCode.permissionDenied);
+  });
+
   test('a commit that is late announces its documents when it ends', () {
     fakeAsync((async) {
       final server = Completer<void>();

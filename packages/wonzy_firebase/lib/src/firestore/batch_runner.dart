@@ -38,7 +38,6 @@ final class BatchRunner {
       }
       scope.throwProblem();
     } on Object catch (error, stackTrace) {
-      if (scope.misuse case final misuse?) throw misuse;
       return _guard.failure(error, stackTrace);
     } finally {
       scope.close();
