@@ -74,7 +74,7 @@ void main() {
           ('weak-password', AuthErrorCode.weakPassword),
           ('user-disabled', AuthErrorCode.userDisabled),
           ('too-many-requests', AuthErrorCode.tooManyRequests),
-          ('network-request-failed', AuthErrorCode.network),
+          ('network-request-failed', AuthErrorCode.unavailable),
           ('operation-not-allowed', AuthErrorCode.misconfigured),
         ]) {
           failWith(sdkCode);

@@ -33,7 +33,7 @@ final text = switch (result) {
   FireFailure(:final error) => switch (error.code) {
     AuthErrorCode.invalidCredentials => 'The address or the password is wrong.',
     AuthErrorCode.tooManyRequests => 'Too many attempts. Please wait.',
-    AuthErrorCode.network || AuthErrorCode.timeout => 'You seem to be offline.',
+    AuthErrorCode.unavailable || AuthErrorCode.timeout => 'You seem to be offline.',
     _ => 'Something went wrong. Please try again.',
   },
 };
@@ -59,8 +59,8 @@ final google = await auth.signInWithProvider(FireProvider.google());
 | `signInAnonymously` | Yes | Yes | Yes | Yes | Yes |
 | `signInWithCredential` | Yes | Yes | Yes | Yes | Yes |
 
-The table comes from the code of the SDK. We have not tried these on devices yet, and the
-documentation of Firebase only describes Google in a browser for the web. For Google with the
+The table comes from the code of the SDK. We have not tried these on devices yet, so the calls
+that open a window or send a text message are marked `@experimental`. The documentation of Firebase only describes Google in a browser for the web. For Google with the
 window of the system, use the plugin `google_sign_in` and pass its token:
 
 ```dart

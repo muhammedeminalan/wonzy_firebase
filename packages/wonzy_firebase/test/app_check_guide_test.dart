@@ -123,7 +123,7 @@ void main() {
         final sdk = StubStorage();
         sdk.at('a.jpg').onGetDownloadUrl = () =>
             throw storageException(sdkCode);
-        final result = await WonzyStorage(sdk).downloadUrl('a.jpg');
+        final result = await WonzyStorage(sdk).getDownloadUrl('a.jpg');
         return result.errorOrNull?.code;
       }
 

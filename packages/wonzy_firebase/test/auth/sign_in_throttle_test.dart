@@ -1,3 +1,6 @@
+// What was written shows in the next read.
+// ignore_for_file: unused_result
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/auth.dart';
@@ -19,7 +22,8 @@ void main() {
     sdk = StubAuth();
     auth = WonzyAuth(
       sdk,
-      config: AuthConfig(throttle: SignInThrottle(clock: () => now)),
+      config: const AuthConfig(throttle: SignInThrottle()),
+      clock: () => now,
     );
   });
 
@@ -147,12 +151,9 @@ void main() {
   test('a failure that comes in while locked makes it no longer', () async {
     auth = WonzyAuth(
       sdk,
-      config: AuthConfig(
-        // A second goes by whenever the lock looks at the clock.
-        throttle: SignInThrottle(
-          clock: () => now = now.add(const Duration(seconds: 1)),
-        ),
-      ),
+      config: const AuthConfig(throttle: SignInThrottle()),
+      // A second goes by whenever the lock looks at the clock.
+      clock: () => now = now.add(const Duration(seconds: 1)),
     );
     answer('wrong-password');
     await Future.wait([for (var i = 0; i < 9; i++) signIn()]);
@@ -240,13 +241,10 @@ void main() {
   test('takes other limits', () async {
     auth = WonzyAuth(
       sdk,
-      config: AuthConfig(
-        throttle: SignInThrottle(
-          clock: () => now,
-          maxFailures: 2,
-          lockout: const Duration(minutes: 1),
-        ),
+      config: const AuthConfig(
+        throttle: SignInThrottle(maxFailures: 2, lockout: Duration(minutes: 1)),
       ),
+      clock: () => now,
     );
     await fail(2);
 

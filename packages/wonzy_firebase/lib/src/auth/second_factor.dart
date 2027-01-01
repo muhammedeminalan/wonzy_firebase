@@ -63,6 +63,8 @@ final class SecondFactorChallenge {
 }
 
 /// One way to give the second proof.
+///
+/// A minor version can add ways, so end a `switch` with `_`.
 sealed class SecondFactor {
   const SecondFactor._();
 

@@ -25,7 +25,6 @@ final class SignInThrottle {
   const SignInThrottle({
     this.maxFailures = 5,
     this.lockout = const Duration(seconds: 30),
-    this.clock = systemClock,
   });
 
   /// How many wrong passwords in a row an address has before it is locked.
@@ -34,17 +33,16 @@ final class SignInThrottle {
   /// How long an address is locked after the last wrong password, and how long
   /// a wrong password counts. The count starts again after that.
   final Duration lockout;
-
-  /// Tells the time. Replace it to test the lock.
-  final FireClock clock;
 }
 
 /// Counts wrong passwords, for each address.
 final class SignInLock {
-  /// Creates a lock that counts nothing when [_settings] is `null`.
-  SignInLock(this._settings);
+  /// Creates a lock that counts nothing when [_settings] is `null`. The
+  /// [_clock] tells the time.
+  SignInLock(this._settings, this._clock);
 
   final SignInThrottle? _settings;
+  final FireClock _clock;
   final _attempts = <String, ({int failures, DateTime countUntil})>{};
 
   /// Runs [check], a call that sends the password of [email] to the server.
@@ -82,7 +80,7 @@ final class SignInLock {
   Duration? _timeLeft(String key, SignInThrottle settings) {
     final attempts = _attempts[key];
     if (attempts == null) return null;
-    final left = attempts.countUntil.difference(settings.clock());
+    final left = attempts.countUntil.difference(_clock());
     // More than the whole time is left when somebody has set the clock back.
     if (left <= Duration.zero || left > settings.lockout) {
       _attempts.remove(key);
@@ -97,7 +95,7 @@ final class SignInLock {
     if (failures >= settings.maxFailures) return;
     _attempts[key] = (
       failures: failures + 1,
-      countUntil: settings.clock().add(settings.lockout),
+      countUntil: _clock().add(settings.lockout),
     );
   }
 }
