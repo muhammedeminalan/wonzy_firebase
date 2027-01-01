@@ -1,5 +1,6 @@
 import 'package:test/test.dart';
 import 'package:wonzy_firebase_generator/src/rules/written_fields.dart';
+import 'package:wonzy_firebase_generator/src/specs.dart';
 
 import '../support/analysis.dart';
 
@@ -65,6 +66,19 @@ class Club {
       'createdAt',
       'updatedAt',
     ]);
+  });
+
+  test('a time that nobody writes is not there', () async {
+    expect(
+      await _fieldsOf('''
+@FireCollection('log', times: FireTimes.created)
+class Entry {
+  const Entry(this.text);
+  final String text;
+}
+'''),
+      ['text', 'createdAt'],
+    );
   });
 
   test('a model can have a field with a name that was changed', () async {

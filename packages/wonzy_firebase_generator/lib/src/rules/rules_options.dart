@@ -1,5 +1,5 @@
 import 'package:args/args.dart';
-import 'package:wonzy_firebase_generator/src/rules/written_fields.dart';
+import 'package:wonzy_firebase_generator/src/specs.dart';
 
 /// What the command line of the `rules` command says.
 final class RulesOptions {

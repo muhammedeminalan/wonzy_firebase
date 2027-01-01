@@ -23,6 +23,7 @@ const _extraFields = {
   ],
   // The collection has no soft delete.
   'posts': ['role', 'deletedAt', 'deletedBy'],
+  'log': ['updatedAt', 'isDeleted'],
 };
 
 const _skip =
