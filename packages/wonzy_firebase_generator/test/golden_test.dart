@@ -23,6 +23,8 @@ void main() {
       'models/order',
       'models/place',
       'models/profile',
+      'models/review',
+      'models/reviewer',
     ];
     final outputs = await generate({
       for (final name in names)
