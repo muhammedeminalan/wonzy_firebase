@@ -76,7 +76,7 @@ void main() {
 
   test('quick start', () async {
     await expectLater(() async {
-      final added = await clubs.add(const Club(name: 'Chess'));
+      await clubs.add(const Club(name: 'Chess'));
 
       switch (await clubs.get(clubId)) {
         case FireSuccess(data: final club?):
