@@ -9,11 +9,12 @@ final _directive = RegExp(
 
 bool _isAllowed(String uri) =>
     uri.startsWith('dart:') ||
+    uri == 'package:meta/meta.dart' ||
     uri.startsWith('package:wonzy_firebase/src/core/') ||
     !uri.contains(':') && !uri.startsWith('../');
 
 void main() {
-  test('src/core imports only Dart and itself', () {
+  test('src/core imports only Dart, meta and itself', () {
     final files = Directory('lib/src/core')
         .listSync(recursive: true)
         .whereType<File>()

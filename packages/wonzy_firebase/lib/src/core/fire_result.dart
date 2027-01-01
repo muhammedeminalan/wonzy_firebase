@@ -1,3 +1,4 @@
+import 'package:meta/meta.dart';
 import 'package:wonzy_firebase/src/core/fire_error.dart';
 
 /// The outcome of a call that can fail: a [FireSuccess] or a [FireFailure].
@@ -13,6 +14,7 @@ import 'package:wonzy_firebase/src/core/fire_error.dart';
 ///     showError(error.code);
 /// }
 /// ```
+@immutable
 sealed class FireResult<T, E extends FireError> {
   const FireResult();
 
