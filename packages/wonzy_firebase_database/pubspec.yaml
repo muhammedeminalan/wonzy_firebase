@@ -1,0 +1,36 @@
+name: wonzy_firebase_database
+description: Firebase Realtime Database with typed results, streams with errors as events, pages, and writes that tell confirmed from queued.
+version: 0.1.0
+repository: https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase_database
+issue_tracker: https://github.com/muhammedeminalan/wonzy_firebase/issues
+topics:
+  - firebase
+  - database
+  - realtime
+  - pagination
+
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+  # The first stable release with Dart 3.10.0. Flutter 3.38.0 has a beta of it.
+  flutter: ">=3.38.1"
+
+dependencies:
+  # Declares the exception that every Firebase SDK throws.
+  firebase_core: ">=4.14.0 <6.0.0"
+  # 12.5.0 needs the same firebase_core as cloud_firestore 6.10.0, and 13.x the same as
+  # 7.x. 13.0.0 changed the native SDKs, without a breaking change in the Dart API.
+  firebase_database: ">=12.5.0 <14.0.0"
+  flutter:
+    sdk: flutter
+  # Flutter depends on it too, so it adds nothing to an app.
+  meta: ^1.16.0
+  wonzy_firebase_core: ^0.1.0
+
+dev_dependencies:
+  fake_async: ^1.3.3
+  # The stubs of the tests replace the platform below firebase_database.
+  firebase_database_platform_interface: ">=0.4.0+7 <0.5.0"
+  flutter_test:
+    sdk: flutter
