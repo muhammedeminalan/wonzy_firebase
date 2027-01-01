@@ -28,8 +28,13 @@ enum StorageErrorCode {
   /// The call was cancelled.
   cancelled,
 
-  /// The file is larger than the call allows.
+  /// The file is larger than the call or the `StorageUploadPolicy` allows.
   tooLarge,
+
+  /// The `StorageUploadPolicy` does not allow files of this type.
+  ///
+  /// Only this package returns it.
+  contentTypeNotAllowed,
 
   /// There is no file at the local path.
   ///
@@ -93,6 +98,7 @@ final class StorageError implements FireError {
     StorageErrorCode.unavailable ||
     StorageErrorCode.cancelled ||
     StorageErrorCode.tooLarge ||
+    StorageErrorCode.contentTypeNotAllowed ||
     StorageErrorCode.unreadableFile => false,
   };
 
