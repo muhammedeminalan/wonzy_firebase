@@ -95,6 +95,33 @@ void testQueries(FirebaseFirestore Function() db) {
     expect((await things.getList()).ids, ['a', 'b']);
   });
 
+  test('pages of a range without orderBy lose nothing', () async {
+    // The ids are in the opposite order of the values.
+    final things = newCollection(newFire(db()));
+    for (var i = 0; i < 7; i++) {
+      (await things.set('id${9 - i}', {'n': i, 'other': i % 2})).okay;
+    }
+
+    for (final query in [
+      things.where((f) => f['n'].isGreaterThan(1)),
+      things.where((f) => f['n'].isNotEqualTo(0)),
+      things
+          .where((f) => f['n'].isGreaterThan(1))
+          .orderBy((f) => f['other'].descending()),
+    ]) {
+      final all = (await query.getList()).ids;
+      final paged = <Object?>[];
+      PageCursor? after;
+      do {
+        final page = (await query.getPage(limit: 2, after: after)).okay;
+        paged.addAll([for (final fields in page.items) fields['id']]);
+        after = page.next;
+      } while (after != null);
+
+      expect(paged, all);
+    }
+  });
+
   test('a stream hears of every change, also of local ones', () async {
     final things = newCollection(newFire(db()));
     final heard = <List<Object?>>[];
