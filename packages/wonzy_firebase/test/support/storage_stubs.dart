@@ -79,12 +79,37 @@ final class StubReference extends Fake implements Reference {
   @override
   Future<void> delete() => onDelete();
 
+  /// The answer to `list`.
+  Future<ListResult> Function(ListOptions? options) onList = (_) => _noAnswer();
+
+  @override
+  Future<ListResult> list([ListOptions? options]) => onList(options);
+
   static Future<Never> _noAnswer() => throw UnimplementedError('no answer');
 
   UploadTask _start(StubUpload upload) {
     uploads.add(upload);
     return _StubUploadTask(upload);
   }
+}
+
+/// A page of paths.
+final class StubListResult extends Fake implements ListResult {
+  StubListResult({
+    List<String> files = const [],
+    List<String> folders = const [],
+    this.nextPageToken,
+  }) : items = [for (final path in files) StubReference(path)],
+       prefixes = [for (final path in folders) StubReference(path)];
+
+  @override
+  final List<Reference> items;
+
+  @override
+  final List<Reference> prefixes;
+
+  @override
+  final String? nextPageToken;
 }
 
 /// Metadata with the keys of the platform channel, for example `size` and

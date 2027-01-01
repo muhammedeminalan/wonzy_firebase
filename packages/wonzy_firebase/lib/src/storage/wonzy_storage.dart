@@ -2,11 +2,14 @@ import 'dart:typed_data';
 
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
+import 'package:wonzy_firebase/src/core/page_result.dart';
 import 'package:wonzy_firebase/src/storage/local_file.dart';
 import 'package:wonzy_firebase/src/storage/sdk_upload.dart';
+import 'package:wonzy_firebase/src/storage/storage_entry.dart';
 import 'package:wonzy_firebase/src/storage/storage_error.dart';
 import 'package:wonzy_firebase/src/storage/storage_error_mapper.dart';
 import 'package:wonzy_firebase/src/storage/storage_file_info.dart';
+import 'package:wonzy_firebase/src/storage/storage_page_cursor.dart';
 import 'package:wonzy_firebase/src/storage/storage_upload.dart';
 
 /// Cloud Storage with typed results.
@@ -170,6 +173,64 @@ final class WonzyStorage {
   Future<StorageResult<void>> hardDelete(String path) =>
       _call(path, (file) => file.delete());
 
+  /// Lists the files and folders directly in the folder at [path]: first the
+  /// folders of the page, then its files.
+  ///
+  /// The root of the bucket is the empty path. A folder that does not exist is
+  /// an empty one. A page has at most [limit] entries, from 1 to 1000, and may
+  /// have fewer or even none although there is another page. Each page is one
+  /// request, so a smaller [limit] does not cost less.
+  ///
+  /// ```dart
+  /// final first = await storage.list('users/$uid');
+  /// final next = first.dataOrNull?.next;
+  /// if (next != null) await storage.list('users/$uid', after: next);
+  /// ```
+  ///
+  /// Give [PageResult.next] as [after] for the following page of the same
+  /// folder. Any other cursor fails with [StorageErrorCode.invalidArgument].
+  /// Needs Security Rules with `rules_version = '2'` that allow `list`. Always
+  /// fails with [StorageErrorCode.unsupported] on Windows.
+  Future<StorageResult<PageResult<StorageEntry>>> list(
+    String path, {
+    int limit = 1000,
+    PageCursor? after,
+  }) async {
+    if (path.contains('//')) return const FireFailure(_invalidPath);
+    if (limit < 1 || limit > 1000) {
+      return _invalid('limit must be from 1 to 1000.');
+    }
+    final folder = path.replaceAll(_outerSlashes, '');
+    final String? token;
+    switch (after) {
+      case null:
+        token = null;
+      case StoragePageCursor() when after.folder == folder:
+        token = after.token;
+      default:
+        return _invalid('after is not a cursor of this folder.');
+    }
+    return _run(() async {
+      final page = await _storage
+          .ref(folder)
+          .list(ListOptions(maxResults: limit, pageToken: token));
+      final next = page.nextPageToken;
+      return PageResult(
+        items: [
+          for (final folder in page.prefixes)
+            StorageEntry(folder.fullPath, isFolder: true),
+          for (final file in page.items)
+            StorageEntry(file.fullPath, isFolder: false),
+        ],
+        next: next == null
+            ? null
+            : StoragePageCursor(folder: folder, token: next),
+      );
+    });
+  }
+
+  static final _outerSlashes = RegExp(r'^/|/$');
+
   static StorageFileInfo _infoOf(String path, FullMetadata metadata) =>
       StorageFileInfo(
         // Not metadata.fullPath, which Windows does not send.
@@ -189,16 +250,20 @@ final class WonzyStorage {
         StorageError(StorageErrorCode.invalidArgument, message: message),
       );
 
-  /// Runs [call] with the file at [path] and turns what it throws into a
-  /// failure.
+  /// Runs [call] with the file at [path].
   Future<StorageResult<T>> _call<T>(
     String path,
     Future<T> Function(Reference file) call,
   ) async {
     final fullPath = _filePath(path);
     if (fullPath == null) return const FireFailure(_invalidPath);
+    return _run(() => call(_storage.ref(fullPath)));
+  }
+
+  /// Runs [call] and turns what it throws into a failure.
+  Future<StorageResult<T>> _run<T>(Future<T> Function() call) async {
     try {
-      return FireSuccess(await call(_storage.ref(fullPath)));
+      return FireSuccess(await call());
     } on Object catch (error, stackTrace) {
       return FireFailure(toStorageError(error, stackTrace));
     }

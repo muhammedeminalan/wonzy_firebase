@@ -1,0 +1,14 @@
+import 'package:wonzy_firebase/src/core/page_result.dart';
+
+/// Where the next page of a folder starts.
+final class StoragePageCursor extends PageCursor {
+  /// Continues the list of [folder] at [token].
+  const StoragePageCursor({required this.folder, required this.token});
+
+  /// The folder that the page belongs to. The token means nothing for another
+  /// one.
+  final String folder;
+
+  /// `ListResult.nextPageToken` of the SDK.
+  final String token;
+}
