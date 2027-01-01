@@ -3,9 +3,9 @@
 include: package:very_good_analysis/analysis_options.yaml
 
 analyzer:
-  # Building the example for macOS puts sources of the Firebase plugins there.
+  # Flutter puts sources of the Firebase plugins there, for the example and for tests.
   exclude:
-    - build/**
+    - "**/build/**"
 
 formatter:
   # The default. The lint package says "preserve", but published packages are checked
