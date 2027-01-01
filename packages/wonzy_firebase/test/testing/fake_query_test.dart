@@ -118,6 +118,16 @@ void main() {
     ]);
   });
 
+  test('an order leaves out documents without its field', () async {
+    await save({
+      'a': {'n': 1},
+      'b': {},
+      'c': {'n': null},
+    });
+
+    expect(await ids(db.collection('things').orderBy('n')), ['c', 'a']);
+  });
+
   test('limits and bounds', () async {
     await save({
       for (final (i, id) in 'abcde'.split('').indexed) id: {'n': i},
@@ -161,8 +171,11 @@ void main() {
     });
     final things = db.collection('things');
 
-    final all = await things.aggregate(count(), sum('n'), average('n')).get();
-    expect((all.count, all.getSum('n'), all.getAverage('n')), (4, 3, 1.5));
+    final all = await things.count().get();
+    final sums = await things.aggregate(sum('n')).get();
+    final means = await things.aggregate(average('n')).get();
+    expect((all.count, sums.getSum('n'), means.getAverage('n')), (4, 3, 1.5));
+    expect(() => things.aggregate(count(), sum('n')), throwsUnimplementedError);
 
     final none = await db.collection('none').aggregate(average('n')).get();
     expect((none.getSum('n'), none.getAverage('n')), (0, null));

@@ -220,6 +220,23 @@ void main() {
       expect((await a.get()).data(), {'n': 11});
     });
 
+    test('a rejected document stays unknown to the cache', () async {
+      final answer = Completer<FirestoreErrorCode?>();
+      db.onRequest = (request) =>
+          request.kind == FakeRequestKind.create ? answer.future : null;
+      final a = db.doc('things/a');
+      final write = expectLater(
+        a.set({'n': 1}),
+        _failsWith('permission-denied'),
+      );
+      expect((await db.collection('things').get()).size, 1);
+      answer.complete(FirestoreErrorCode.permissionDenied);
+      await write;
+
+      await db.disableNetwork();
+      await expectLater(a.get(), _failsWith('unavailable'));
+    });
+
     test('a transaction gives up after its attempts', () async {
       final a = db.doc('things/a');
       var attempts = 0;

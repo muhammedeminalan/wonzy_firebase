@@ -88,6 +88,7 @@ void main() {
     await pumpEventQueue();
     await db.disableNetwork();
     await pumpEventQueue();
+    expect(heard, hasLength(2));
     await db.enableNetwork();
     await pumpEventQueue();
 
@@ -96,6 +97,29 @@ void main() {
       true,
       false,
     ]);
+  });
+
+  test('ignore an answer from before the network was lost', () async {
+    final answers = <Completer<FirestoreErrorCode?>>[];
+    db.onRequest = (_) {
+      answers.add(Completer());
+      return answers.last.future;
+    };
+    final heard = heardFrom(
+      db.doc('things/a').snapshots(includeMetadataChanges: true),
+    );
+    await pumpEventQueue();
+    await db.disableNetwork();
+    await db.enableNetwork();
+    await pumpEventQueue();
+    expect(answers, hasLength(2));
+
+    answers.first.complete(null);
+    await pumpEventQueue();
+    expect(heard.single.metadata.isFromCache, isTrue);
+    answers.last.complete(null);
+    await pumpEventQueue();
+    expect(heard.last.metadata.isFromCache, isFalse);
   });
 
   test('end for good with an error', () async {

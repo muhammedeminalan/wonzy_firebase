@@ -202,7 +202,12 @@ base class _FakeQuery implements Query<Json> {
     AggregateField? aggregateField28,
     AggregateField? aggregateField29,
     AggregateField? aggregateField30,
-  ]) => _FakeAggregateQuery(this);
+  ]) => aggregateField2 == null
+      ? _FakeAggregateQuery(this)
+      // The server would leave out documents that miss one of the fields.
+      : throw UnimplementedError(
+          'FakeFirestore does not support several aggregates in one query.',
+        );
 
   @override
   bool operator ==(Object other) =>
