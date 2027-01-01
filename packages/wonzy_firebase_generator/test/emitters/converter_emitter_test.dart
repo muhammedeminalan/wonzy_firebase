@@ -128,8 +128,9 @@ class A { const A(this.b); final B b; }
   });
 
   group('the output compiles for', () {
-    test('a collection with nested models of other libraries', () async {
-      const place = '''
+    for (final shown in ['Place', 'Place, PlaceFireModel']) {
+      test('nested models of a library that shows $shown', () async {
+        const place = '''
 import 'package:wonzy_firebase/wonzy_firebase.dart';
 part 'place.g.dart';
 enum Zone { north }
@@ -141,10 +142,10 @@ class Place {
 }
 ''';
 
-      expect(
-        await problemsOf({
-          clubPath: clubLibrary(
-            r'''
+        expect(
+          await problemsOf({
+            clubPath: clubLibrary(
+              r'''
 @FireCollection('clubs/{clubId}/posts')
 class Post {
   const Post({this.id, this.place, this.other = const [], this.zone = low});
@@ -157,15 +158,16 @@ class Post {
   Map<String, Object?> toMap() => _$PostToMap(this);
 }
 ''',
-            imports:
-                "import 'place.dart' show Place, PlaceFireModel;\n"
-                "import 'place.dart' as o;",
-          ),
-          'app|lib/place.dart': place,
-        }),
-        isEmpty,
-      );
-    });
+              imports:
+                  "import 'place.dart' show $shown;\n"
+                  "import 'place.dart' as o;",
+            ),
+            'app|lib/place.dart': place,
+          }),
+          isEmpty,
+        );
+      });
+    }
 
     test('a class that freezed completes', () async {
       expect(

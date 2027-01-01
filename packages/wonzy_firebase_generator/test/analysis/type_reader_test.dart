@@ -26,7 +26,18 @@ class Place {
   final String name;
 }
 ''',
-  'app|lib/places.dart': "export 'place.dart';",
+  'app|lib/places.dart': "export 'place.dart' hide Other;",
+  'app|lib/some.dart': "export 'place.dart' show Place;",
+  'app|lib/other.dart': '''
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+@FireModel()
+class Place {
+  const Place(this.size);
+  final int size;
+}
+''',
+  'app|lib/others.dart': "export 'others.dart'; export 'other.dart';",
+  'app|lib/plain.dart': 'class Place {}',
 };
 
 /// The spec of a field with the type [type].
@@ -124,6 +135,52 @@ class Place {
         others: others,
       ),
       'model o.Place',
+    );
+  });
+
+  group('a model is taken from an import that shows its generated code:', () {
+    const names = {
+      "import 'place.dart' show Place, PlaceFireModel;": 'Place',
+      "import 'place.dart' hide Other;": 'Place',
+      "import 'place.dart' show Place; import 'places.dart';": 'Place',
+      "import 'place.dart' show Place; import 'places.dart' as o;": 'o.Place',
+      "import 'place.dart' as a show Place; import 'place.dart' as b;":
+          'b.Place',
+      "import 'place.dart'; import 'others.dart' as o;": 'Place',
+      "import 'place.dart'; import 'others.dart' hide Place, PlaceFireModel;":
+          'Place',
+      "import 'place.dart'; import 'plain.dart' hide Place;": 'Place',
+    };
+    for (final MapEntry(key: import, value: code) in names.entries) {
+      test(import, () async {
+        expect(
+          // An alias has the same type under every import.
+          await _read(
+            'Near',
+            imports: "$import import 'near.dart';",
+            others: {
+              ..._place,
+              'app|lib/near.dart': "import 'place.dart'; typedef Near = Place;",
+            },
+          ),
+          'model $code',
+        );
+      });
+    }
+  });
+
+  test('a model hides one of the same name that its library exports', () async {
+    expect(
+      await _read(
+        'Place',
+        imports: "import 'own.dart';",
+        others: {
+          ..._place,
+          'app|lib/own.dart':
+              "export 'place.dart'; ${_place['app|lib/other.dart']}",
+        },
+      ),
+      'model Place',
     );
   });
 
@@ -275,29 +332,36 @@ class Club { const Club(this.value); final Plain value; }
       );
     });
 
-    test('a model whose import hides the generated code', () async {
-      Future<void> expectHidden(String import) => expectUnsupported(
+    for (final import in [
+      "import 'place.dart' show Place;",
+      "import 'place.dart' hide PlaceFireModel;",
+      "import 'some.dart';",
+    ]) {
+      test('a model whose generated code is hidden by "$import"', () async {
+        await expectUnsupported(
+          'Place',
+          problem:
+              'Club.value needs `PlaceFireModel`, but the import of `Place` '
+              'hides it.',
+          fix:
+              'Add `PlaceFireModel` to the `show` of the import, or of the '
+              'export.',
+          imports: import,
+          others: _place,
+        );
+      });
+    }
+
+    test('a model whose generated code has the name of another', () async {
+      await expectUnsupported(
         'Place',
         problem:
-            'Club.value needs `PlaceFireModel`, which the import of `Place` '
-            'hides.',
-        fix: 'Add `PlaceFireModel` to its `show`.',
-        imports: import,
+            'Club.value needs `PlaceFireModel`, which is generated in '
+            'package:app/other.dart and in package:app/place.dart.',
+        fix: 'Import one of them with a prefix, or hide its `PlaceFireModel`.',
+        imports: "import 'place.dart'; import 'others.dart' hide Place;",
         others: _place,
       );
-
-      await expectHidden("import 'place.dart' show Place;");
-      await expectHidden("import 'place.dart' hide PlaceFireModel;");
-      for (final import in [
-        "import 'place.dart' show Place, PlaceFireModel;",
-        "import 'place.dart' hide Other;",
-        "import 'place.dart' show Place; import 'places.dart';",
-      ]) {
-        expect(
-          await _read('Place', imports: import, others: _place),
-          'model Place',
-        );
-      }
     });
 
     test('a type that the library does not import', () async {
