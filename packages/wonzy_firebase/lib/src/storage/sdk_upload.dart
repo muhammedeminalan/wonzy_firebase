@@ -50,17 +50,11 @@ final class SdkUpload implements StorageUpload {
 
   // One object for ever: a StreamBuilder that gets another stream starts again.
   @override
-  late final Stream<StorageUploadState> states = Stream.multi((listener) {
+  late final Stream<StorageUploadState> states = Stream.multi((listener) async {
     listener.add(_state);
-    if (_state.isFinal) {
-      unawaited(listener.close());
-      return;
-    }
-    final changes = _changes.stream.listen(
-      listener.add,
-      onDone: listener.close,
-    );
-    listener.onCancel = changes.cancel;
+    // After the end there is nothing to add, and this is done at once.
+    await listener.addStream(_changes.stream);
+    await listener.close();
   });
 
   @override
@@ -89,15 +83,13 @@ final class SdkUpload implements StorageUpload {
   void _onError(Object error, StackTrace stackTrace) =>
       _fail(toStorageError(error, stackTrace));
 
-  void _onDone() {
-    if (_state.isFinal) return;
-    _fail(
-      const StorageError(
-        StorageErrorCode.unknown,
-        message: 'The SDK ended the upload without an outcome.',
-      ),
-    );
-  }
+  // Changes nothing after an outcome.
+  void _onDone() => _fail(
+    const StorageError(
+      StorageErrorCode.unknown,
+      message: 'The SDK ended the upload without an outcome.',
+    ),
+  );
 
   void _fail(StorageError error) => _change(
     StorageUploadFailed(
