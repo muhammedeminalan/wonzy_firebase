@@ -23,7 +23,7 @@ void main() {
   test('sends the file with its metadata and knows its size', () async {
     final upload = WonzyStorage(sdk).uploadFile(
       _path,
-      file.path,
+      localPath: file.path,
       contentType: 'image/jpeg',
       cacheControl: 'no-cache',
       customMetadata: {'clubId': 'c1'},
@@ -47,7 +47,7 @@ void main() {
     for (final localPath in ['${directory.path}/b.jpg', directory.path, '']) {
       final upload = WonzyStorage(
         sdk,
-      ).uploadFile(_path, localPath, contentType: 'image/jpeg');
+      ).uploadFile(_path, localPath: localPath, contentType: 'image/jpeg');
 
       final result = await upload.result;
       expect(
@@ -62,7 +62,7 @@ void main() {
   test('a wrong path fails before the SDK is called', () async {
     final upload = WonzyStorage(
       sdk,
-    ).uploadFile('', file.path, contentType: 'image/jpeg');
+    ).uploadFile('', localPath: file.path, contentType: 'image/jpeg');
 
     final result = await upload.result;
     expect(result.errorOrNull?.code, StorageErrorCode.invalidArgument);
@@ -72,7 +72,7 @@ void main() {
   test('the web says that it cannot do this', () {
     expect(
       web.openLocalFile(file.path).errorOrNull?.code,
-      StorageErrorCode.unsupported,
+      StorageErrorCode.unsupportedPlatform,
     );
   });
 }

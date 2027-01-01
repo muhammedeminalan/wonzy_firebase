@@ -35,7 +35,7 @@ void main() {
       ),
     ]);
 
-    final page = (await storage.list('users')).dataOrNull;
+    final page = (await storage.getPage('users')).dataOrNull;
 
     expect(page?.items, const [
       StorageEntry('users/u1', isFolder: true),
@@ -58,7 +58,7 @@ void main() {
     final names = <String>[];
     PageCursor? next;
     for (var page = 1; page <= 3; page++) {
-      final result = await storage.list('users', limit: 1, after: next);
+      final result = await storage.getPage('users', limit: 1, after: next);
       names.addAll([for (final entry in result.dataOrNull!.items) entry.name]);
       next = result.dataOrNull?.next;
       expect(next == null, page == 3, reason: 'page $page');
@@ -81,8 +81,8 @@ void main() {
     test('"$path" is the folder "$folder"', () async {
       answer(folder, [StubListResult(nextPageToken: '1'), StubListResult()]);
 
-      final first = (await storage.list(path)).dataOrNull;
-      final second = await storage.list(folder, after: first?.next);
+      final first = (await storage.getPage(path)).dataOrNull;
+      final second = await storage.getPage(folder, after: first?.next);
 
       expect(second.isSuccess, isTrue);
       expect(sdk.references.keys, [folder]);
@@ -102,44 +102,49 @@ void main() {
     test('a cursor of another product', () async {
       answer('users', [StubListResult()]);
 
-      await expectInvalid(storage.list('users', after: const _OtherCursor()));
+      await expectInvalid(
+        storage.getPage('users', after: const _OtherCursor()),
+      );
     });
 
     test('a cursor of another folder', () async {
       answer('users', [StubListResult(nextPageToken: '0')]);
       answer('clubs', [StubListResult()]);
-      final next = (await storage.list('users')).dataOrNull?.next;
+      final next = (await storage.getPage('users')).dataOrNull?.next;
       requests.clear();
 
-      await expectInvalid(storage.list('clubs', after: next));
+      await expectInvalid(storage.getPage('clubs', after: next));
     });
 
     test('a cursor of the same folder in another bucket', () async {
       answer('users', [StubListResult(nextPageToken: '0')]);
-      final next = (await storage.list('users')).dataOrNull?.next;
+      final next = (await storage.getPage('users')).dataOrNull?.next;
       requests.clear();
       sdk = StubStorage(bucket: 'other');
       storage = WonzyStorage(sdk);
       answer('users', [StubListResult()]);
 
-      await expectInvalid(storage.list('users', after: next));
+      await expectInvalid(storage.getPage('users', after: next));
     });
 
     test('a limit that the SDK does not take', () async {
       answer('users', [StubListResult()]);
 
       for (final limit in [-1, 0, 1001]) {
-        await expectInvalid(storage.list('users', limit: limit));
+        await expectInvalid(storage.getPage('users', limit: limit));
       }
       for (final limit in [1, 1000]) {
-        expect((await storage.list('users', limit: limit)).isSuccess, isTrue);
+        expect(
+          (await storage.getPage('users', limit: limit)).isSuccess,
+          isTrue,
+        );
         requests.clear();
       }
     });
 
     test('a path with an empty part', () async {
       for (final path in ['//', 'a//b', 'gs://other/a']) {
-        await expectInvalid(storage.list(path));
+        await expectInvalid(storage.getPage(path));
       }
       expect(sdk.references, isEmpty);
     });
@@ -149,7 +154,7 @@ void main() {
     final exception = storageException('unauthorized');
     sdk.at('users').onList = (_) async => throw exception;
 
-    final error = (await storage.list('users')).errorOrNull;
+    final error = (await storage.getPage('users')).errorOrNull;
 
     expect(error?.code, StorageErrorCode.permissionDenied);
     expect(error?.cause, same(exception));

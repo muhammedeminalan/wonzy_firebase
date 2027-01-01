@@ -5,7 +5,7 @@ import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 /// A browser gives no access to the file system.
 StorageResult<UploadSource> openLocalFile(String path) => const FireFailure(
   StorageError(
-    StorageErrorCode.unsupported,
+    StorageErrorCode.unsupportedPlatform,
     message: 'The web cannot upload from a file path. Use uploadBytes.',
   ),
 );

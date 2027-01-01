@@ -6,9 +6,11 @@ import 'package:wonzy_firebase/src/storage/storage_error.dart';
 /// ```dart
 /// WonzyStorage(
 ///   FirebaseStorage.instance,
-///   uploadPolicy: const StorageUploadPolicy(
-///     maxBytes: 5 * 1024 * 1024,
-///     allowedContentTypes: {'image/jpeg', 'image/png'},
+///   config: const StorageConfig(
+///     uploadPolicy: StorageUploadPolicy(
+///       maxBytes: 5 * 1024 * 1024,
+///       allowedContentTypes: {'image/jpeg', 'image/png'},
+///     ),
 ///   ),
 /// )
 /// ```

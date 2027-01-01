@@ -20,7 +20,7 @@ void main() {
     'invalid-checksum': StorageErrorCode.corrupted,
     'download-size-exceeded': StorageErrorCode.tooLarge,
     'canceled': StorageErrorCode.cancelled,
-    'unimplemented': StorageErrorCode.unsupported,
+    'unimplemented': StorageErrorCode.unsupportedPlatform,
     'unknown': StorageErrorCode.unknown,
     'UNKNOWN': StorageErrorCode.unknown,
   };
@@ -43,7 +43,7 @@ void main() {
     'invalid-root-operation': StorageErrorCode.invalidArgument,
     'invalid-format': StorageErrorCode.invalidArgument,
     'internal-error': StorageErrorCode.unknown,
-    'unsupported-environment': StorageErrorCode.unsupported,
+    'unsupported-environment': StorageErrorCode.unsupportedPlatform,
   };
   const sdkCodes = {...nativeCodes, ...dartCodes, ...webCodes};
   final stack = StackTrace.fromString('the original stack');

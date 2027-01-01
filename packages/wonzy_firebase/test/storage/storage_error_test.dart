@@ -8,7 +8,7 @@ void main() {
       StorageErrorCode.bucketNotFound,
       StorageErrorCode.quotaExceeded,
       StorageErrorCode.corrupted,
-      StorageErrorCode.unsupported,
+      StorageErrorCode.unsupportedPlatform,
       StorageErrorCode.unknown,
     };
 

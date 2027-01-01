@@ -258,7 +258,7 @@ void main() {
     final storage = WonzyStorage(sdk);
 
     Future<void> showLogo() async {
-      final result = await storage.downloadUrl('clubs/$clubId/logo.png');
+      final result = await storage.getDownloadUrl('clubs/$clubId/logo.png');
       if (result case FireFailure(:final error) when error.isUnexpected) {
         report(crashlytics, error);
       }

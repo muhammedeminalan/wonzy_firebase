@@ -5,6 +5,7 @@
 library;
 
 export 'core.dart';
+export 'src/storage/storage_config.dart' show StorageConfig;
 export 'src/storage/storage_entry.dart' show StorageEntry;
 export 'src/storage/storage_error.dart'
     show StorageError, StorageErrorCode, StorageResult;

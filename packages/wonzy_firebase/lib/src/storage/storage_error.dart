@@ -4,6 +4,8 @@ import 'package:wonzy_firebase_core/wonzy_firebase_core.dart';
 typedef StorageResult<T> = FireResult<T, StorageError>;
 
 /// Why a Storage call failed.
+///
+/// A minor version can add values, so end a `switch` with `_`.
 enum StorageErrorCode {
   /// Security Rules rejected the call, or App Check rejected a web app.
   ///
@@ -56,7 +58,7 @@ enum StorageErrorCode {
 
   /// The platform cannot do this, for example upload from a file path on the
   /// web.
-  unsupported,
+  unsupportedPlatform,
 
   /// Any other error. Look at [StorageError.cause] and
   /// [StorageError.stackTrace].
@@ -64,7 +66,7 @@ enum StorageErrorCode {
 }
 
 /// A failed Storage call. Switch on [code].
-final class StorageError implements FireError {
+final class StorageError extends FireError {
   /// Creates an error, for example to return a failure from a fake in a test.
   const StorageError(this.code, {this.message, this.cause, this.stackTrace});
 
@@ -90,7 +92,7 @@ final class StorageError implements FireError {
     StorageErrorCode.bucketNotFound ||
     StorageErrorCode.quotaExceeded ||
     StorageErrorCode.corrupted ||
-    StorageErrorCode.unsupported ||
+    StorageErrorCode.unsupportedPlatform ||
     StorageErrorCode.unknown => true,
     StorageErrorCode.permissionDenied ||
     StorageErrorCode.unauthenticated ||
