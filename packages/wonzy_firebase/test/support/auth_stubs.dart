@@ -56,6 +56,8 @@ class StubAuth extends Fake implements FirebaseAuth {
 /// A user of the SDK. Whatever is not overridden throws.
 class StubUser extends Fake implements User {
   StubUser({
+    SdkScript? script,
+    this.claims,
     this.uid = 'u1',
     this.email,
     this.emailVerified = false,
@@ -64,7 +66,13 @@ class StubUser extends Fake implements User {
     this.photoURL,
     this.phoneNumber,
     List<String> providers = const [],
-  }) : providerData = [for (final id in providers) StubUserInfo(id)];
+  }) : script = script ?? SdkScript(),
+       providerData = [for (final id in providers) StubUserInfo(id)];
+
+  final SdkScript script;
+
+  /// What the token of this user says.
+  final Map<String, Object?>? claims;
 
   @override
   final String uid;
@@ -89,6 +97,20 @@ class StubUser extends Fake implements User {
 
   @override
   final List<UserInfo> providerData;
+
+  @override
+  Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) =>
+      script.answer(
+        'getIdTokenResult $forceRefresh',
+        () => StubIdTokenResult(claims),
+      );
+}
+
+class StubIdTokenResult extends Fake implements IdTokenResult {
+  StubIdTokenResult(this.claims);
+
+  @override
+  final Map<String, dynamic>? claims;
 }
 
 /// One way in which a [StubUser] can sign in.

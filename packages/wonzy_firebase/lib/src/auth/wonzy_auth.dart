@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:wonzy_firebase/src/auth/auth_claims.dart';
 import 'package:wonzy_firebase/src/auth/auth_config.dart';
 import 'package:wonzy_firebase/src/auth/auth_error.dart';
 import 'package:wonzy_firebase/src/auth/auth_guard.dart';
@@ -69,6 +70,35 @@ final class WonzyAuth {
   /// Succeeds when nobody is signed in. A guest cannot come back to the account
   /// afterwards.
   Future<AuthResult<void>> signOut() => _guard.run(nativeAuth.signOut);
+
+  /// What the id token of the signed-in user says, custom claims included.
+  ///
+  /// The SDK keeps a token for up to an hour, so a claim that your server has
+  /// just set is missing at first. [forceRefresh] asks for a new token. Use it
+  /// after such a change and not for every call, because it needs the network.
+  ///
+  /// Fails with [AuthErrorCode.unauthenticated] when nobody is signed in or the
+  /// session was ended elsewhere. Works offline while the kept token is valid,
+  /// and fails with [AuthErrorCode.network] after that.
+  Future<AuthResult<AuthClaims>> getClaims({bool forceRefresh = false}) =>
+      _withUser((user) async {
+        final token = await user.getIdTokenResult(forceRefresh);
+        return AuthClaims(token.claims ?? const {});
+      });
+
+  /// Runs [action] with the signed-in user. Fails when there is none.
+  Future<AuthResult<T>> _withUser<T>(
+    Future<T> Function(User user) action,
+  ) async {
+    final user = nativeAuth.currentUser;
+    if (user == null) return const FireFailure(_nobody);
+    return _guard.run(() => action(user), isSignedIn: true);
+  }
+
+  static const _nobody = AuthError(
+    AuthErrorCode.unauthenticated,
+    message: 'Nobody is signed in.',
+  );
 
   static FireUser? _fireUserOrNull(User? user) =>
       user == null ? null : fireUserOf(user);
