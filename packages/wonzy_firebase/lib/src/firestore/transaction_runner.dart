@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/document_id.dart';
+import 'package:wonzy_firebase/src/firestore/fire_call.dart';
 import 'package:wonzy_firebase/src/firestore/fire_config.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
@@ -14,14 +15,16 @@ import 'package:wonzy_firebase/src/firestore/write_scope.dart';
 
 /// The reads and writes of one attempt of a transaction.
 final class TransactionScope extends WriteScope {
-  /// Passes reads and writes on to [_transaction].
-  TransactionScope(this._transaction);
+  /// Passes reads and writes on to [_transaction]. The listener is called for
+  /// every read.
+  TransactionScope(this._transaction, this._onRead);
 
   /// Only parses. It has no listener for errors, because what this scope throws
   /// ends the transaction, which reports it once.
   static final _reader = FirestoreReader(const FirestoreGuard(FireConfig()));
 
   final Transaction _transaction;
+  final void Function() _onRead;
 
   /// Reads the document [id] of [collection] from the server. `null` when it
   /// does not exist or [filter] does not let it pass.
@@ -42,6 +45,7 @@ final class TransactionScope extends WriteScope {
       return documentAt(collection, id);
     });
     try {
+      _onRead();
       final doc = docFrom(await _transaction.get(ref));
       final result = _reader.parseDocument(doc, fromDoc, filter: filter);
       return switch (result) {
@@ -86,11 +90,12 @@ final class TransactionRunner {
   ) async {
     TransactionScope? last;
     var hasEnded = false;
-    final result = await _guard.once(() async {
+    var reads = 0;
+    Future<FirestoreResult<T>> call() => _guard.once(() async {
       try {
         return await _db.runTransaction((transaction) async {
           if (hasEnded) throw TimeoutException('The caller does not wait.');
-          final scope = last = TransactionScope(transaction);
+          final scope = last = TransactionScope(transaction, () => reads++);
           try {
             final value = await body(scope);
             scope.throwProblem();
@@ -111,6 +116,16 @@ final class TransactionRunner {
         last?.paths.forEach(_onWrite);
       }
     });
+    final result = await _guard.observe(
+      FireOperation.transaction,
+      null,
+      call,
+      (_) => (
+        documentCount: last?.paths.length ?? 0,
+        reads: reads,
+        isLocal: false,
+      ),
+    );
     // After a timeout the body can still be running, and the SDK can start it
     // again. Neither must write now.
     hasEnded = true;
