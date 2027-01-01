@@ -38,3 +38,19 @@ final class WriteReceipt {
   @override
   String toString() => 'WriteReceipt(${status.name})';
 }
+
+/// What a write returns that creates a document with a new id.
+final class AddReceipt extends WriteReceipt {
+  /// Creates a receipt, for example to return it from a fake in a test.
+  const AddReceipt({
+    required this.id,
+    required super.status,
+    required super.settled,
+  });
+
+  /// The id of the new document. It is valid for a queued write too.
+  final String id;
+
+  @override
+  String toString() => 'AddReceipt($id, ${status.name})';
+}

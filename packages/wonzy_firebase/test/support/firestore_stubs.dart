@@ -35,9 +35,10 @@ final class StubCollection implements CollectionReference<Json> {
 
 /// A document whose calls do what the test says.
 final class StubDocument implements DocumentReference<Json> {
-  StubDocument({this.onGet});
+  StubDocument({this.onGet, this.onWrite});
 
   final Future<DocumentSnapshot<Json>> Function(GetOptions options)? onGet;
+  final Future<void> Function(Map<Object, Object?> data)? onWrite;
 
   @override
   String get path => 'clubs/a';
@@ -48,6 +49,12 @@ final class StubDocument implements DocumentReference<Json> {
   @override
   Future<DocumentSnapshot<Json>> get([GetOptions? options]) =>
       onGet!(options ?? const GetOptions());
+
+  @override
+  Future<void> set(Json data, [SetOptions? options]) => onWrite!(data);
+
+  @override
+  Future<void> update(Map<Object, Object?> data) => onWrite!(data);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
