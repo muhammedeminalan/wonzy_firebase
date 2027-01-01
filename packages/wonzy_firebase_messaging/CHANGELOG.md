@@ -2,6 +2,12 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.2.0 (Unreleased)
+
+### Changed
+
+- The package depends on `wonzy_firebase_core` 1.0.0.
+
 ## 0.1.0 (2027-01-01)
 
 ### Added
