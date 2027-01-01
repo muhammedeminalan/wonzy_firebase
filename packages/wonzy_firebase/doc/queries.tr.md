@@ -25,7 +25,7 @@ koleksiyonlar](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/pack
 rehberindeki koleksiyondur. Elle yazılan bir koleksiyonda `c.name` yerine `f['name']` yazılır.
 `fire.clubs`'ta soft delete var, bu yüzden buradaki her şey silinen dokümanları dışarıda bırakır. [Soft
 delete](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/soft-delete.tr.md#neler-gizlenir)
-rehberindeki `includeDeleted()` ve `onlyDeleted()` onları geri getirir.
+rehberindeki `includeDeleted()` ve `onlyDeleted()` ile onları da okuyabilirsiniz.
 
 ## Tek doküman
 
@@ -40,9 +40,9 @@ switch (await fire.clubs.get(clubId)) {
 }
 ```
 
-Var olmayan bir doküman `null` ile başarıdır, soft delete ile silinmiş olan da öyle. Cihaz çevrimdışıysa ve
-dokümanı bilmiyorsa sonuç `unavailable` ile, yavaş bir bağlantıda `timeout` ile bir hatadır, çünkü dokümanın
-var olup olmadığını kimse bilmiyor.
+Doküman yoksa sonuç bir hata değil, `null` taşıyan bir başarıdır. Soft delete ile silinmiş bir doküman için
+de öyledir. Cihaz çevrimdışıysa ve dokümanı bilmiyorsa sonuç `unavailable` ile, yavaş bir bağlantıda
+`timeout` ile bir hatadır, çünkü dokümanın var olup olmadığını kimse bilmiyor.
 
 `watch` aynı sonuçları şimdi ve her değişiklikten sonra verir:
 
@@ -74,10 +74,10 @@ sorgu döndürür. Yani `big`'i saklayıp üzerine ekleyebilirsiniz.
 | `c.memberCount.isLessThanOrEqualTo(10)` | Küçük ya da eşit olanları |
 | `c.memberCount.isGreaterThan(10)` | Büyük olanları |
 | `c.memberCount.isGreaterThanOrEqualTo(10)` | Büyük ya da eşit olanları |
-| `c.sport.isIn([Sport.chess, Sport.football])` | 1 ile 30 arası değerden biri olanları |
-| `c.sport.isNotIn([Sport.chess])` | Var olan, `null` olmayan ve 1 ile 10 arası değerin hiçbiri olmayanları |
+| `c.sport.isIn([Sport.chess, Sport.football])` | Verilen değerlerden (en az 1, en çok 30 tane) biri olanları |
+| `c.sport.isNotIn([Sport.chess])` | Var olan, `null` olmayan ve verilen değerlerin (en az 1, en çok 10 tane) hiçbiri olmayanları |
 | `c.tags.contains('youth')` | Bu öğeyi içeren bir liste olanları |
-| `c.tags.containsAny(['youth', 'beginners'])` | 1 ile 30 arası öğeden en az birini içeren bir liste olanları |
+| `c.tags.containsAny(['youth', 'beginners'])` | Verilen öğelerden (en az 1, en çok 30 tane) en az birini içeren bir liste olanları |
 
 Uygun olan her alanla çalışırlar: `c.address.city` gibi bir map'in alanlarıyla ve her modelde adı
 `documentId` olan id ile de:
@@ -99,7 +99,8 @@ final popular = fire.clubs.where(
 );
 ```
 
-`|`'yi yukarıdaki gibi paranteze alın, çünkü `&` önce bağlanır. Firestore'un üç sınırı:
+`|`'yi yukarıdaki gibi paranteze alın, çünkü `&` operatörünün önceliği daha yüksektir. Firestore'un üç
+sınırı:
 
 - Karşılaştıran bir koşul aynı zamanda alanına göre sıralar. Bu yüzden `popular`, etiketi olsa bile
   `member_count` alanı olmayan bir kulübü bulmaz.
@@ -118,7 +119,8 @@ final sorted = fire.clubs
     .orderBy((c) => c.name.ascending());
 ```
 
-İkinci sıra yalnızca üye sayısı aynı olan kulüpler için sayılır. Alanı olmayan dokümanlar dışarıda kalır.
+İkinci sıralama yalnızca üye sayısı aynı olan kulüpler arasında geçerlidir. Alanı olmayan dokümanlar
+dışarıda kalır.
 
 Bir sıralama, listenin nerede başlayıp nerede biteceğini de söyleyebilir:
 
@@ -146,7 +148,7 @@ final top = fire.clubs.orderBy((c) => c.rating.descending()).limit(3);
 final last = fire.clubs.orderBy((c) => c.name.ascending()).limitToLast(3);
 ```
 
-`limit` ilk dokümanları, `limitToLast` aynı sırada son dokümanları tutar. Sonuncusu bir `orderBy` ister.
+`limit` ilk dokümanları, `limitToLast` aynı sırada son dokümanları tutar. `limitToLast` bir `orderBy` ister.
 İkisinden en son çağrılan geçerlidir.
 
 ## Liste
@@ -159,7 +161,7 @@ for (final club in result.dataOrNull ?? const <Club>[]) {
 ```
 
 Uyan her dokümanı okur, bu yüzden koleksiyon büyüyebiliyorsa bir limit verin. Modele uymayan tek bir doküman
-bütün listeyi `parse` ile başarısız yapar.
+bütün listenin `parse` ile başarısız olmasına yol açar.
 
 ## Sayfalar
 
@@ -250,8 +252,9 @@ Bir `LivePages` döndürür. Onu saklayın, örneğin bir widget'ın state'inde,
 bilir. Her event'te o ana kadarki bütün `items`, `hasMore` ve `isFromCache` ile bir `LoadedPages` vardır.
 
 `loadMore` da uzayan listeyi döndürür. Başarısız olursa liste olduğu gibi kalır ve sonraki çağrı yeniden
-dener: çevrimdışıyken, sayfanın tamamı cache'te değilse `timeout` ile, son dinleyici yükleme sırasında
-ayrılırsa `cancelled` ile. Kimse dinlemezken onu çağırmak kodda bir yanlıştır ve `StateError` fırlatır.
+dener. Çevrimdışıyken, sayfanın tamamı cache'te değilse `timeout` ile; yükleme sürerken son dinleyici
+ayrılırsa `cancelled` ile başarısız olur. Kimse dinlemezken onu çağırmak kodda bir yanlıştır ve `StateError`
+fırlatır.
 
 Her `loadMore` önceki sayfaları yeniden okur,
 [Maliyet](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/cost.tr.md)
@@ -289,7 +292,7 @@ final news = await fire
     .getList();
 ```
 
-Burada kulübün id'si değil, yalnızca `posts` adı sayılır. Diğer sorguların istemediği iki şey gerekir: her
+Burada kulübün id'si değil, yalnızca `posts` adı önemlidir. Diğer sorguların istemediği iki şey gerekir: her
 filtre ve her sıralama için bir index ve `match /{path=**}/posts/{postId}` için Security Rules. Bunlar
 olmadan `failedPrecondition` ya da `permissionDenied` ile başarısız olur.
 

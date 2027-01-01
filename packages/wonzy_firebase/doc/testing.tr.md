@@ -13,6 +13,13 @@ import 'package:wonzy_firebase/testing.dart';
 [README'deki](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.tr.md#hızlı-başlangıç)
 `SoftDeleteCollectionRef<Club>`'dır. Üretilen koleksiyonlar da aynı şekilde çalışır.
 
+- [Test yazma](#test-yazma)
+- [Bir çağrının hata vermesini sağlamak](#bir-çağrının-hata-vermesini-sağlamak)
+- [Çevrimdışı durum](#çevrimdışı-durum)
+- [Widget testi](#widget-testi)
+- [Giriş, dosyalar ve diğerleri](#giriş-dosyalar-ve-diğerleri)
+- [Size söyleyemeyecekleri](#size-söyleyemeyecekleri)
+
 ## Test yazma
 
 Onu `WonzyFire`'a `FirebaseFirestore.instance` yerine verin:
@@ -42,7 +49,8 @@ final db = FakeFirestore(clock: () => DateTime.utc(2027));
 
 ## Bir çağrının hata vermesini sağlamak
 
-Sunucuya ulaşan her çağrıdan önce `onRequest`'e sorulur. Çağrının hangi kodla hata vereceğini ya da `null` döndürür:
+Sunucuya ulaşan her çağrıdan önce `onRequest`'e sorulur. Yalnızca var olmayan bir dokümanı değiştirmek için
+sorulmaz: o `notFound` ile hata verir. Çağrının hangi kodla hata vereceğini ya da `null` döndürür:
 
 ```dart
 db.onRequest = (request) => request.kind == FakeRequestKind.update
@@ -54,7 +62,25 @@ final result = await clubs.update('a', (f) => [f['name'].set('Go')]);
 expect(result.errorOrNull?.code, FirestoreErrorCode.permissionDenied);
 ```
 
-`request` ayrıca yolu ve bir yazma için, dokümanın yazmadan sonraki tam halini içerir.
+`FakeRequest`, çağrının ne yapmak istediğini söyler:
+
+| Özellik | Ne söyler? |
+|---|---|
+| `kind` | Aşağıdaki `FakeRequestKind`'lardan biri |
+| `path` | Doküman, örneğin `clubs/a`. Bir sorguda koleksiyonu ya da collection group'un adı |
+| `data` | Oluşturma ve güncellemede dokümanın yazmadan sonraki tam hali, diğerlerinde `null` |
+
+| `FakeRequestKind` | Hangi çağrılar? |
+|---|---|
+| `get` | Tek bir doküman, stream olarak da |
+| `list` | Bir sorgu: listeler, sayfalar, stream'ler, toplamlar |
+| `create` | Var olmayan bir dokümana yazma |
+| `update` | Var olan bir dokümanı değiştirme. `set`, `softDelete` ve `restore` da |
+| `delete` | `hardDelete` |
+
+Bir batch ya da transaction dokümanlarının her biri için sorar ve biri reddedilirse bütünüyle başarısız olur.
+`timeout`, `parse` ve `abortedByCaller` hiçbir zaman sunucudan gelmez. Onları döndürmek testteki bir yanlıştır:
+çağrı `invalidArgument` ile hata verir ve sebebini `message` söyler.
 
 Bir yazmanın hata verdiğini görmek için `permissionDenied` gibi kesin bir kod seçin. `unavailable` gibi geçici
 olabilecek bir kodda SDK yazmayı saklar ve tekrar dener. Fake de öyle yapar: sonuç kuyruktaki bir yazmadır. Bir
@@ -75,11 +101,19 @@ await db.enableNetwork();
 expect((await receipt.settled).isSuccess, isTrue);
 ```
 
-Çevrimdışıyken okumalar yalnızca cihazın daha önce okuduğu ya da yazdığı verileri döndürür. Diğer her şey
-için `unavailable` döner.
+Çevrimdışıyken okumalar yalnızca cihazın daha önce okuduğu ya da yazdığı verileri döndürür. Diğer her şey için ve
+sonucu boş olan bir listede `unavailable` döner. Sayılar, toplamlar, ilkinden sonraki sayfalar,
+`ReadPolicy.serverOnly` ve transaction'lar her zaman sunucu ister. Bir transaction asla kuyruğa alınmaz: hata verir.
 
-İlk yazma `FireConfig.writeTimeout` kadar, yani 5 saniye bekler. Testte bunu kısaltın, örneğin
+Cevap almayan her yazma `FireConfig.writeTimeout` kadar, yani 5 saniye bekler. Testte bunu kısaltın, örneğin
 `FireConfig(writeTimeout: Duration(milliseconds: 1))`.
+
+`enableNetwork` yazmaları beklemez. `waitForPendingWrites` bekler, ondan sonra sunucu hepsine cevap vermiştir:
+
+```dart
+await db.enableNetwork();
+await db.waitForPendingWrites();
+```
 
 ## Widget testi
 
@@ -96,8 +130,26 @@ testWidgets('the screen hears about a new club', (tester) async {
 });
 ```
 
+## Giriş, dosyalar ve diğerleri
+
+Diğer ürünler için bir fake yoktur. Onlarla ekranlarınızın arasına kendi yazdığınız küçük bir sınıfı koyun ve testte
+onu değiştirin. Sonuçlarını oluşturmak kolaydır, çünkü her hata oluşturulabilir:
+
+```dart
+class NoConnection implements Account {
+  @override
+  Future<AuthResult<FireUser>> signIn(String email, String password) async =>
+      const FireFailure(AuthError(AuthErrorCode.unavailable));
+}
+```
+
+Başarılı bir sonuç `FireSuccess(FireUser(uid: 'u1'))` olarak yazılır. `StorageError`, `FunctionsError` ve
+`RemoteConfigError` da aynı şekilde çalışır.
+
 ## Size söyleyemeyecekleri
 
+- SDK'nın bu paketin kullanmadığı bir çağrısı, örneğin `withConverter` hakkında herhangi bir şey. Böyle bir çağrı
+  `UnimplementedError` fırlatır.
 - Security Rules'unuzun doğru olup olmadığı. Onları [emülatörle](https://firebase.google.com/docs/rules/unit-tests)
   test edin.
 - Bir index'in eksik olup olmadığı. Bunu yalnızca gerçek bir proje, index'i oluşturan bir linkle söyler.
@@ -109,6 +161,9 @@ testWidgets('the screen hears about a new club', (tester) async {
 - Firestore'un birlikte izin vermediği filtrelerle yapılan bir sorgunun hangi kodla hata vereceği. Burada her zaman
   `invalidArgument`'tır. SDK ve sunucu `failedPrecondition` ve `unknown` da kullanır.
 - Bir platformun SDK'sının diğerlerinden farklı yaptığı şeyler.
+
+Bir test dosyası ya `FakeFirestore`'u ya da `fake_cloud_firestore` paketini kullanabilir, ikisini birden değil: o
+paket SDK'nın bütün `FieldValue`'larını değiştirir. Dosyaları teker teker taşıyın.
 
 Fake'in gerçeğe uyması için bu paketin 30'dan fazla testi iki kez çalışır: bir kez onunla, bir kez de macOS'taki SDK
 ve emülatörle. Bunlar değerleri, filtreleri, sayfaları, stream'leri, transaction'ları, reddedilen çağrıları ve

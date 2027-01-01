@@ -102,7 +102,7 @@ sayfası söyler. Neler ters gidebilir:
 | Ne zaman? | Ne alırsınız? |
 |---|---|
 | Generator bir sınıfı kullanamıyor | Alanın adını söyleyen bir build hatası |
-| Bütün bir doküman ya da bir güncellemede `set`'e verilen değer bir sınırı aşıyor | `invalidArgument` ile bir hata. Hiçbir şey gönderilmez. `increment`, `arrayUnion` ve `delete` kontrol edilmez, çünkü sonucu yalnızca sunucu bilir |
+| Bütün bir doküman ya da bir güncellemede `set`'e verilen değer bir sınıra uymuyor | `invalidArgument` ile bir hata. Hiçbir şey gönderilmez. `increment`, `arrayUnion` ve `delete` kontrol edilmez, çünkü sonucu yalnızca sunucu bilir |
 | Bir dokümanda varsayılan değeri olmayan ve `null` olamayan bir alan eksik ya da bir alanın tipi farklı | `parse` ile bir hata. Hangi doküman olduğunu `path` söyler |
 
 ```dart
@@ -144,8 +144,8 @@ final visits = CollectionRef<Visit>(
 
 Koleksiyon yolu olmayan bir yol, eksik bir id ve içinde `/` olan bir id `ArgumentError` fırlatır.
 
-Bir `FireDoc`'ta `id`, yolun tamamı olan `path` ve alanların bulunduğu `data` vardır. İçindeki her zaman
-`Timestamp` değil, UTC bir `DateTime`'dır.
+Bir `FireDoc`'ta `id`, yolun tamamı olan `path` ve alanların bulunduğu `data` vardır. İçindeki bütün
+zamanlar `Timestamp` değil, UTC `DateTime` olarak gelir.
 
 ## Adıyla alanlar
 
@@ -164,8 +164,8 @@ final inIzmir = visits.where((f) => f['address.city'].isEqualTo('Izmir'));
 final points = await inHall.sum((f) => f['points'].asNumber);
 ```
 
-Bedeli şu: yanlış bir ad ya da başka tipte bir değer derleme hatası vermez. Sorgu yalnızca hiçbir şey
-bulmaz. Her değeri saklandığı gibi verin, örneğin `f['sport'].isEqualTo(Sport.chess.name)`: burada
+Bedeli şu: yanlış bir ad ya da başka tipte bir değer derleme hatası vermez. Sorgu hata vermez, yalnızca boş
+sonuç döndürür. Her değeri saklandığı gibi verin, örneğin `f['sport'].isEqualTo(Sport.chess.name)`: burada
 enum'unuzu ya da sınıfınızı kimse metne çevirmez. `sum` ve `average` bir sayı ister, `asNumber` bunun sözünü
 verir. Böyle bir alanın adı `AnyFieldRef`'tir ve bütün değişiklikler onda da var: `set`, `delete`,
 `increment`, `arrayUnion`, `arrayRemove` ve `serverTimestamp`.
