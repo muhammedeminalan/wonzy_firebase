@@ -29,6 +29,21 @@ void main() {
     );
   });
 
+  test('email holds the address and the password', () {
+    final credential = FireCredential.email(
+      email: 'a@example.com',
+      password: 'secret1',
+    );
+
+    expect(credential.providerId, 'password');
+    expect(
+      credential.nativeCredential,
+      isA<EmailAuthCredential>()
+          .having((it) => it.email, 'email', 'a@example.com')
+          .having((it) => it.password, 'password', 'secret1'),
+    );
+  });
+
   test('native keeps the credential of the SDK', () {
     final native = GithubAuthProvider.credential('token');
 
@@ -50,5 +65,14 @@ void main() {
     expect(problemOf(phone(''))?.code, AuthErrorCode.invalidVerificationCode);
     expect(problemOf(phone('123456')), isNull);
     expect(problemOf(FireCredential.google(idToken: 'id')), isNull);
+  });
+
+  test('an empty email or password is a problem', () {
+    AuthErrorCode? problem(String email, String password) =>
+        problemOf(FireCredential.email(email: email, password: password))?.code;
+
+    expect(problem('', 'secret1'), AuthErrorCode.invalidEmail);
+    expect(problem('a@example.com', ''), AuthErrorCode.invalidCredentials);
+    expect(problem('a@example.com', 'secret1'), isNull);
   });
 }
