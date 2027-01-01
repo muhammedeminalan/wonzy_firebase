@@ -10,3 +10,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `FirestoreError` with a `FirestoreErrorCode` to switch on, and `TransactionAbort`.
 - `FireConfig`, `MetaFields`, `RetryPolicy` and `PageProbe`: the settings.
 - `WriteReceipt`: tells a confirmed write from a queued one, and reports a late rejection.
+- `FireDoc`: a document with UTC times, and reads that tell a missing document from an unknown one.
+- `AddReceipt`: the id of a new document, also while the write is queued.
