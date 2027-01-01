@@ -1,0 +1,27 @@
+name: wonzy_firebase
+description: Typed results, soft delete, pagination and offline-aware writes for Cloud Firestore. In development, no usable API yet.
+version: 0.1.0-dev
+repository: https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase
+issue_tracker: https://github.com/muhammedeminalan/wonzy_firebase/issues
+topics:
+  - firebase
+  - firestore
+  - pagination
+  - soft-delete
+
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+  # The first stable release with Dart 3.10.0. Flutter 3.38.0 has a beta of it.
+  flutter: ">=3.38.1"
+
+dependencies:
+  # 7.0.0 changed the native SDKs, not the Dart API.
+  cloud_firestore: ">=6.10.0 <8.0.0"
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

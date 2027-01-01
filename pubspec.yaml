@@ -4,7 +4,8 @@ publish_to: none
 environment:
   sdk: ^3.10.0
 
-workspace: []
+workspace:
+  - packages/wonzy_firebase
 
 dev_dependencies:
   very_good_analysis: ^10.1.0
