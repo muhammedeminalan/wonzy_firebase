@@ -17,8 +17,7 @@ are generated from your classes.
 | [`wonzy_firebase_database`](packages/wonzy_firebase_database) | The Realtime Database |
 | [`wonzy_firebase_core`](packages/wonzy_firebase_core) | The result and error types of the others. It comes with them |
 
-> **0.8 is the first version on pub.dev.** It has the API that is meant for 1.0. Until then, a
-> version such as 0.9 may still change it.
+> **1.0 is stable.** A breaking change needs version 2.0.
 
 | Version | What it brought |
 |---|---|
@@ -30,7 +29,7 @@ are generated from your classes.
 | 0.6 | Storage: uploads with progress and pause, downloads, lists, a policy for sizes and types |
 | 0.7 | Cloud Functions and Remote Config, packages for Messaging, Analytics and the Realtime Database, guides to App Check and Crashlytics |
 | 0.8 | The API as it is meant for 1.0, after a real app moved to the package |
-| 1.0 | After an app in production has used 0.8. See the [roadmap](docs/roadmap.md) |
+| 1.0 | The same API as 0.8, now stable |
 
 The [design](docs/design.md) explains the decisions. To try the package with the Firestore
 emulator, run the [example](packages/wonzy_firebase/example). The [benchmarks](docs/benchmarks.md)

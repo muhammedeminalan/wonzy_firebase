@@ -255,4 +255,4 @@ Crashlytics get a guide.
 | WF-100 | Migrate `gu_data` in the GÜ Kulüpler repository, in its own branch there | Its full test suite is green; list every API that felt wrong |
 | WF-101 | Benchmarks against raw `cloud_firestore` | Method and numbers published, unflattering ones too |
 | WF-102 | API review and freeze, as version 0.8.0 | No experimental API left unmarked |
-| WF-103 | Release 1.0.0 | Used in production by at least one app |
+| WF-103 | Release 1.0.0 | A demo app passes on Android and iOS with the published 0.8.0. The owner chose this on 2027-01-02, in place of an app in production |

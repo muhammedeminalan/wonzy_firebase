@@ -22,7 +22,7 @@ final result = await clubs.softDelete(clubId, actorId: userId);
 - **İhtiyacınız olan diğer her şey:** batch, transaction, stream, aggregate, OR filtreleri, bir
   sorgunun tamamına yazma, bellek cache'i ve bir widget.
 
-Bu erken bir sürüm: API 1.0'dan önce değişebilir. Sırada ne olduğunu
+API kararlı. Sırada ne olduğunu
 [yol haritası](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/docs/roadmap.md) (İngilizce)
 anlatıyor.
 
@@ -482,9 +482,7 @@ ama henüz otomatik test edilmiyor. Giriş ve dosya işlemleri yalnızca Firebas
 
 ## Sürümler
 
-Paket [semantic versioning](https://semver.org) kullanır. Yayındaki ilk uygulamalar bir şeyin değişmesi
-gerektiğini göstermezse 1.0.0, 0.8'in aynısı olacak. 1.0.0'dan sonra bir minor sürüm şunları
-ekleyebilir:
+Paket [semantic versioning](https://semver.org) kullanır. Bir minor sürüm şunları ekleyebilir:
 
 - yorumunda bunun olabileceği yazan enum'lara yeni değer, sealed class'lara yeni durum: bunların üzerindeki
   `switch`'i `_` ile bitirin,

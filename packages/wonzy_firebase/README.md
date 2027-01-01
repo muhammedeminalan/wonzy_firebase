@@ -21,7 +21,7 @@ final result = await clubs.softDelete(clubId, actorId: userId);
 - **Everything else you need:** batches, transactions, streams, aggregates, OR filters, writes
   to a whole query, a memory cache and a widget.
 
-This is an early version: the API can change before 1.0. The
+The API is stable. The
 [roadmap](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/docs/roadmap.md) says
 what comes next.
 
@@ -479,9 +479,7 @@ Firebase only.
 
 ## Versions
 
-The package follows [semantic versioning](https://semver.org). 0.8 is what 1.0.0 will be, unless
-the first apps in production show that something has to change. From 1.0.0 on, a minor version can
-add
+The package follows [semantic versioning](https://semver.org). A minor version can add
 
 - values to an enum and cases to a sealed class whose comment says so: end a `switch` over them
   with `_`,
@@ -494,7 +492,7 @@ What is marked `@experimental` can change in a minor version.
 
 Flutter için Cloud Firestore: exception yerine tipli sonuçlar, soft delete, sayfalama ve kuyruktaki yazmayı
 onaylanmış yazmadan ayıran bir API. Auth, Storage, Functions ve Remote Config de pakette. Koleksiyonlar
-sınıflarınızdan üretilir ya da elle yazılır. Bu erken bir sürüm: API 1.0'dan önce değişebilir.
+sınıflarınızdan üretilir ya da elle yazılır. API kararlı.
 
 Bu bölüm kısa bir özet. **[Türkçe sayfanın tamamı](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.tr.md)**
 sorguları, yazmaları, hataları, sınırları ve bütün rehberleri anlatıyor.

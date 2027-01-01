@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 0.8.0 is the first version on pub.dev. The ones below it were steps in the repository.
 
+## 1.0.0 (2027-01-02)
+
+The API of 0.8.0 is stable: a breaking change needs version 2.0.0. What is marked
+`@experimental` is not part of that promise.
+
 ## 0.8.1 (2027-01-02)
 
 ### Added

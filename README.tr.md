@@ -17,8 +17,7 @@ koleksiyonlar.
 | [`wonzy_firebase_database`](packages/wonzy_firebase_database/README.tr.md) | Realtime Database |
 | [`wonzy_firebase_core`](packages/wonzy_firebase_core/README.tr.md) | Diğer paketlerin sonuç ve hata tipleri. Onlarla birlikte gelir |
 
-> **0.8, pub.dev'deki ilk sürüm.** API'si 1.0 için düşünülen API. 1.0'a kadar 0.9 gibi bir sürüm
-> onu yine de değiştirebilir.
+> **1.0 kararlı sürüm.** Mevcut kodu bozan bir değişiklik için 2.0 gerekir.
 
 | Sürüm | Ne getirdi |
 |---|---|
@@ -30,7 +29,7 @@ koleksiyonlar.
 | 0.6 | Storage: ilerlemesi izlenen ve duraklatılabilen yükleme, indirme, listeleme, boyut ve tip kuralları |
 | 0.7 | Cloud Functions ve Remote Config, Messaging, Analytics ve Realtime Database paketleri, App Check ve Crashlytics rehberleri |
 | 0.8 | Gerçek bir uygulama pakete taşındıktan sonra, 1.0 için düşünülen API |
-| 1.0 | Yayındaki bir uygulama 0.8'i kullandıktan sonra. Bkz. [yol haritası](docs/roadmap.md) |
+| 1.0 | 0.8 ile aynı API, artık kararlı |
 
 Kararların gerekçesi [tasarım dokümanında](docs/design.md). Paketi Firestore emülatörüyle denemek için
 [örnek uygulamayı](packages/wonzy_firebase/example) çalıştırın. [Benchmark'lar](docs/benchmarks.md)

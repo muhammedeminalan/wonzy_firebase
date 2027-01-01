@@ -2,6 +2,10 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 1.0.0 (2027-01-02)
+
+The API of 0.1.0 is stable. Nothing else changed.
+
 ## 0.1.1 (2027-01-02)
 
 ### Added
