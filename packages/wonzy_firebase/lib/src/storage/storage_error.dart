@@ -31,8 +31,10 @@ enum StorageErrorCode {
   /// The file is larger than the call allows.
   tooLarge,
 
-  /// The local file does not exist, cannot be read or has changed during the
-  /// upload.
+  /// There is no file at the local path.
+  ///
+  /// This is checked once, before the upload starts. When the app may not read
+  /// the file, or the file disappears later, the SDK says [unknown].
   unreadableFile,
 
   /// The call itself is wrong, for example an empty path.
