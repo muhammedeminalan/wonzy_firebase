@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wonzy_firebase/auth.dart';
+import 'package:wonzy_firebase/src/auth/auth_platform.dart';
 
 import '../support/auth_stubs.dart';
 
@@ -77,6 +78,36 @@ void main() {
       });
     });
   }
+
+  test('a missing user is the one of the session', () async {
+    for (final MapEntry(key: name, value: call) in calls.entries) {
+      if (name.startsWith('reauthenticate')) continue;
+      failWith('user-not-found');
+
+      final result = await call();
+
+      expect(
+        result.errorOrNull?.code,
+        AuthErrorCode.unauthenticated,
+        reason: name,
+      );
+    }
+  });
+
+  test('in a browser, each call opens its own pop-up', () async {
+    debugIsWebOverride = true;
+    addTearDown(() => debugIsWebOverride = null);
+
+    final linked = await auth.linkWithProvider(FireProvider.google());
+    final proven = await auth.reauthenticateWithProvider(FireProvider.apple());
+
+    expect(linked.isSuccess, isTrue);
+    expect(proven.isSuccess, isTrue);
+    expect(script.calls, [
+      'linkWithPopup google.com',
+      'reauthenticateWithPopup apple.com',
+    ]);
+  });
 
   group('reauthenticating', () {
     // The SDK documents both. The web has only the second one, for an address

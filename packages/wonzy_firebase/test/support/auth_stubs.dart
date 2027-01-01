@@ -205,12 +205,20 @@ class StubUser extends Fake implements User {
       _prove('linkWithProvider ${provider.providerId}');
 
   @override
+  Future<UserCredential> linkWithPopup(AuthProvider provider) =>
+      _prove('linkWithPopup ${provider.providerId}');
+
+  @override
   Future<UserCredential> linkWithCredential(AuthCredential credential) =>
       _prove('linkWithCredential ${credential.providerId}');
 
   @override
   Future<UserCredential> reauthenticateWithProvider(AuthProvider provider) =>
       _prove('reauthenticateWithProvider ${provider.providerId}');
+
+  @override
+  Future<UserCredential> reauthenticateWithPopup(AuthProvider provider) =>
+      _prove('reauthenticateWithPopup ${provider.providerId}');
 
   @override
   Future<UserCredential> reauthenticateWithCredential(
