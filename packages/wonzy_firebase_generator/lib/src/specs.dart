@@ -227,3 +227,7 @@ final class ModelTypeSpec extends TypeSpec {
   /// The class as the library of the model writes it, with an import prefix.
   final String code;
 }
+
+/// The generated extension that converts the `@FireModel()` class [model],
+/// which may start with an import prefix.
+String converterOf(String model) => '${model}FireModel';
