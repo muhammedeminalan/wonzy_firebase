@@ -40,6 +40,13 @@ enum AuthErrorCode {
   /// up its quota for SMS. Ask the user to try again later.
   tooManyRequests,
 
+  /// There were too many wrong passwords for this address on this device. Show
+  /// how long to wait, which is [AuthError.retryAfter], and offer to reset the
+  /// password.
+  ///
+  /// Only this package returns it, and only with `AuthConfig.throttle`.
+  lockedOut,
+
   /// The server cannot be reached. Ask to check the connection.
   network,
 
@@ -144,6 +151,7 @@ final class AuthError implements FireError {
     this.cause,
     this.stackTrace,
     this.secondFactor,
+    this.retryAfter,
   });
 
   /// What went wrong.
@@ -177,6 +185,12 @@ final class AuthError implements FireError {
   ///   there, with a token from the plugin of the provider.
   final SecondFactorChallenge? secondFactor;
 
+  /// How long the address stays locked, after [AuthErrorCode.lockedOut].
+  ///
+  /// `null` for every other code: Firebase does not say how long its own
+  /// [AuthErrorCode.tooManyRequests] lasts.
+  final Duration? retryAfter;
+
   @override
   bool get isUnexpected => switch (code) {
     AuthErrorCode.misconfigured ||
@@ -187,6 +201,7 @@ final class AuthError implements FireError {
     AuthErrorCode.weakPassword ||
     AuthErrorCode.userDisabled ||
     AuthErrorCode.tooManyRequests ||
+    AuthErrorCode.lockedOut ||
     AuthErrorCode.network ||
     AuthErrorCode.timeout ||
     AuthErrorCode.requiresRecentLogin ||

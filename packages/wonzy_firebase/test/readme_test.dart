@@ -244,6 +244,7 @@ void main() {
       'README.md',
       sources: [
         'test/readme_test.dart',
+        'test/auth/guide_test.dart',
         'test/codegen/design/club.dart',
         'test/codegen/design/design_test.dart',
       ],

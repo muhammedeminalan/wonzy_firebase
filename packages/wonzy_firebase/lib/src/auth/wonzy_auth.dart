@@ -11,6 +11,7 @@ import 'package:wonzy_firebase/src/auth/fire_provider.dart';
 import 'package:wonzy_firebase/src/auth/fire_user.dart';
 import 'package:wonzy_firebase/src/auth/phone_verification.dart';
 import 'package:wonzy_firebase/src/auth/second_factor.dart';
+import 'package:wonzy_firebase/src/auth/sign_in_throttle.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 
 /// Firebase Authentication with typed results.
@@ -29,7 +30,8 @@ final class WonzyAuth {
   ///
   /// Throws an [ArgumentError] when [config] cannot work.
   WonzyAuth(this.nativeAuth, {AuthConfig config = const AuthConfig()})
-    : _guard = AuthGuard(config) {
+    : _guard = AuthGuard(config),
+      _lock = SignInLock(config.throttle) {
     checkAuthConfig(config);
   }
 
@@ -39,6 +41,7 @@ final class WonzyAuth {
   final FirebaseAuth nativeAuth;
 
   final AuthGuard _guard;
+  final SignInLock _lock;
 
   /// Who is signed in right now, or `null`.
   ///
@@ -99,18 +102,22 @@ final class WonzyAuth {
   /// Signs in with [email] and [password].
   ///
   /// Fails with [AuthErrorCode.invalidCredentials] for a wrong password and for
-  /// an unknown address alike, with [AuthErrorCode.userDisabled] or with
-  /// [AuthErrorCode.tooManyRequests]. Needs the network.
+  /// an unknown address alike, with [AuthErrorCode.userDisabled], with
+  /// [AuthErrorCode.tooManyRequests], or with [AuthErrorCode.lockedOut] when
+  /// [AuthConfig.throttle] is set. Needs the network.
   Future<AuthResult<FireUser>> signInWithEmail({
     required String email,
     required String password,
   }) async {
     if (email.isEmpty) return const FireFailure(_noEmail);
     if (password.isEmpty) return const FireFailure(_noPassword);
-    return _signIn(
-      () => nativeAuth.signInWithEmailAndPassword(
-        email: email,
-        password: password,
+    return _lock.guard(
+      email,
+      () => _signIn(
+        () => nativeAuth.signInWithEmailAndPassword(
+          email: email,
+          password: password,
+        ),
       ),
     );
   }
@@ -176,8 +183,11 @@ final class WonzyAuth {
     FireCredential credential,
   ) async {
     if (problemOf(credential) case final problem?) return FireFailure(problem);
-    return _signIn(
-      () => nativeAuth.signInWithCredential(credential.nativeCredential),
+    return _checkingPassword(
+      credential,
+      () => _signIn(
+        () => nativeAuth.signInWithCredential(credential.nativeCredential),
+      ),
     );
   }
 
@@ -444,9 +454,13 @@ final class WonzyAuth {
     FireCredential credential,
   ) async {
     if (problemOf(credential) case final problem?) return FireFailure(problem);
-    return _reauthenticate(
-      (user) => user.reauthenticateWithCredential(credential.nativeCredential),
-      isProven: credential.nativeCredential is! EmailAuthCredential,
+    return _checkingPassword(
+      credential,
+      () => _reauthenticate(
+        (user) =>
+            user.reauthenticateWithCredential(credential.nativeCredential),
+        isProven: credential.nativeCredential is! EmailAuthCredential,
+      ),
     );
   }
 
@@ -518,6 +532,18 @@ final class WonzyAuth {
       if (error.code != code) rethrow;
     }
   }
+
+  /// Runs [check] under the lock when [credential] has a password.
+  Future<AuthResult<T>> _checkingPassword<T>(
+    FireCredential credential,
+    Future<AuthResult<T>> Function() check,
+  ) => switch (credential.nativeCredential) {
+    EmailAuthCredential(:final email, password: _?) => _lock.guard(
+      email,
+      check,
+    ),
+    _ => check(),
+  };
 
   Future<AuthResult<FireUser>> _link(
     Future<UserCredential> Function(User user) action, {

@@ -2,6 +2,20 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.5.0-dev (Unreleased)
+
+### Added
+
+- `WonzyAuth` in `auth.dart`: email and password, Google, Apple, phone, guests and other
+  providers, with a typed `AuthError` that does not tell whether an address has an account.
+- Linking, unlinking, reauthentication and deletion of an account, and custom claims.
+- Signing in with a second factor. It needs Identity Platform.
+- `SignInThrottle`: makes somebody who types wrong passwords wait. Off by default.
+
+### Changed
+
+- The package depends on `firebase_auth`.
+
 ## 0.4.0 (Unreleased)
 
 ### Added

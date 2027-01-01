@@ -101,11 +101,25 @@ void main() {
     });
   });
 
-  test('a config without time to wait is rejected', () {
-    expect(
-      () => checkAuthConfig(const AuthConfig(timeout: Duration.zero)),
-      throwsArgumentError,
+  test('a config that cannot work is rejected', () {
+    DateTime now() => DateTime.utc(2027);
+    AuthConfig throttled({int maxFailures = 1, int seconds = 1}) => AuthConfig(
+      throttle: SignInThrottle(
+        clock: now,
+        maxFailures: maxFailures,
+        lockout: Duration(seconds: seconds),
+      ),
     );
-    expect(() => checkAuthConfig(const AuthConfig()), returnsNormally);
+
+    for (final config in [
+      const AuthConfig(timeout: Duration.zero),
+      throttled(maxFailures: 0),
+      throttled(seconds: 0),
+    ]) {
+      expect(() => checkAuthConfig(config), throwsArgumentError);
+    }
+    for (final config in [const AuthConfig(), throttled()]) {
+      expect(() => checkAuthConfig(config), returnsNormally);
+    }
   });
 }
