@@ -55,6 +55,10 @@ expect(result.errorOrNull?.code, FirestoreErrorCode.permissionDenied);
 
 `request` also has the path and, for a write, the whole document as it would be afterwards.
 
+Choose a code that is final, such as `permissionDenied`, to see a write fail. With one that can
+pass, such as `unavailable`, the SDK keeps the write and tries again. So does the fake: the result
+is a queued write. It is sent with the next write, or by `enableNetwork()`.
+
 The call waits when you return a future. So you can look at the screen while it loads, and a
 future that never completes is a server that does not answer.
 
@@ -95,8 +99,11 @@ testWidgets('the screen hears about a new club', (tester) async {
 - Whether your Security Rules are right. Test them with the
   [emulator](https://firebase.google.com/docs/rules/unit-tests).
 - Whether an index is missing. Only a real project says so, with a link that creates it.
-- Whether the SDK allows two filters in one query. It checks that when the app runs in debug
-  mode.
+- Whether a document is too large (1 MB), or a field has a name that Firestore reserves, such as
+  `__name__`.
+- What the SDK of one platform does differently from the others.
 
-Everything else is tested twice: the tests of this package run the same code with this fake, and
-with the SDK and the emulator.
+To keep the fake honest, more than 30 tests of this package run twice: with it, and with the SDK on
+macOS and the emulator. They cover values, filters, pages, streams, transactions, rejected calls and
+the time offline. What only the fake is tested for comes from the documentation and the source of
+the SDK.
