@@ -5,6 +5,8 @@ import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/storage/local_file.dart';
 import 'package:wonzy_firebase/src/storage/sdk_upload.dart';
 import 'package:wonzy_firebase/src/storage/storage_error.dart';
+import 'package:wonzy_firebase/src/storage/storage_error_mapper.dart';
+import 'package:wonzy_firebase/src/storage/storage_file_info.dart';
 import 'package:wonzy_firebase/src/storage/storage_upload.dart';
 
 /// Cloud Storage with typed results.
@@ -104,6 +106,39 @@ final class WonzyStorage {
         start: () => upload(_storage.ref(fullPath), metadata),
       ),
     };
+  }
+
+  /// Asks the server about the file at [path].
+  ///
+  /// Fails with [StorageErrorCode.notFound] when there is none.
+  Future<StorageResult<StorageFileInfo>> metadata(String path) =>
+      _call(path, (file) async => _infoOf(await file.getMetadata()));
+
+  static StorageFileInfo _infoOf(FullMetadata metadata) => StorageFileInfo(
+    path: metadata.fullPath,
+    // Every platform sends it. Without it something is wrong: fail, do not
+    // pretend that the file is empty.
+    sizeBytes: metadata.size!,
+    contentType: metadata.contentType,
+    cacheControl: metadata.cacheControl,
+    customMetadata: metadata.customMetadata ?? const {},
+    createdAt: metadata.timeCreated?.toUtc(),
+    updatedAt: metadata.updated?.toUtc(),
+  );
+
+  /// Runs [call] with the file at [path] and turns what it throws into a
+  /// failure.
+  Future<StorageResult<T>> _call<T>(
+    String path,
+    Future<T> Function(Reference file) call,
+  ) async {
+    final fullPath = _filePath(path);
+    if (fullPath == null) return const FireFailure(_invalidPath);
+    try {
+      return FireSuccess(await call(_storage.ref(fullPath)));
+    } on Object catch (error, stackTrace) {
+      return FireFailure(toStorageError(error, stackTrace));
+    }
   }
 
   static const _invalidPath = StorageError(
