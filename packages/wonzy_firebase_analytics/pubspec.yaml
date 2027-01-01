@@ -1,0 +1,32 @@
+name: wonzy_firebase_analytics
+description: Firebase Analytics with typed events. Says which event, parameter or user property breaks a limit, instead of dropping it in silence.
+version: 0.1.0
+repository: https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase_analytics
+issue_tracker: https://github.com/muhammedeminalan/wonzy_firebase/issues
+topics:
+  - firebase
+  - analytics
+  - events
+
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+  # The first stable release with Dart 3.10.0. Flutter 3.38.0 has a beta of it.
+  flutter: ">=3.38.1"
+
+dependencies:
+  # 12.6.0 needs firebase_core 4.14.0, like the lower bounds of wonzy_firebase. 13.0.0
+  # changed the native SDKs, without a breaking change in the Dart API.
+  firebase_analytics: ">=12.6.0 <14.0.0"
+  # Comes with firebase_analytics, which decides the version.
+  firebase_core: ">=4.14.0 <6.0.0"
+  flutter:
+    sdk: flutter
+  # 1.17.0 has awaitNotRequired. Flutter 3.38.1 comes with it.
+  meta: ^1.17.0
+  wonzy_firebase_core: ^0.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

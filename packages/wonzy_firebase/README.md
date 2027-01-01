@@ -381,6 +381,8 @@ shows enums, JSON and live updates.
   typed parameters, when new values arrive, live updates.
 - [App Check](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/app-check.md):
   setup, debug tokens, and what a rejected call looks like.
+- [Crashlytics](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/crashlytics.md):
+  report unexpected errors without data of your users.
 - [From `cloud_firestore`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-cloud-firestore.md)
   and [from `cloud_firestore_odm`](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-odm.md):
   move an app that you have.

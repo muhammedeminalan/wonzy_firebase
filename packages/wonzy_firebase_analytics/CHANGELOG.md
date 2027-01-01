@@ -1,0 +1,14 @@
+# Changelog
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## 0.1.0 (Unreleased)
+
+### Added
+
+- `WonzyAnalytics`: events, screen views, the user id, user properties, consent, and the switch for
+  collection. Nothing throws: a failure is an `AnalyticsError`.
+- `AnalyticsEvent`: an event of the app, declared once as a constant or a class.
+- Names, parameters and values are checked before they are sent. What no platform and no plan of
+  Analytics accepts is a failure, and `onUnexpectedError` hears about it. A debug build also warns
+  about what Analytics leaves out without Analytics 360, and about a `purchase` without a currency.
