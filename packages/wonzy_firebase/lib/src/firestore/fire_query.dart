@@ -8,7 +8,8 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     this._fire,
     this._base,
     this._fields,
-    this._fromDoc, {
+    this._fromDoc,
+    this._payloads, {
     List<FireFilter> filters = const [],
     List<FireOrder> orders = const [],
     int? limit,
@@ -17,6 +18,20 @@ base class FireQuery<T extends Object, F extends TypedFields> {
        _orders = orders,
        _limit = limit,
        _isLimitToLast = isLimitToLast;
+
+  /// The same query, as a class that can do more.
+  FireQuery._of(FireQuery<T, F> query)
+    : this._(
+        query._fire,
+        query._base,
+        query._fields,
+        query._fromDoc,
+        query._payloads,
+        filters: query._filters,
+        orders: query._orders,
+        limit: query._limit,
+        isLimitToLast: query._isLimitToLast,
+      );
 
   final WonzyFire _fire;
 
@@ -27,6 +42,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   final Query<Json> Function() _base;
   final F _fields;
   final T Function(FireDoc doc) _fromDoc;
+  final WritePayloads _payloads;
   final List<FireFilter> _filters;
   final List<FireOrder> _orders;
   final int? _limit;
@@ -71,6 +87,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     _base,
     _fields,
     _fromDoc,
+    _payloads,
     filters: filters ?? _filters,
     orders: orders ?? _orders,
     limit: limit ?? _limit,
@@ -196,6 +213,66 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     } on Object catch (error, stackTrace) {
       return Stream.value(_fire._guard.failure(error, stackTrace));
     }
+  }
+
+  /// Makes the same [changes] to every document that matches.
+  ///
+  /// ```dart
+  /// final result = await fire.clubs
+  ///     .where((c) => c.city.isEqualTo('Izmir'))
+  ///     .updateAll((c) => [c.region.set('Aegean')]);
+  /// ```
+  ///
+  /// It first finds the documents on the server, 500 at a time, and then writes
+  /// them in batches of 500. So each one is written once, even when it does not
+  /// match any more afterwards. Costs a read and a write for each.
+  ///
+  /// This is not one transaction. A document that somebody adds or changes
+  /// meanwhile can be missed, or changed although it does not match any more.
+  /// When a batch fails, those before it stay, and
+  /// [FirestoreError.writtenCount] says how many documents they had. One
+  /// document that is deleted meanwhile fails its batch with
+  /// [FirestoreErrorCode.notFound].
+  ///
+  /// Offline it fails with [FirestoreErrorCode.unavailable] or
+  /// [FirestoreErrorCode.timeout] and writes nothing. When the connection is
+  /// lost later, the rest is queued, as [BulkReceipt.status] says.
+  ///
+  /// The app has to stay open until it is done. For many thousand documents use
+  /// a server instead.
+  Future<FirestoreResult<BulkReceipt>> updateAll(
+    List<FieldChange> Function(F fields) changes,
+  ) => _writeAll(() {
+    final update = FieldChange._toUpdate(changes(_fields));
+    _payloads.update(update); // Throws when it cannot be right.
+    return (batch, collection, id) =>
+        batch.update(collection, id, _payloads, update);
+  });
+
+  /// Deletes every document that matches for good. This cannot be undone.
+  ///
+  /// Without a condition this empties the collection. Documents in collections
+  /// below the deleted ones stay.
+  ///
+  /// It works and fails as [updateAll] does, and a document that somebody else
+  /// deletes meanwhile is fine.
+  Future<FirestoreResult<BulkReceipt>> hardDeleteAll() => _writeAll(
+    () =>
+        (batch, collection, id) => batch.hardDelete(collection, id),
+  );
+
+  Future<FirestoreResult<BulkReceipt>> _writeAll(
+    BulkWrite Function() build,
+  ) async {
+    late final BulkWrite write;
+    final documents = await _copy(orders: _ordersOfPages)._withNative((query) {
+      write = build();
+      return _fire._reader.references(query, isLimited: _limit != null);
+    });
+    return switch (documents) {
+      FireSuccess(:final data) => _fire._bulk.run(data, write),
+      FireFailure(:final error) => FireFailure(error),
+    };
   }
 
   /// The query of the SDK, for everything that this package does not cover.

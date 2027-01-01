@@ -7,6 +7,7 @@ import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/core/page_result.dart';
 import 'package:wonzy_firebase/src/core/read_cache.dart';
 import 'package:wonzy_firebase/src/firestore/batch_runner.dart';
+import 'package:wonzy_firebase/src/firestore/bulk_writer.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/document_id.dart';
 import 'package:wonzy_firebase/src/firestore/fire_config.dart';
@@ -25,6 +26,7 @@ import 'package:wonzy_firebase/src/firestore/write_scope.dart';
 part 'collection_scopes.dart';
 part 'fields.dart';
 part 'fire_query.dart';
+part 'soft_delete_query.dart';
 part 'typed_collection.dart';
 
 typedef _SnapshotCache =
@@ -110,6 +112,8 @@ final class WonzyFire {
   late final _reader = FirestoreReader(_guard);
   late final _watcher = FirestoreWatcher(_guard, _reader);
   late final _writer = FirestoreWriter(_guard, _onWrite);
+  late final _batches = BatchRunner(nativeFirestore, _guard, _onWrite);
+  late final _bulk = BulkWriter(_batches);
 
   /// Sends several writes that are applied together or not at all.
   ///
@@ -127,11 +131,7 @@ final class WonzyFire {
   /// Throws a [StateError] when the batch is used after [body] has ended.
   Future<FirestoreResult<WriteReceipt>> runBatch(
     void Function(FireBatch batch) body,
-  ) => BatchRunner(
-    nativeFirestore,
-    _guard,
-    _onWrite,
-  ).run((scope) => body(FireBatch._(this, scope)));
+  ) => _batches.run((scope) => body(FireBatch._(this, scope)));
 
   /// Reads documents and writes what depends on them, without losing a change
   /// that somebody else makes at the same time.
