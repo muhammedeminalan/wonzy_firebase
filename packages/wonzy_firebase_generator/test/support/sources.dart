@@ -15,6 +15,14 @@ final Map<String, String> runtimeSources = {
   'wonzy_firebase|lib/wonzy_firebase.dart': '''
 export 'src/annotations/annotations.dart';
 export 'src/codegen/codegen_version.dart';
+export 'src/codegen/field_readers.dart';
+
+class FireDoc {
+  const FireDoc({required this.id, required this.path, required this.data});
+  final String id;
+  final String path;
+  final Map<String, Object?> data;
+}
 ''',
   'cloud_firestore|lib/cloud_firestore.dart': '''
 class GeoPoint {}
