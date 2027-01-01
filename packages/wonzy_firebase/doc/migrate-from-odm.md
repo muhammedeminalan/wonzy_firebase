@@ -60,7 +60,12 @@ class Club {
 | `@Id()` | `@FireId()` |
 | `@JsonKey(name: 'member_count')` | `@FireField(name: 'member_count')` |
 | `@JsonSerializable` for a nested class | `@FireModel()` |
-| A `JsonConverter` | `CollectionRef` with your own functions, as in the [quick start](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.md#quick-start) |
+| `@Min`, `@Max` and `_$assertClub(this)` in the constructor | `@Min`, `@Max`, `@MaxLength` and `@NotEmpty`, and nothing in the constructor |
+| A `JsonConverter` | `CollectionRef` with your own functions, as in [the README](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/README.md#without-the-generator) |
+
+The ODM checks the limits of a field when an object is created, so also while it reads: an old
+document that breaks one cannot be read. Here they are checked when you write, and the call fails
+with `invalidArgument`.
 
 Remove `cloud_firestore_odm`, its generator and its part of `build.yaml`. `json_serializable` can
 stay when other classes need it. Then add `wonzy_firebase` and its

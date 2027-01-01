@@ -55,6 +55,7 @@ abstract class Event with _$Event {
 }
 ''',
   'lib/venue.dart': r'''
+import 'package:app/address.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:wonzy_firebase/wonzy_firebase.dart';
 
@@ -64,9 +65,32 @@ part 'venue.g.dart';
 @freezed
 @FireModel()
 abstract class Venue with _$Venue {
-  const factory Venue({required String city, @Default(0) int seats}) = _Venue;
+  const factory Venue({
+    required String city,
+    @Default(0) int seats,
+    Address? address,
+  }) = _Venue;
 
   factory Venue.fromJson(Map<String, dynamic> json) => _$VenueFromJson(json);
+}
+''',
+  'lib/address.dart': r'''
+import 'package:json_annotation/json_annotation.dart';
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+
+part 'address.g.dart';
+
+@JsonSerializable()
+@FireModel()
+class Address {
+  const Address({required this.street});
+
+  factory Address.fromJson(Map<String, dynamic> json) =>
+      _$AddressFromJson(json);
+
+  final String street;
+
+  Map<String, dynamic> toJson() => _$AddressToJson(this);
 }
 ''',
   'lib/ticket.dart': r'''
@@ -105,6 +129,12 @@ Future<Object?> use(WonzyFire fire, Map<String, dynamic> json) async {
   return [events, event.toJson(), Ticket.fromJson(json).toJson()];
 }
 ''',
+  'firestore.rules': '''
+// wonzy:begin tickets
+// wonzy:end tickets
+// wonzy:begin events
+// wonzy:end events
+''',
 };
 
 void main() {
@@ -113,13 +143,14 @@ void main() {
 
   File file(String path) => File('${app.path}/$path');
 
-  Future<void> dart(List<String> arguments) async {
+  Future<void> dart(List<String> arguments, {int exitsWith = 0}) async {
     final ProcessResult(:exitCode, :stdout, :stderr) = await Process.run(
       Platform.resolvedExecutable,
       arguments,
       workingDirectory: app.path,
     );
-    expect(exitCode, 0, reason: 'dart ${arguments.join(' ')}\n$stdout$stderr');
+    final output = 'dart ${arguments.join(' ')}\n$stdout$stderr';
+    expect(exitCode, exitsWith, reason: output);
   }
 
   Future<void> build() => dart(['run', 'build_runner', 'build']);
@@ -166,6 +197,32 @@ void main() {
     await dart(['format', '--output=none', '--set-exit-if-changed', 'lib']);
   });
 
+  test('the rules command reads the same models', () async {
+    const command = ['run', 'wonzy_firebase_generator:rules'];
+    await dart([...command, '--file=firestore.rules', '--check'], exitsWith: 1);
+    await dart([...command, '--file=firestore.rules']);
+
+    expect(file('firestore.rules').readAsStringSync(), '''
+// wonzy:begin tickets
+function ticketsFields() { return ['cents', 'createdAt', 'updatedAt']; }
+// wonzy:end tickets
+// wonzy:begin events
+function eventsFields() {
+  return [
+    'title',
+    'venue',
+    'guest_names',
+    'createdAt',
+    'updatedAt',
+    'isDeleted',
+    'deletedAt',
+    'deletedBy'
+  ];
+}
+// wonzy:end events
+''');
+  });
+
   test('a rebuild writes only the models that have changed', () async {
     expect(
       await writtenAfter(
@@ -186,5 +243,21 @@ void main() {
       await writtenAfter('lib/event.dart', (source) => '// A note.\n$source'),
       isEmpty,
     );
+  });
+
+  test('a new limit reaches every document that contains the model', () async {
+    expect(
+      await writtenAfter(
+        'lib/address.dart',
+        (source) => source.replaceFirst('  final String', '''
+  @NotEmpty()
+  @MaxLength(40)
+  final String'''),
+      ),
+      // event.dart does not even import address.dart.
+      unorderedEquals(['address.g.dart', 'venue.g.dart', 'event.g.dart']),
+    );
+    // The test before this one broke use.dart.
+    await dart(['analyze', '--fatal-infos', 'lib/event.g.dart']);
   });
 }
