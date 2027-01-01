@@ -42,7 +42,22 @@ enum AuthErrorCode {
   /// The call may still get through later. Only this package returns it.
   timeout,
 
-  /// The last sign-in is too long ago for a sensitive change.
+  /// The last sign-in is too long ago for a sensitive change: a new password, a
+  /// new address, or deleting the account.
+  ///
+  /// Let the user prove again who is there, and repeat the call:
+  ///
+  /// ```dart
+  /// final result = await auth.deleteAccount();
+  /// if (result.errorOrNull?.code == AuthErrorCode.requiresRecentLogin) {
+  ///   // Ask for the password here. FireUser.providerIds says which ways the
+  ///   // user has; for `google.com`, use reauthenticateWithProvider instead.
+  ///   final proof = await auth.reauthenticateWithCredential(
+  ///     FireCredential.email(email: email, password: password),
+  ///   );
+  ///   if (proof.isSuccess) await auth.deleteAccount();
+  /// }
+  /// ```
   requiresRecentLogin,
 
   /// Nobody is signed in, or the session has ended. Show the sign-in screen.

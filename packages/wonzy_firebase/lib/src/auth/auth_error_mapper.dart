@@ -42,6 +42,26 @@ AuthError toAuthError(
   ),
 };
 
+/// Corrects what a failure to link an account says about other accounts.
+///
+/// With [isProven], the user has just shown to own the new account, so they may
+/// hear that it is in use. An address that was only typed can be anybody's.
+AuthError toLinkError(AuthError error, {required bool isProven}) {
+  final code = switch (error.cause) {
+    FirebaseException(code: 'email-already-in-use') when isProven =>
+      AuthErrorCode.accountExistsWithDifferentCredential,
+    FirebaseException(code: 'credential-already-in-use') when !isProven =>
+      AuthErrorCode.invalidCredentials,
+    _ => error.code,
+  };
+  return AuthError(
+    code,
+    message: error.message,
+    cause: error.cause,
+    stackTrace: error.stackTrace,
+  );
+}
+
 /// Translates `FirebaseAuthException.code`.
 ///
 /// The list is https://firebase.google.com/docs/auth/flutter/errors. Never

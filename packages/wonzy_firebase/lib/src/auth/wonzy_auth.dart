@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:wonzy_firebase/src/auth/auth_claims.dart';
 import 'package:wonzy_firebase/src/auth/auth_config.dart';
 import 'package:wonzy_firebase/src/auth/auth_error.dart';
+import 'package:wonzy_firebase/src/auth/auth_error_mapper.dart';
 import 'package:wonzy_firebase/src/auth/auth_guard.dart';
 import 'package:wonzy_firebase/src/auth/fire_credential.dart';
 import 'package:wonzy_firebase/src/auth/fire_provider.dart';
@@ -275,6 +276,93 @@ final class WonzyAuth {
     );
   }
 
+  /// Opens the window of [provider] and adds the account that the user chooses
+  /// to the signed-in user, who can then sign in with either.
+  ///
+  /// A guest becomes a full user this way and keeps the id, so nothing that
+  /// belongs to it is lost.
+  ///
+  /// Fails with [AuthErrorCode.credentialAlreadyInUse] when another user has
+  /// this account, with [AuthErrorCode.accountExistsWithDifferentCredential]
+  /// when another user has its address, or with
+  /// [AuthErrorCode.providerAlreadyLinked]. Platforms, time limit and the other
+  /// failures are those of [signInWithProvider].
+  Future<AuthResult<FireUser>> linkWithProvider(FireProvider provider) => _link(
+    (user) => askProvider(
+      provider,
+      popup: user.linkWithPopup,
+      native: user.linkWithProvider,
+    ),
+    isProven: true,
+    waitsForUser: true,
+  );
+
+  /// Adds the account of [credential] to the signed-in user, like
+  /// [linkWithProvider]. Works on every platform.
+  ///
+  /// With [FireCredential.email], an address that is taken fails with
+  /// [AuthErrorCode.invalidCredentials]: see [registerWithEmail]. Needs the
+  /// network.
+  Future<AuthResult<FireUser>> linkWithCredential(
+    FireCredential credential,
+  ) async {
+    if (problemOf(credential) case final problem?) return FireFailure(problem);
+    return _link(
+      (user) => user.linkWithCredential(credential.nativeCredential),
+      isProven: credential.nativeCredential is! EmailAuthCredential,
+    );
+  }
+
+  /// Takes a way to sign in from the signed-in user, for example `google.com`.
+  /// [FireUser.providerIds] has the ones there are.
+  ///
+  /// Without the last one the user cannot come back after signing out, so keep
+  /// one. Fails with [AuthErrorCode.providerNotLinked]. Needs the network.
+  Future<AuthResult<FireUser>> unlink(String providerId) =>
+      _withUser((user) async => fireUserOf(await user.unlink(providerId)));
+
+  /// Opens the window of [provider] to prove again who is signed in, which some
+  /// calls ask for: see [AuthErrorCode.requiresRecentLogin].
+  ///
+  /// Fails with [AuthErrorCode.userMismatch] when the user chooses another
+  /// account; the session stays as it was. Platforms, time limit and the other
+  /// failures are those of [signInWithProvider].
+  Future<AuthResult<void>> reauthenticateWithProvider(FireProvider provider) =>
+      _withUser((user) async {
+        await askProvider(
+          provider,
+          popup: user.reauthenticateWithPopup,
+          native: user.reauthenticateWithProvider,
+        );
+      }, waitsForUser: true);
+
+  /// Proves again who is signed in, like [reauthenticateWithProvider]. Works on
+  /// every platform.
+  ///
+  /// Fails with [AuthErrorCode.invalidCredentials] for a wrong password. Needs
+  /// the network.
+  Future<AuthResult<void>> reauthenticateWithCredential(
+    FireCredential credential,
+  ) async {
+    if (problemOf(credential) case final problem?) return FireFailure(problem);
+    return _withUser((user) async {
+      await user.reauthenticateWithCredential(credential.nativeCredential);
+    });
+  }
+
+  /// Deletes the account of the signed-in user for good, and ends the session.
+  ///
+  /// Only the account: documents and files of the user stay. To delete them as
+  /// well, reauthenticate, delete them and call this last, because Security
+  /// Rules do not know the user afterwards. An app with Sign in with Apple also
+  /// has to revoke the token of Apple, with `revokeTokenWithAuthorizationCode`
+  /// of [nativeAuth].
+  ///
+  /// Fails with [AuthErrorCode.requiresRecentLogin] when the last sign-in is
+  /// too long ago. Needs the network.
+  Future<AuthResult<void>> deleteAccount() =>
+      _withUser((user) => user.delete());
+
   /// Ends the session on this device. Works offline.
   ///
   /// Succeeds when nobody is signed in. A guest cannot come back to the account
@@ -313,13 +401,33 @@ final class WonzyAuth {
     }
   }
 
+  Future<AuthResult<FireUser>> _link(
+    Future<UserCredential> Function(User user) action, {
+    required bool isProven,
+    bool waitsForUser = false,
+  }) async {
+    final result = await _withUser(
+      (user) async => _userOf(await action(user)),
+      waitsForUser: waitsForUser,
+    );
+    return switch (result) {
+      FireSuccess() => result,
+      FireFailure(:final error) => FireFailure(
+        toLinkError(error, isProven: isProven),
+      ),
+    };
+  }
+
   /// Runs [action] with the signed-in user. Fails when there is none.
   Future<AuthResult<T>> _withUser<T>(
-    Future<T> Function(User user) action,
-  ) async {
+    Future<T> Function(User user) action, {
+    bool waitsForUser = false,
+  }) async {
     final user = nativeAuth.currentUser;
     if (user == null) return const FireFailure(_nobody);
-    return _guard.run(() => action(user), isSignedIn: true);
+    return waitsForUser
+        ? _guard.runWithUser(() => action(user), isSignedIn: true)
+        : _guard.run(() => action(user), isSignedIn: true);
   }
 
   static const _nobody = AuthError(
