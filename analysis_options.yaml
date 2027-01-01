@@ -2,6 +2,11 @@
 # strict-raw-types and public_member_api_docs.
 include: package:very_good_analysis/analysis_options.yaml
 
+analyzer:
+  # Building the example for macOS puts sources of the Firebase plugins there.
+  exclude:
+    - build/**
+
 formatter:
   # The default. The lint package says "preserve", but published packages are checked
   # by pub.dev without this file, and kept commas would fail there.
