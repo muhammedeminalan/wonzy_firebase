@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 0.8.0 is the first version on pub.dev. The ones below it were steps in the repository.
 
+## 0.8.1 (Unreleased)
+
+### Fixed
+
+- `downloadBytes` always fails with `tooLarge` for a file above `maxBytes`. On iOS and macOS a
+  small file could come through when the device was busy.
+
 ## 0.8.0 (2027-01-01)
 
 ### Added
