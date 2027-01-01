@@ -1,6 +1,6 @@
 name: wonzy_firebase_messaging
 description: Firebase Cloud Messaging with typed results, one permission state, and one stream for every notification that opens your app, also when it listens late.
-version: 0.1.0
+version: 0.1.1
 repository: https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase_messaging
 issue_tracker: https://github.com/muhammedeminalan/wonzy_firebase/issues
 topics:

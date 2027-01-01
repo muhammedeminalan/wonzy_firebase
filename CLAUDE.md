@@ -18,7 +18,9 @@ typed result, soft delete, pagination, caching and code generation.
 ## 1. Working protocol
 
 1. **Talk to the owner in Turkish. Write everything in the repository in English**:
-   code, comments, commits, branches, PRs, issues, docs.
+   code, comments, commits, branches, PRs, issues, docs. One exception: the documentation for
+   users also exists in Turkish (`*.tr.md` and a short part in each package README). Change both
+   languages in the same PR.
 2. **One task at a time**, in roadmap order, through the `wf-task` skill. Do not
    merge, skip or reorder tasks.
 3. **Plan first.** Every task starts in plan mode. No code before the plan is approved.

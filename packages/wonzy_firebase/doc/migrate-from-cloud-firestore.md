@@ -1,5 +1,7 @@
 # From cloud_firestore
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/migrate-from-cloud-firestore.tr.md)
+
 `wonzy_firebase` uses `cloud_firestore`, and both work side by side in one app. So move one
 collection at a time. Your documents stay as they are.
 

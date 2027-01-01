@@ -1,5 +1,7 @@
 # Testing
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase/doc/testing.tr.md)
+
 `FakeFirestore` is a Firestore in memory. Code that uses your collections runs with it as it
 does in the app: no Firebase project, no emulator, no device.
 

@@ -1,5 +1,7 @@
 # Badge and images
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_messaging/doc/badge-and-images.tr.md)
+
 Firebase can do both without native code in Flutter: the message says what it wants. Only images
 on iOS need something in your app, and no package can install that for you.
 

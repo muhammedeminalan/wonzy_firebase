@@ -1,5 +1,7 @@
 # wonzy_firebase_messaging
 
+**English** | [Türkçe](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_messaging/README.tr.md)
+
 Push messages with Firebase Cloud Messaging, with typed results and no exceptions to catch.
 
 ```dart
@@ -291,6 +293,63 @@ text of the system.
 - **Not tested with a real push yet.** Opened messages were tested on an iOS 27 simulator with
   simulated pushes, both for a start of the app and for an app in the background. Android and the
   web were only tested in Dart. A token from Firebase was not requested.
+
+## Türkçe
+
+Firebase Cloud Messaging ile push mesajları: tipli sonuçlar, tek bir izin durumu ve uygulamayı açan her
+bildirim için, geç dinlemeye başlasanız bile çalışan tek bir stream. Bu erken bir sürüm: API 1.0'dan önce
+değişebilir.
+
+**SDK, siz hiçbir çağrı yapmadan, Firebase başlar başlamaz bir token oluşturur ve cihaz bilgisi gönderir.**
+Bunu nasıl kapatacağınız da Türkçe sayfada.
+
+Bu bölüm kısa bir özet.
+**[Türkçe sayfanın tamamı](https://github.com/muhammedeminalan/wonzy_firebase/blob/main/packages/wonzy_firebase_messaging/README.tr.md)**
+izinleri, token'ları, topic'leri, platform kurulumunu ve paketi eklemenin ne yaptığını anlatıyor.
+
+Paketi ekleyin. Uygulamanızın ayrıca bir
+[Firebase projesine](https://firebase.google.com/docs/flutter/setup) ve her platform için kuruluma
+ihtiyacı var:
+
+```sh
+flutter pub add wonzy_firebase_messaging firebase_messaging firebase_core
+```
+
+`main()` içinde tek bir nesne oluşturun. O andan itibaren birinin açtığı bildirimleri saklar:
+
+```dart
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/widgets.dart';
+import 'package:wonzy_firebase_messaging/wonzy_firebase_messaging.dart';
+```
+
+```dart
+late final WonzyMessaging messaging;
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  messaging = WonzyMessaging(
+    FirebaseMessaging.instance,
+    config: const MessagingConfig(webVapidKey: 'your public key'),
+  );
+  runApp(const App());
+}
+```
+
+Uygulamanın bir yere gitmeye hazır olduğu noktada, örneğin girişten sonra dinleyin:
+
+```dart
+messaging.watchOpened(Push.fromJson).listen((event) {
+  switch (event) {
+    case FireSuccess(:final data):
+      openChat(data.payload.chatId);
+    case FireFailure(:final error):
+      print('This message cannot be read: ${error.message}');
+  }
+});
+```
 
 ## License
 

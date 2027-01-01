@@ -1,6 +1,6 @@
 name: wonzy_firebase_analytics
 description: Firebase Analytics with typed events. Says which event, parameter or user property breaks a limit, instead of dropping it in silence.
-version: 0.1.0
+version: 0.1.1
 repository: https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase_analytics
 issue_tracker: https://github.com/muhammedeminalan/wonzy_firebase/issues
 topics:

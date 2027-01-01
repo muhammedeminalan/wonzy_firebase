@@ -1,6 +1,6 @@
 name: wonzy_firebase_generator
 description: Code generator for wonzy_firebase. Writes typed Firestore collections, filters and updates from Dart classes.
-version: 0.8.0
+version: 0.8.1
 repository: https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase_generator
 issue_tracker: https://github.com/muhammedeminalan/wonzy_firebase/issues
 topics:
