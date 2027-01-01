@@ -6,6 +6,7 @@ part of 'wonzy_fire.dart';
 base class FireQuery<T extends Object, F extends TypedFields> {
   const FireQuery._(
     this._fire,
+    this._path,
     this._base,
     this._fields,
     this._fromDoc,
@@ -23,6 +24,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   FireQuery._of(FireQuery<T, F> query)
     : this._(
         query._fire,
+        query._path,
         query._base,
         query._fields,
         query._fromDoc,
@@ -34,6 +36,9 @@ base class FireQuery<T extends Object, F extends TypedFields> {
       );
 
   final WonzyFire _fire;
+
+  /// Where the documents are.
+  final String _path;
 
   /// Makes the query without the conditions of the caller.
   ///
@@ -84,6 +89,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     bool? isLimitToLast,
   }) => FireQuery._(
     _fire,
+    _path,
     _base,
     _fields,
     _fromDoc,
@@ -110,7 +116,8 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   Future<FirestoreResult<List<T>>> getList({
     ReadPolicy policy = ReadPolicy.serverFirst,
   }) => _withNative(
-    (query) => _fire._reader.getList(query, _fromDoc, policy: policy),
+    (query) =>
+        _fire._reader.getList(query, _fromDoc, path: _path, policy: policy),
   );
 
   /// Reads a part of the documents.
@@ -139,6 +146,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     return _fire._reader.getPage(
       query,
       _fromDoc,
+      path: _path,
       limit: limit ?? _fire.config.pageSize,
       probe: _fire.config.pageProbe,
       after: after,
@@ -150,7 +158,8 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// Costs one read for up to 1000 of them, and at least one. Needs the
   /// server: offline it fails with [FirestoreErrorCode.unavailable] or
   /// [FirestoreErrorCode.timeout]. Writes that are still queued do not count.
-  Future<FirestoreResult<int>> count() => _withNative(_fire._reader.count);
+  Future<FirestoreResult<int>> count() =>
+      _withNative((query) => _fire._reader.count(query, path: _path));
 
   /// Adds up the numbers in [field] of every document that matches.
   ///
@@ -166,7 +175,8 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   Future<FirestoreResult<double>> sum(
     FieldRef<num?> Function(F fields) field,
   ) => _withNative(
-    (query) => _fire._reader.sum(query, field(_fields)._dottedPath),
+    (query) =>
+        _fire._reader.sum(query, field(_fields)._dottedPath, path: _path),
   );
 
   /// The mean of the numbers in [field] of every document that matches.
@@ -176,7 +186,8 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   Future<FirestoreResult<double?>> average(
     FieldRef<num?> Function(F fields) field,
   ) => _withNative(
-    (query) => _fire._reader.average(query, field(_fields)._dottedPath),
+    (query) =>
+        _fire._reader.average(query, field(_fields)._dottedPath, path: _path),
   );
 
   /// The orders, and those that Firestore adds itself.
@@ -215,7 +226,7 @@ base class FireQuery<T extends Object, F extends TypedFields> {
   /// is read before somebody listens, and every listener counts.
   Stream<FirestoreResult<List<T>>> watchList() {
     try {
-      return _fire._watcher.watchList(nativeQuery, _fromDoc);
+      return _fire._watcher.watchList(nativeQuery, _fromDoc, path: _path);
     } on Object catch (error, stackTrace) {
       return Stream.value(_fire._guard.failure(error, stackTrace));
     }
@@ -273,7 +284,11 @@ base class FireQuery<T extends Object, F extends TypedFields> {
     late final BulkWrite write;
     final documents = await _copy(orders: _ordersOfPages)._withNative((query) {
       write = build();
-      return _fire._reader.references(query, isLimited: _limit != null);
+      return _fire._reader.references(
+        query,
+        path: _path,
+        isLimited: _limit != null,
+      );
     });
     return switch (documents) {
       FireSuccess(:final data) => _fire._bulk.run(data, write),

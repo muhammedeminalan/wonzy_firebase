@@ -295,7 +295,7 @@ void main() {
 
     final result = await FirestoreReader(
       const FirestoreGuard(FireConfig()),
-    ).references(query, isLimited: false);
+    ).references(query, isLimited: false, path: 'clubs');
 
     expect(query.calls, ['limit 500', 'after 499', 'limit 500']);
     expect(options.map((option) => option.source), everyElement(Source.server));

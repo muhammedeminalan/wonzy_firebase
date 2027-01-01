@@ -161,6 +161,7 @@ void main() {
       final result = await reader.getList(
         db.collection('clubs').orderBy('name'),
         _name,
+        path: 'clubs',
       );
 
       expect(result.dataOrNull, ['Art', 'Chess']);
@@ -170,6 +171,7 @@ void main() {
       final result = await reader.getList(
         FakeFirebaseFirestore().collection('clubs'),
         _name,
+        path: 'clubs',
       );
 
       expect(result.dataOrNull, isEmpty);
@@ -192,6 +194,7 @@ void main() {
             ]),
           ),
           _name,
+          path: 'clubs',
         );
 
         expect(result.errorOrNull?.code, FirestoreErrorCode.parse);
@@ -204,6 +207,7 @@ void main() {
       final result = await oneTry.getList(
         StubQuery(onGet: (_) async => StubQuerySnapshot([], isFromCache: true)),
         _name,
+        path: 'clubs',
       );
 
       expect(result.errorOrNull?.code, FirestoreErrorCode.unavailable);
@@ -233,6 +237,7 @@ void main() {
                         : Completer<QuerySnapshot<Json>>().future,
                   ),
                   _name,
+                  path: 'clubs',
                 )
                 .then((value) => result = value),
           );
@@ -263,7 +268,7 @@ void main() {
           _name,
         ),
       );
-      unawaited(reader.getList(StubQuery(onGet: hang), _name));
+      unawaited(reader.getList(StubQuery(onGet: hang), _name, path: 'clubs'));
       async.elapse(const Duration(seconds: 10));
     });
 

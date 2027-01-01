@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 import 'package:wonzy_firebase/src/firestore/deleted_filter.dart';
 import 'package:wonzy_firebase/src/firestore/document_id.dart';
+import 'package:wonzy_firebase/src/firestore/fire_call.dart';
 import 'package:wonzy_firebase/src/firestore/fire_doc.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_error.dart';
 import 'package:wonzy_firebase/src/firestore/firestore_guard.dart';
@@ -41,6 +42,10 @@ final class FirestoreWatcher {
         documentAt(collection, id).snapshots(includeMetadataChanges: true),
     isUnknown: (snapshot) => !snapshot.exists && snapshot.metadata.isFromCache,
     isChanged: (before, after) => !sameValue(before.data(), after.data()),
+    operation: FireOperation.watch,
+    path: '${collection.path}/$id',
+    metadataOf: (snapshot) => snapshot.metadata,
+    countOf: (snapshot, {required isFirst}) => snapshot.exists ? 1 : 0,
     read: (snapshot) async => _reader.parseDocument(
       await _withServerTimes(snapshot),
       fromDoc,
@@ -48,15 +53,21 @@ final class FirestoreWatcher {
     ),
   );
 
-  /// Listens to every document of [query].
+  /// Listens to every document of [query], whose collection is at [path].
   Stream<FirestoreResult<List<T>>> watchList<T>(
     Query<Json> query,
-    FromDoc<T> fromDoc,
-  ) => _watch<QuerySnapshot<Json>, List<T>>(
+    FromDoc<T> fromDoc, {
+    required String path,
+  }) => _watch<QuerySnapshot<Json>, List<T>>(
     open: () => query.snapshots(includeMetadataChanges: true),
     isUnknown: (snapshot) =>
         snapshot.docs.isEmpty && snapshot.metadata.isFromCache,
     isChanged: (_, after) => after.docChanges.isNotEmpty,
+    operation: FireOperation.watchList,
+    path: path,
+    metadataOf: (snapshot) => snapshot.metadata,
+    countOf: (snapshot, {required isFirst}) =>
+        isFirst ? snapshot.docs.length : snapshot.docChanges.length,
     read: (snapshot) async => _reader.parseAll(
       (await Future.wait(snapshot.docs.map(_withServerTimes))).nonNulls,
       fromDoc,
@@ -70,7 +81,47 @@ final class FirestoreWatcher {
     required bool Function(S snapshot) isUnknown,
     required bool Function(S before, S after) isChanged,
     required Future<FirestoreResult<R>> Function(S snapshot) read,
+    required FireOperation operation,
+    required String path,
+    required SnapshotMetadata Function(S snapshot) metadataOf,
+    required int Function(S snapshot, {required bool isFirst}) countOf,
   }) => Stream.multi((listener) {
+    final time = Stopwatch()..start();
+    var isFirst = true;
+    var hasServerAnswer = false;
+    void tell(CallFacts facts, {FirestoreErrorCode? error}) {
+      _guard.tell(
+        operation,
+        path,
+        isFirst ? time.elapsed : Duration.zero,
+        facts,
+        error: error,
+      );
+      isFirst = false;
+    }
+
+    /// Tells about the snapshots that the listener gets. The first one of the
+    /// server counts also when it has nothing new: it was paid for.
+    void tellAbout(S snapshot, {required bool isNews}) {
+      final SnapshotMetadata(:isFromCache, :hasPendingWrites) = metadataOf(
+        snapshot,
+      );
+      final isLocal = isFromCache || hasPendingWrites;
+      final isFirstAnswer = !isLocal && !hasServerAnswer;
+      if (!isNews && !isFirstAnswer) return;
+      if (isFirstAnswer) hasServerAnswer = true;
+      final count = countOf(snapshot, isFirst: isFirst || isFirstAnswer);
+      tell((
+        documentCount: count,
+        reads: switch (count) {
+          _ when isLocal => 0,
+          0 => 1,
+          _ => count,
+        },
+        isLocal: isLocal,
+      ));
+    }
+
     S? last;
     // An answer of the cache is unknown only until there was a real one. After
     // that, an empty list is what the device knows, for example because the
@@ -95,14 +146,21 @@ final class FirestoreWatcher {
               isKnown = isKnown || !isUnknown(snapshot);
               if (!isKnown) {
                 if (before == null) {
-                  waiting = Timer(patience, () => sink.add(null));
+                  waiting = Timer(patience, () {
+                    tell(
+                      FirestoreGuard.noFacts,
+                      error: FirestoreReader.notInCache.code,
+                    );
+                    sink.add(null);
+                  });
                 }
                 return;
               }
               waiting?.cancel();
-              if (before == null || !wasKnown || isChanged(before, snapshot)) {
-                sink.add(snapshot);
-              }
+              final isNews =
+                  before == null || !wasKnown || isChanged(before, snapshot);
+              tellAbout(snapshot, isNews: isNews);
+              if (isNews) sink.add(snapshot);
             },
             handleError: (error, stackTrace, sink) {
               waiting?.cancel();
@@ -118,18 +176,18 @@ final class FirestoreWatcher {
         )
         .asyncMap(
           (snapshot) async => snapshot == null
-              ? FireFailure<R, FirestoreError>(
-                  FirestoreReader.notInCache(
-                    'The server has not answered, and the local cache has no '
-                    'answer.',
-                  ),
+              ? const FireFailure<Never, FirestoreError>(
+                  FirestoreReader.notInCache,
                 )
               : await read(snapshot),
         )
         .listen(
           listener.add,
-          onError: (Object error, StackTrace stackTrace) =>
-              listener.add(_guard.failure(error, stackTrace)),
+          onError: (Object error, StackTrace stackTrace) {
+            final failure = _guard.failure<R>(error, stackTrace);
+            tell(FirestoreGuard.noFacts, error: failure.errorOrNull?.code);
+            listener.add(failure);
+          },
           onDone: listener.close,
         );
     listener
