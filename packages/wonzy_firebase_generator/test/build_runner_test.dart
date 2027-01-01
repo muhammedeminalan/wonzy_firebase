@@ -105,6 +105,12 @@ Future<Object?> use(WonzyFire fire, Map<String, dynamic> json) async {
   return [events, event.toJson(), Ticket.fromJson(json).toJson()];
 }
 ''',
+  'firestore.rules': '''
+// wonzy:begin tickets
+// wonzy:end tickets
+// wonzy:begin events
+// wonzy:end events
+''',
 };
 
 void main() {
@@ -164,6 +170,31 @@ void main() {
   test('works next to freezed and json_serializable', () async {
     await dart(['analyze', '--fatal-infos']);
     await dart(['format', '--output=none', '--set-exit-if-changed', 'lib']);
+  });
+
+  test('the rules command reads the same models', () async {
+    const command = ['run', 'wonzy_firebase_generator:rules'];
+    await dart([...command, '--file=firestore.rules']);
+
+    expect(file('firestore.rules').readAsStringSync(), '''
+// wonzy:begin tickets
+function ticketsFields() { return ['cents', 'createdAt', 'updatedAt']; }
+// wonzy:end tickets
+// wonzy:begin events
+function eventsFields() {
+  return [
+    'title',
+    'venue',
+    'guest_names',
+    'createdAt',
+    'updatedAt',
+    'isDeleted',
+    'deletedAt',
+    'deletedBy'
+  ];
+}
+// wonzy:end events
+''');
   });
 
   test('a rebuild writes only the models that have changed', () async {
