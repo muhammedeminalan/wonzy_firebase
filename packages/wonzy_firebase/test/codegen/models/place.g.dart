@@ -1,0 +1,38 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'place.dart';
+
+// **************************************************************************
+// Generator: WonzyFirebaseCodegen
+// **************************************************************************
+
+@wonzyCodegenV1
+Place _$PlaceFromMap(Map<String, Object?> map, [FireValueReader? place]) {
+  final fields = FireMapReader('Place', map, place);
+  return Place(
+    city: fields['city'].asString(),
+    zone: fields['zone'].orDefault(
+      Zone.north,
+      (value) => value.asEnum(Zone.values),
+    ),
+  );
+}
+
+Map<String, Object?> _$PlaceToMap(Place model) => {
+  'city': model.city,
+  'zone': model.zone.name,
+};
+
+/// Stores [Place] inside of a document.
+extension PlaceFireModel on Place {
+  /// Reads the [map] that [toFireMap] wrote.
+  ///
+  /// Throws a [FormatException] with the name of a field that does not fit.
+  static Place fromFireMap(
+    Map<String, Object?> map, [
+    FireValueReader? place,
+  ]) => _$PlaceFromMap(map, place);
+
+  /// The map that Firestore stores.
+  Map<String, Object?> toFireMap() => _$PlaceToMap(this);
+}
