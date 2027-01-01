@@ -20,3 +20,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A collection class and an accessor for every model with `@FireCollection`: `fire.clubs`, and
   `fire.clubPosts(clubId: id)` for a subcollection. Two collections of one library with the
   same accessor are a build error.
+- `@Min`, `@Max`, `@MaxLength` and `@NotEmpty` on a field. A write that breaks one sends
+  nothing and fails with `FirestoreErrorCode.invalidArgument`, and the message names the field
+  but not the value. This helps the user of an app. Only Security Rules protect the data.

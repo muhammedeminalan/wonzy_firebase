@@ -120,6 +120,45 @@ final posts = await fire.clubPosts(clubId: id).getList();
 
 Without `accessor` the last part of the path is the name, here `fire.posts(clubId: id)`.
 
+### Limits of a field
+
+```dart
+@NotEmpty()
+@MaxLength(40)
+final String name;
+
+@Min(1)
+@Max(5)
+final int? stars;
+```
+
+| Annotation | For | Allows |
+|---|---|---|
+| `@Min(1)`, `@Max(5)` | `int`, `double`, `num` | The limit itself too |
+| `@MaxLength(40)` | `String`, `List`, `Set`, `Map` | Up to 40 characters, items or entries |
+| `@NotEmpty()` | `String`, `List`, `Set`, `Map` | At least one. A text of spaces is not empty |
+
+A write that breaks a limit sends nothing. It fails with `FirestoreErrorCode.invalidArgument`,
+and the message names the field but not the value:
+`The field "Club.name" must have a length of at most 40.`
+
+> **This does not protect your data.** It helps the user of your app, who gets an answer at once
+> and offline. Anybody can write to Firestore without your app, so repeat every limit in your
+> Security Rules.
+
+- Checked are whole documents with every model in them, also in lists and maps, `set` in an
+  update, and the models that `arrayUnion` adds.
+- Not checked are changes whose result only the server knows: a number after `increment`, and
+  the length of a list after `arrayUnion` or `arrayRemove`.
+- `null` breaks no limit.
+- Documents that are older than a limit can be read, found and updated. Writing one as a whole
+  fails until its values are right.
+- A character is a UTF-16 code unit, as in `String.length`: an emoji has two or more. The
+  Firestore emulator counted the same for `size()` in Security Rules. Their reference only says
+  "characters".
+- Check the input in your form too. A wrong value that reaches a write counts as a bug, and
+  `FireConfig.onUnexpectedError` hears of it.
+
 ## Limits
 
 These are build errors that name the field and suggest a fix:
@@ -134,6 +173,8 @@ These are build errors that name the field and suggest a fix:
   name that generated code needs, such as `Map`, `Typed` or `Fire`
 - a field with the name of a member of the generated fields, such as `set` in a `@FireModel()`.
   Rename it in Dart and keep the stored name with `@FireField(name: 'set')`
+- a limit on a type that cannot have it, such as `@Min` on a `String`, or on a field that a
+  write does not contain, such as the document id
 - an accessor with the name of a member of `WonzyFire`, or of another collection in the same
   library
 
