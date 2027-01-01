@@ -26,6 +26,7 @@ import 'package:wonzy_firebase/src/firestore/write_scope.dart';
 part 'collection_scopes.dart';
 part 'fields.dart';
 part 'fire_query.dart';
+part 'model_fields.dart';
 part 'soft_delete_query.dart';
 part 'typed_collection.dart';
 

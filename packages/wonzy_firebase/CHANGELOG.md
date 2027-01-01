@@ -14,7 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `updateAll`, `softDeleteAll`, `restoreAll` and `hardDeleteAll` write to every
   document of a query. A failure says how many documents were written before it.
 
-## 0.1.0-dev (Unreleased)
+## 0.1.0 (Unreleased)
 
 ### Added
 
