@@ -85,12 +85,14 @@ void main() {
 
     test('the bounds of the query hold on ${platform.name}', () async {
       debugDefaultTargetPlatformOverride = platform;
-      Future<List<String>> all(DatabaseQuery<Message> query, bool back) async =>
-          (await pagesOf(
-            query,
-            2,
-            isDescending: back,
-          )).expand((page) => page).toList();
+      Future<List<String>> all(
+        DatabaseQuery<Message> query, {
+        required bool back,
+      }) async => (await pagesOf(
+        query,
+        2,
+        isDescending: back,
+      )).expand((page) => page).toList();
 
       for (final back in [false, true]) {
         List<String> range(int start, int end) {
@@ -99,38 +101,41 @@ void main() {
         }
 
         expect(
-          await all(messages.orderByChild('rank', equalTo: 1), back),
+          await all(messages.orderByChild('rank', equalTo: 1), back: back),
           range(9, 14),
         );
         expect(
-          await all(messages.orderByChild('rank', endAt: false), back),
+          await all(messages.orderByChild('rank', endAt: false), back: back),
           range(0, 7),
         );
         expect(
           await all(
             messages.orderByChild('rank', startAt: true, endAt: 1),
-            back,
+            back: back,
           ),
           range(7, 14),
         );
         // Without the field, which is all of the pages that start over.
         expect(
-          await all(messages.orderByChild('rank', endBefore: false), back),
+          await all(
+            messages.orderByChild('rank', endBefore: false),
+            back: back,
+          ),
           range(0, 5),
         );
         // More children have the value of the bound than fit on a page.
         expect(
-          await all(messages.orderByChild('rank', startAfter: 1), back),
+          await all(messages.orderByChild('rank', startAfter: 1), back: back),
           range(14, 20),
         );
         expect(
-          await all(messages.orderByChild('rank', endBefore: 1), back),
+          await all(messages.orderByChild('rank', endBefore: 1), back: back),
           range(0, 9),
         );
         expect(
           await all(
             messages.orderByKey(startAfter: 'k02', endBefore: 'k05'),
-            back,
+            back: back,
           ),
           range(3, 5),
         );
