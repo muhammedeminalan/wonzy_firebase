@@ -7,20 +7,20 @@ part of 'place.dart';
 // **************************************************************************
 
 @wonzyCodegenV1
-Place _$PlaceFromMap(Map<String, Object?> map, [FireValueReader? place]) {
-  final fields = FireMapReader('Place', map, place);
+Place _$PlaceFromMap(Map<String, Object?> $map, [FireValueReader? $place]) {
+  final $fields = FireMapReader('Place', $map, $place);
   return Place(
-    city: fields['city'].asString(),
-    zone: fields['zone'].orDefault(
+    city: $fields['city'].asString(),
+    zone: $fields['zone'].orDefault(
       Zone.north,
-      (value) => value.asEnum(Zone.values),
+      ($value) => $value.asEnum(Zone.values),
     ),
   );
 }
 
-Map<String, Object?> _$PlaceToMap(Place model) => {
-  'city': model.city,
-  'zone': EnumName(model.zone).name,
+Map<String, Object?> _$PlaceToMap(Place $model) => {
+  'city': $model.city,
+  'zone': EnumName($model.zone).name,
 };
 
 /// Stores [Place] inside of a document.

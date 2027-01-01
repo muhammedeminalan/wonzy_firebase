@@ -8,38 +8,38 @@ part of 'everything.dart';
 
 @wonzyCodegenV1
 Everything _$EverythingFromMap(
-  Map<String, Object?> map, [
-  FireValueReader? place,
+  Map<String, Object?> $map, [
+  FireValueReader? $place,
 ]) {
-  final fields = FireMapReader('Everything', map, place);
+  final $fields = FireMapReader('Everything', $map, $place);
   return Everything(
-    text: fields['text'].asString(),
-    count: fields['count'].asInt(),
-    ratio: fields['ratio'].asDouble(),
-    amount: fields['amount'].asNum(),
-    isOpen: fields['isOpen'].asBool(),
-    time: fields['time'].asDateTime(),
-    point: fields['point'].asGeoPoint(),
-    bytes: fields['bytes'].asBlob(),
-    reference: fields['reference'].asReference(),
-    color: fields['color'].asEnum(Color.values),
-    city: fields['city'].asEnum(City.values),
-    place: fields['place'].asModel(p.PlaceFireModel.fromFireMap),
-    texts: fields['texts'].asList((value) => value.asString()),
-    numbers: fields['numbers'].asSet((value) => value.asInt()),
-    scores: fields['scores'].asMap((value) => value.asDouble()),
-    colors: fields['colors'].asList((value) => value.asEnum(Color.values)),
-    cities: fields['cities'].asSet((value) => value.asEnum(City.values)),
-    palette: fields['palette'].asMap((value) => value.asEnum(Color.values)),
-    places: fields['places'].asList(
-      (value) => value.asModel(p.PlaceFireModel.fromFireMap),
+    text: $fields['text'].asString(),
+    count: $fields['count'].asInt(),
+    ratio: $fields['ratio'].asDouble(),
+    amount: $fields['amount'].asNum(),
+    isOpen: $fields['isOpen'].asBool(),
+    time: $fields['time'].asDateTime(),
+    point: $fields['point'].asGeoPoint(),
+    bytes: $fields['bytes'].asBlob(),
+    reference: $fields['reference'].asReference(),
+    color: $fields['color'].asEnum(Color.values),
+    city: $fields['city'].asEnum(City.values),
+    place: $fields['place'].asModel(p.PlaceFireModel.fromFireMap),
+    texts: $fields['texts'].asList(($value) => $value.asString()),
+    numbers: $fields['numbers'].asSet(($value) => $value.asInt()),
+    scores: $fields['scores'].asMap(($value) => $value.asDouble()),
+    colors: $fields['colors'].asList(($value) => $value.asEnum(Color.values)),
+    cities: $fields['cities'].asSet(($value) => $value.asEnum(City.values)),
+    palette: $fields['palette'].asMap(($value) => $value.asEnum(Color.values)),
+    places: $fields['places'].asList(
+      ($value) => $value.asModel(p.PlaceFireModel.fromFireMap),
     ),
-    deep: fields['deep'].asMap(
-      (value) => value.asList(
-        (value) => value.orNull(
-          (value) => value.asMap(
-            (value) => value.asSet(
-              (value) => value.orNull((value) => value.asDateTime()),
+    deep: $fields['deep'].asMap(
+      ($value) => $value.asList(
+        ($value) => $value.orNull(
+          ($value) => $value.asMap(
+            ($value) => $value.asSet(
+              ($value) => $value.orNull(($value) => $value.asDateTime()),
             ),
           ),
         ),
@@ -48,35 +48,37 @@ Everything _$EverythingFromMap(
   );
 }
 
-Map<String, Object?> _$EverythingToMap(Everything model) => {
-  'text': model.text,
-  'count': model.count,
-  'ratio': model.ratio,
-  'amount': model.amount,
-  'isOpen': model.isOpen,
-  'time': model.time,
-  'point': model.point,
-  'bytes': model.bytes,
-  'reference': model.reference,
-  'color': EnumName(model.color).name,
-  'city': EnumName(model.city).name,
-  'place': model.place.toFireMap(),
-  'texts': model.texts,
-  'numbers': model.numbers.toList(),
-  'scores': model.scores,
-  'colors': model.colors.map((value) => EnumName(value).name).toList(),
-  'cities': model.cities.map((value) => EnumName(value).name).toList(),
-  'palette': model.palette.map(
-    (key, value) => MapEntry(key, EnumName(value).name),
+Map<String, Object?> _$EverythingToMap(Everything $model) => {
+  'text': $model.text,
+  'count': $model.count,
+  'ratio': $model.ratio,
+  'amount': $model.amount,
+  'isOpen': $model.isOpen,
+  'time': $model.time,
+  'point': $model.point,
+  'bytes': $model.bytes,
+  'reference': $model.reference,
+  'color': EnumName($model.color).name,
+  'city': EnumName($model.city).name,
+  'place': p.PlaceFireModel($model.place).toFireMap(),
+  'texts': $model.texts,
+  'numbers': $model.numbers.toList(),
+  'scores': $model.scores,
+  'colors': $model.colors.map(($value) => EnumName($value).name).toList(),
+  'cities': $model.cities.map(($value) => EnumName($value).name).toList(),
+  'palette': $model.palette.map(
+    ($key, $value) => MapEntry($key, EnumName($value).name),
   ),
-  'places': model.places.map((value) => value.toFireMap()).toList(),
-  'deep': model.deep.map(
-    (key, value) => MapEntry(
-      key,
-      value
+  'places': $model.places
+      .map(($value) => p.PlaceFireModel($value).toFireMap())
+      .toList(),
+  'deep': $model.deep.map(
+    ($key, $value) => MapEntry(
+      $key,
+      $value
           .map(
-            (value) =>
-                value?.map((key, value) => MapEntry(key, value.toList())),
+            ($value) =>
+                $value?.map(($key, $value) => MapEntry($key, $value.toList())),
           )
           .toList(),
     ),
@@ -98,104 +100,117 @@ extension EverythingFireModel on Everything {
 }
 
 @wonzyCodegenV1
-Nothing _$NothingFromMap(Map<String, Object?> map, [FireValueReader? place]) {
-  final fields = FireMapReader('Nothing', map, place);
+Nothing _$NothingFromMap(Map<String, Object?> $map, [FireValueReader? $place]) {
+  final $fields = FireMapReader('Nothing', $map, $place);
   return Nothing(
-    text: fields['text'].orNull((value) => value.asString()),
-    count: fields['count'].orNull((value) => value.asInt()),
-    ratio: fields['ratio'].orNull((value) => value.asDouble()),
-    amount: fields['amount'].orNull((value) => value.asNum()),
-    isOpen: fields['isOpen'].orNull((value) => value.asBool()),
-    time: fields['time'].orNull((value) => value.asDateTime()),
-    point: fields['point'].orNull((value) => value.asGeoPoint()),
-    bytes: fields['bytes'].orNull((value) => value.asBlob()),
-    reference: fields['reference'].orNull((value) => value.asReference()),
-    color: fields['color'].orNull((value) => value.asEnum(Color.values)),
-    city: fields['city'].orNull((value) => value.asEnum(City.values)),
-    place: fields['place'].orNull(
-      (value) => value.asModel(p.PlaceFireModel.fromFireMap),
+    text: $fields['text'].orNull(($value) => $value.asString()),
+    count: $fields['count'].orNull(($value) => $value.asInt()),
+    ratio: $fields['ratio'].orNull(($value) => $value.asDouble()),
+    amount: $fields['amount'].orNull(($value) => $value.asNum()),
+    isOpen: $fields['isOpen'].orNull(($value) => $value.asBool()),
+    time: $fields['time'].orNull(($value) => $value.asDateTime()),
+    point: $fields['point'].orNull(($value) => $value.asGeoPoint()),
+    bytes: $fields['bytes'].orNull(($value) => $value.asBlob()),
+    reference: $fields['reference'].orNull(($value) => $value.asReference()),
+    color: $fields['color'].orNull(($value) => $value.asEnum(Color.values)),
+    city: $fields['city'].orNull(($value) => $value.asEnum(City.values)),
+    place: $fields['place'].orNull(
+      ($value) => $value.asModel(p.PlaceFireModel.fromFireMap),
     ),
-    texts: fields['texts'].orNull(
-      (value) =>
-          value.asList((value) => value.orNull((value) => value.asString())),
-    ),
-    numbers: fields['numbers'].orNull(
-      (value) => value.asSet((value) => value.orNull((value) => value.asInt())),
-    ),
-    scores: fields['scores'].orNull(
-      (value) =>
-          value.asMap((value) => value.orNull((value) => value.asDouble())),
-    ),
-    colors: fields['colors'].orNull(
-      (value) => value.asList(
-        (value) => value.orNull((value) => value.asEnum(Color.values)),
+    texts: $fields['texts'].orNull(
+      ($value) => $value.asList(
+        ($value) => $value.orNull(($value) => $value.asString()),
       ),
     ),
-    cities: fields['cities'].orNull(
-      (value) => value.asSet(
-        (value) => value.orNull((value) => value.asEnum(City.values)),
+    numbers: $fields['numbers'].orNull(
+      ($value) =>
+          $value.asSet(($value) => $value.orNull(($value) => $value.asInt())),
+    ),
+    scores: $fields['scores'].orNull(
+      ($value) => $value.asMap(
+        ($value) => $value.orNull(($value) => $value.asDouble()),
       ),
     ),
-    palette: fields['palette'].orNull(
-      (value) => value.asMap(
-        (value) => value.orNull((value) => value.asEnum(Color.values)),
+    colors: $fields['colors'].orNull(
+      ($value) => $value.asList(
+        ($value) => $value.orNull(($value) => $value.asEnum(Color.values)),
       ),
     ),
-    places: fields['places'].orNull(
-      (value) => value.asList(
-        (value) => value.orNull(
-          (value) => value.asModel(p.PlaceFireModel.fromFireMap),
+    cities: $fields['cities'].orNull(
+      ($value) => $value.asSet(
+        ($value) => $value.orNull(($value) => $value.asEnum(City.values)),
+      ),
+    ),
+    palette: $fields['palette'].orNull(
+      ($value) => $value.asMap(
+        ($value) => $value.orNull(($value) => $value.asEnum(Color.values)),
+      ),
+    ),
+    places: $fields['places'].orNull(
+      ($value) => $value.asList(
+        ($value) => $value.orNull(
+          ($value) => $value.asModel(p.PlaceFireModel.fromFireMap),
         ),
       ),
     ),
   );
 }
 
-Map<String, Object?> _$NothingToMap(Nothing model) => {
-  'text': model.text,
-  'count': model.count,
-  'ratio': model.ratio,
-  'amount': model.amount,
-  'isOpen': model.isOpen,
-  'time': model.time,
-  'point': model.point,
-  'bytes': model.bytes,
-  'reference': model.reference,
-  'color': switch (model.color) {
-    final value? => EnumName(value).name,
+Map<String, Object?> _$NothingToMap(Nothing $model) => {
+  'text': $model.text,
+  'count': $model.count,
+  'ratio': $model.ratio,
+  'amount': $model.amount,
+  'isOpen': $model.isOpen,
+  'time': $model.time,
+  'point': $model.point,
+  'bytes': $model.bytes,
+  'reference': $model.reference,
+  'color': switch ($model.color) {
+    final $value? => EnumName($value).name,
     null => null,
   },
-  'city': switch (model.city) {
-    final value? => EnumName(value).name,
+  'city': switch ($model.city) {
+    final $value? => EnumName($value).name,
     null => null,
   },
-  'place': model.place?.toFireMap(),
-  'texts': model.texts,
-  'numbers': model.numbers?.toList(),
-  'scores': model.scores,
-  'colors': model.colors
+  'place': switch ($model.place) {
+    final $value? => p.PlaceFireModel($value).toFireMap(),
+    null => null,
+  },
+  'texts': $model.texts,
+  'numbers': $model.numbers?.toList(),
+  'scores': $model.scores,
+  'colors': $model.colors
       ?.map(
-        (value) => switch (value) {
-          final value? => EnumName(value).name,
+        ($value) => switch ($value) {
+          final $value? => EnumName($value).name,
           null => null,
         },
       )
       .toList(),
-  'cities': model.cities
+  'cities': $model.cities
       ?.map(
-        (value) => switch (value) {
-          final value? => EnumName(value).name,
+        ($value) => switch ($value) {
+          final $value? => EnumName($value).name,
           null => null,
         },
       )
       .toList(),
-  'palette': model.palette?.map(
-    (key, value) => MapEntry(key, switch (value) {
-      final value? => EnumName(value).name,
+  'palette': $model.palette?.map(
+    ($key, $value) => MapEntry($key, switch ($value) {
+      final $value? => EnumName($value).name,
       null => null,
     }),
   ),
-  'places': model.places?.map((value) => value?.toFireMap()).toList(),
+  'places': $model.places
+      ?.map(
+        ($value) => switch ($value) {
+          final $value? => p.PlaceFireModel($value).toFireMap(),
+          null => null,
+        },
+      )
+      .toList(),
 };
 
 /// Stores [Nothing] inside of a document.
@@ -213,28 +228,31 @@ extension NothingFireModel on Nothing {
 }
 
 @wonzyCodegenV1
-Oddities _$OdditiesFromMap(Map<String, Object?> map, [FireValueReader? place]) {
-  final fields = FireMapReader('Oddities', map, place);
+Oddities _$OdditiesFromMap(
+  Map<String, Object?> $map, [
+  FireValueReader? $place,
+]) {
+  final $fields = FireMapReader('Oddities', $map, $place);
   return Oddities(
     null,
-    fields[r'price.in-$'].orNull((value) => value.asInt()),
+    $fields[r'price.in-$'].orNull(($value) => $value.asInt()),
     0,
-    fields['level'].orDefault(Oddities.lowest, (value) => value.asInt()),
-    fields["the owner's"].orDefault(const [
+    $fields['level'].orDefault(Oddities.lowest, ($value) => $value.asInt()),
+    $fields["the owner's"].orDefault(const [
       'new',
-    ], (value) => value.asList((value) => value.asString())),
-    fields['limit'].orDefault(
+    ], ($value) => $value.asList(($value) => $value.asString())),
+    $fields['limit'].orDefault(
       3,
-      (value) => value.orNull((value) => value.asInt()),
+      ($value) => $value.orNull(($value) => $value.asInt()),
     ),
   );
 }
 
-Map<String, Object?> _$OdditiesToMap(Oddities model) => {
-  r'price.in-$': model.price,
-  'level': model.level,
-  "the owner's": model.tags,
-  'limit': model.limit,
+Map<String, Object?> _$OdditiesToMap(Oddities $model) => {
+  r'price.in-$': $model.price,
+  'level': $model.level,
+  "the owner's": $model.tags,
+  'limit': $model.limit,
 };
 
 /// Stores [Oddities] inside of a document.

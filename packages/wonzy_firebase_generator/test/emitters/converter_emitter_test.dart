@@ -27,18 +27,18 @@ part of 'club.dart';
 // **************************************************************************
 
 @wonzyCodegenV1
-Club _$ClubFromDoc(FireDoc doc) {
-  final fields = FireMapReader('Club', doc.data);
+Club _$ClubFromDoc(FireDoc $doc) {
+  final $fields = FireMapReader('Club', $doc.data);
   return Club(
-    id: doc.id,
-    name: fields['name'].asString(),
-    memberCount: fields['memberCount'].asInt(),
+    id: $doc.id,
+    name: $fields['name'].asString(),
+    memberCount: $fields['memberCount'].asInt(),
   );
 }
 
-Map<String, Object?> _$ClubToMap(Club model) => {
-  'name': model.name,
-  'memberCount': model.memberCount,
+Map<String, Object?> _$ClubToMap(Club $model) => {
+  'name': $model.name,
+  'memberCount': $model.memberCount,
 };
 ''');
   });
@@ -53,11 +53,11 @@ class Follower { const Follower(this.id); final String id; }
       output,
       endsWith(r'''
 @wonzyCodegenV1
-Follower _$FollowerFromDoc(FireDoc doc) {
-  return Follower(doc.id);
+Follower _$FollowerFromDoc(FireDoc $doc) {
+  return Follower($doc.id);
 }
 
-Map<String, Object?> _$FollowerToMap(Follower model) => {};
+Map<String, Object?> _$FollowerToMap(Follower $model) => {};
 '''),
     );
   });
@@ -76,20 +76,20 @@ class Address {
       output,
       endsWith(r'''
 @wonzyCodegenV1
-Address _$AddressFromMap(Map<String, Object?> map, [FireValueReader? place]) {
-  final fields = FireMapReader('Address', map, place);
+Address _$AddressFromMap(Map<String, Object?> $map, [FireValueReader? $place]) {
+  final $fields = FireMapReader('Address', $map, $place);
   return Address(
-    fields['city'].asString(),
-    zip: fields['zip'].orDefault(
+    $fields['city'].asString(),
+    zip: $fields['zip'].orDefault(
       0,
-      (value) => value.orNull((value) => value.asInt()),
+      ($value) => $value.orNull(($value) => $value.asInt()),
     ),
   );
 }
 
-Map<String, Object?> _$AddressToMap(Address model) => {
-  'city': model.city,
-  'zip': model.zip,
+Map<String, Object?> _$AddressToMap(Address $model) => {
+  'city': $model.city,
+  'zip': $model.zip,
 };
 
 /// Stores [Address] inside of a document.
@@ -212,5 +212,57 @@ class Club {
         isEmpty,
       );
     });
+
+    for (final name in [
+      'doc',
+      'map',
+      'place',
+      'fields',
+      'value',
+      'model',
+      'key',
+    ]) {
+      test('a library that uses the name $name itself', () async {
+        const other = '''
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+part 'other.g.dart';
+enum Zone { north }
+@FireModel()
+class Place {
+  const Place(this.zone);
+  final Zone zone;
+}
+''';
+        String models(String declaration, String defaultCode, String prefix) =>
+            clubLibrary('''
+@FireCollection('clubs')
+class Club {
+  const Club(this.zones, [this.places = const {}, this.size = $defaultCode]);
+  final List<${prefix}Zone?> zones;
+  final Map<String, ${prefix}Place> places;
+  final int size;
+  static Club read(FireDoc snapshot) => _\$ClubFromDoc(snapshot);
+  Map<String, Object?> write() => _\$ClubToMap(this);
+}
+@FireModel()
+class Inner {
+  const Inner(this.near, {this.size = $defaultCode});
+  final ${prefix}Place? near;
+  final int? size;
+}
+$declaration
+''', imports: "import 'other.dart' ${prefix.isEmpty ? '' : 'as $name'};");
+
+        for (final library in [
+          models('const $name = 1;', name, ''),
+          models('', '0', '$name.'),
+        ]) {
+          expect(
+            await problemsOf({clubPath: library, 'app|lib/other.dart': other}),
+            isEmpty,
+          );
+        }
+      });
+    }
   });
 }

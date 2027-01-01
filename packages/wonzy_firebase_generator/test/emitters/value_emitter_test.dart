@@ -35,16 +35,16 @@ void main() {
   test('a parameter decides whether null is read, not the field', () {
     expect(
       emitRead(_string, 'field', isNullable: true),
-      'field.orNull((value) => value.asString())',
+      r'field.orNull(($value) => $value.asString())',
     );
     expect(
       emitReadOrDefault(_string, 'field', "'a'", isNullable: false),
-      "field.orDefault('a', (value) => value.asString())",
+      r"field.orDefault('a', ($value) => $value.asString())",
     );
     expect(
       emitReadOrDefault(_string, 'field', "'a'", isNullable: true),
-      "field.orDefault('a', (value) => "
-      'value.orNull((value) => value.asString()))',
+      r"field.orDefault('a', ($value) => "
+      r'$value.orNull(($value) => $value.asString()))',
     );
   });
 
@@ -56,12 +56,12 @@ void main() {
     expect(emitWrite(const MapTypeSpec(strings, isNullable: false), 'x'), 'x');
     expect(
       emitWrite(colors, 'x'),
-      'x.map((value) => EnumName(value).name).toList()',
+      r'x.map(($value) => EnumName($value).name).toList()',
     );
     expect(
       emitWrite(const MapTypeSpec(colors, isNullable: true), 'x'),
-      'x?.map((key, value) => MapEntry(key, '
-      'value.map((value) => EnumName(value).name).toList()))',
+      r'x?.map(($key, $value) => MapEntry($key, '
+      r'$value.map(($value) => EnumName($value).name).toList()))',
     );
   });
 
@@ -72,7 +72,7 @@ void main() {
     );
     expect(
       emitWrite(const SetTypeSpec(_color, isNullable: true), 'x'),
-      'x?.map((value) => EnumName(value).name).toList()',
+      r'x?.map(($value) => EnumName($value).name).toList()',
     );
   });
 
@@ -83,6 +83,6 @@ void main() {
       emitRead(address, 'field', isNullable: false),
       'field.asModel(a.AddressFireModel.fromFireMap)',
     );
-    expect(emitWrite(address, 'x'), 'x.toFireMap()');
+    expect(emitWrite(address, 'x'), 'a.AddressFireModel(x).toFireMap()');
   });
 }
