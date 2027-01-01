@@ -114,6 +114,17 @@ void main() {
       await expectInvalid(storage.list('clubs', after: next));
     });
 
+    test('a cursor of the same folder in another bucket', () async {
+      answer('users', [StubListResult(nextPageToken: '0')]);
+      final next = (await storage.list('users')).dataOrNull?.next;
+      requests.clear();
+      sdk = StubStorage(bucket: 'other');
+      storage = WonzyStorage(sdk);
+      answer('users', [StubListResult()]);
+
+      await expectInvalid(storage.list('users', after: next));
+    });
+
     test('a limit that the SDK does not take', () async {
       answer('users', [StubListResult()]);
 

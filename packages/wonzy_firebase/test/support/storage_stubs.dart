@@ -11,6 +11,11 @@ FirebaseException storageException(String code, {String? message}) =>
 
 /// Hands out one [StubReference] per path.
 final class StubStorage extends Fake implements FirebaseStorage {
+  StubStorage({this.bucket = 'bucket'});
+
+  @override
+  String bucket;
+
   /// The references that were asked for, by path.
   final references = <String, StubReference>{};
 

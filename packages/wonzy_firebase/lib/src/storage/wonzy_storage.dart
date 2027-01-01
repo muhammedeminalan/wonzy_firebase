@@ -227,7 +227,8 @@ final class WonzyStorage {
     switch (after) {
       case null:
         token = null;
-      case StoragePageCursor() when after.folder == folder:
+      case StoragePageCursor()
+          when after.bucket == _storage.bucket && after.folder == folder:
         token = after.token;
       default:
         return _invalid('after is not a cursor of this folder.');
@@ -246,7 +247,11 @@ final class WonzyStorage {
         ],
         next: next == null
             ? null
-            : StoragePageCursor(folder: folder, token: next),
+            : StoragePageCursor(
+                bucket: _storage.bucket,
+                folder: folder,
+                token: next,
+              ),
       );
     });
   }
