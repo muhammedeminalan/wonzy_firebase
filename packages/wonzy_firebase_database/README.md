@@ -19,7 +19,7 @@ final result = await messages.push(const Message(author: 'Ada', text: 'Hi'));
 - **Nothing that stops the app.** A field with a `.` in its name, or a wrong bound, stops an iOS
   app inside of the SDK. Here it is a failure, and nothing is sent.
 
-This is an early version: the API can change before 1.0. It is a companion of
+The API is stable. It is a companion of
 [`wonzy_firebase`](https://github.com/muhammedeminalan/wonzy_firebase/tree/main/packages/wonzy_firebase),
 which is for Cloud Firestore, and does not need it.
 
@@ -395,7 +395,7 @@ Flutter 3.38.1 and later, `firebase_database` 12.5.0 up to 13.x, `firebase_core`
 ## Türkçe
 
 Flutter için Firebase Realtime Database: tipli sonuçlar, iki yönde sayfalama ve kuyruktaki yazmayı onaylanmış
-yazmadan ayıran bir API. Yakalamanız gereken exception yok. Bu erken bir sürüm: API 1.0'dan önce değişebilir.
+yazmadan ayıran bir API. Yakalamanız gereken exception yok. API kararlı.
 
 **Kuyruktaki bir yazma bellekte tutulur: uygulama yazma gönderilmeden kapanırsa kaybolur.**
 

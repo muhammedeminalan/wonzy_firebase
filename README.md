@@ -17,7 +17,7 @@ are generated from your classes.
 | [`wonzy_firebase_database`](packages/wonzy_firebase_database) | The Realtime Database |
 | [`wonzy_firebase_core`](packages/wonzy_firebase_core) | The result and error types of the others. It comes with them |
 
-> **1.0 is stable.** A breaking change needs version 2.0.
+> **1.0 is stable**, for every package of the family. A breaking change needs version 2.0.
 
 | Version | What it brought |
 |---|---|
