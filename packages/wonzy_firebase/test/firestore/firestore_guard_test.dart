@@ -30,12 +30,16 @@ void main() {
     const guard = FirestoreGuard(FireConfig());
 
     test('returns what the server answers', () async {
+      // Counted, because the guard would swallow a `fail` in the callback.
+      var cacheReads = 0;
+
       final result = await guard.read(
         () async => 1,
-        cache: () => fail('the cache must not be asked'),
+        cache: () async => ++cacheReads,
       );
 
       expect(result, const FireSuccess<int, FirestoreError>(1));
+      expect(cacheReads, 0);
     });
 
     test('asks the cache once when the server does not answer in time', () {
@@ -88,12 +92,15 @@ void main() {
     });
 
     test('an error of the server does not ask the cache', () async {
+      var cacheReads = 0;
+
       final result = await guard.read<int>(
         () async => throw _sdk('permission-denied'),
-        cache: () => fail('the cache must not be asked'),
+        cache: () async => ++cacheReads,
       );
 
       expect(result.errorOrNull?.code, FirestoreErrorCode.permissionDenied);
+      expect(cacheReads, 0);
     });
 
     for (final code in ['aborted', 'unavailable']) {
@@ -134,6 +141,18 @@ void main() {
         });
       });
     }
+
+    test('follows the retry policy of the config', () async {
+      const guard = FirestoreGuard(FireConfig(retry: RetryPolicy.none));
+      var attempts = 0;
+
+      await guard.read<int>(() async {
+        attempts++;
+        throw _sdk('unavailable');
+      });
+
+      expect(attempts, 1);
+    });
 
     test('is not repeated after a timeout', () {
       fakeAsync((async) {
@@ -304,11 +323,9 @@ void main() {
     });
 
     test('is not called for an error of normal use', () async {
+      final reported = <FirestoreError>[];
       final guard = FirestoreGuard(
-        FireConfig(
-          retry: RetryPolicy.none,
-          onUnexpectedError: (error) => fail('called with $error'),
-        ),
+        FireConfig(retry: RetryPolicy.none, onUnexpectedError: reported.add),
       );
 
       for (final code in ['permission-denied', 'unavailable', 'not-found']) {
@@ -316,6 +333,28 @@ void main() {
         await guard.write(() async => throw _sdk(code));
         await guard.transaction<int>(() async => throw _sdk(code));
       }
+
+      expect(reported, isEmpty);
+    });
+
+    test('hears about writes and transactions, with their stacks', () async {
+      final reported = <FirestoreError>[];
+      final guard = FirestoreGuard(FireConfig(onUnexpectedError: reported.add));
+
+      await guard.write(
+        () => Future.error(_sdk('internal'), StackTrace.fromString('a write')),
+      );
+      await guard.transaction<int>(
+        () => Future.error(
+          _sdk('internal'),
+          StackTrace.fromString('a transaction'),
+        ),
+      );
+
+      expect(reported.map((error) => '${error.stackTrace}'), [
+        contains('a write'),
+        contains('a transaction'),
+      ]);
     });
 
     test('hears about a late failure too', () {

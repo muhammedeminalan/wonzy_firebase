@@ -7,7 +7,8 @@ import 'package:wonzy_firebase/src/firestore/firestore_error_mapper.dart';
 
 void main() {
   // Every code of FlutterFirebaseFirestoreException.java in cloud_firestore
-  // 7.3.0, which are the codes of gRPC.
+  // 7.3.0, which are the codes of gRPC, and two that the plugins for Apple
+  // ('parse-error') and Windows ('unknown-error') add.
   const sdkCodes = {
     'aborted': FirestoreErrorCode.aborted,
     'already-exists': FirestoreErrorCode.alreadyExists,
@@ -19,12 +20,14 @@ void main() {
     'invalid-argument': FirestoreErrorCode.invalidArgument,
     'not-found': FirestoreErrorCode.notFound,
     'out-of-range': FirestoreErrorCode.unknown,
+    'parse-error': FirestoreErrorCode.unknown,
     'permission-denied': FirestoreErrorCode.permissionDenied,
     'resource-exhausted': FirestoreErrorCode.resourceExhausted,
     'unauthenticated': FirestoreErrorCode.unauthenticated,
     'unavailable': FirestoreErrorCode.unavailable,
     'unimplemented': FirestoreErrorCode.unknown,
     'unknown': FirestoreErrorCode.unknown,
+    'unknown-error': FirestoreErrorCode.unknown,
   };
   const packageOnly = {
     FirestoreErrorCode.timeout,
