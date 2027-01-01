@@ -11,4 +11,10 @@ export 'src/auth/fire_credential.dart' show FireCredential;
 export 'src/auth/fire_provider.dart' show FireProvider;
 export 'src/auth/fire_user.dart' show FireUser;
 export 'src/auth/phone_verification.dart' show PhoneVerification;
+export 'src/auth/second_factor.dart'
+    show
+        PhoneSecondFactor,
+        SecondFactor,
+        SecondFactorChallenge,
+        TotpSecondFactor;
 export 'src/auth/wonzy_auth.dart' show WonzyAuth;

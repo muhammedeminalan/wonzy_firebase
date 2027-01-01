@@ -1,3 +1,4 @@
+import 'package:wonzy_firebase/src/auth/second_factor.dart';
 import 'package:wonzy_firebase/src/core/fire_error.dart';
 import 'package:wonzy_firebase/src/core/fire_result.dart';
 
@@ -103,7 +104,8 @@ enum AuthErrorCode {
   /// The user has not linked an account of this provider.
   providerNotLinked,
 
-  /// The password was right, and the account wants a second proof.
+  /// The password was right, and the account wants a second proof. Go on with
+  /// [AuthError.secondFactor]: [SecondFactorChallenge] shows how.
   secondFactorRequired,
 
   /// The project refuses this user: a blocking function said no, or signing up
@@ -124,7 +126,13 @@ enum AuthErrorCode {
 /// A failed Auth call. Switch on [code].
 final class AuthError implements FireError {
   /// Creates an error, for example to return a failure from a fake in a test.
-  const AuthError(this.code, {this.message, this.cause, this.stackTrace});
+  const AuthError(
+    this.code, {
+    this.message,
+    this.cause,
+    this.stackTrace,
+    this.secondFactor,
+  });
 
   /// What went wrong.
   final AuthErrorCode code;
@@ -145,6 +153,13 @@ final class AuthError implements FireError {
 
   @override
   final StackTrace? stackTrace;
+
+  /// What is needed to go on after [AuthErrorCode.secondFactorRequired].
+  ///
+  /// `null` for every other code, and after `reauthenticateWithProvider` on the
+  /// web, where the SDK does not pass it on. Use another way to reauthenticate
+  /// there.
+  final SecondFactorChallenge? secondFactor;
 
   @override
   bool get isUnexpected => switch (code) {

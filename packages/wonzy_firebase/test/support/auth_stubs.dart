@@ -84,6 +84,10 @@ class StubAuth extends Fake implements FirebaseAuth {
   late PhoneCodeSent codeSent;
   late PhoneCodeAutoRetrievalTimeout codeAutoRetrievalTimeout;
 
+  /// The second factor that the last [verifyPhoneNumber] was for.
+  MultiFactorInfo? multiFactorInfo;
+  MultiFactorSession? multiFactorSession;
+
   /// Called before [verifyPhoneNumber] returns, as the web does.
   void Function()? onVerifyPhoneNumber;
 
@@ -104,6 +108,8 @@ class StubAuth extends Fake implements FirebaseAuth {
     this.verificationFailed = verificationFailed;
     this.codeSent = codeSent;
     this.codeAutoRetrievalTimeout = codeAutoRetrievalTimeout;
+    this.multiFactorInfo = multiFactorInfo;
+    this.multiFactorSession = multiFactorSession;
     return script.answer(
       'verifyPhoneNumber $phoneNumber $forceResendingToken',
       () => onVerifyPhoneNumber?.call(),
@@ -244,4 +250,42 @@ class StubUserInfo extends Fake implements UserInfo {
 
   @override
   final String providerId;
+}
+
+/// What the SDK throws when the password was right.
+class StubMultiFactorException extends Fake
+    implements FirebaseAuthMultiFactorException {
+  StubMultiFactorException(this.resolver);
+
+  @override
+  final MultiFactorResolver resolver;
+
+  @override
+  String get code => 'second-factor-required';
+
+  @override
+  String? get message => 'raw $code';
+}
+
+/// The second step of a sign-in.
+class StubResolver extends Fake implements MultiFactorResolver {
+  StubResolver({this.hints = const [], SdkScript? script})
+    : script = script ?? SdkScript();
+
+  final SdkScript script;
+
+  /// What [resolveSignIn] was given.
+  MultiFactorAssertion? assertion;
+
+  @override
+  final List<MultiFactorInfo> hints;
+
+  @override
+  final session = MultiFactorSession('s1');
+
+  @override
+  Future<UserCredential> resolveSignIn(MultiFactorAssertion assertion) {
+    this.assertion = assertion;
+    return script.answer('resolveSignIn', () => StubUserCredential(StubUser()));
+  }
 }
