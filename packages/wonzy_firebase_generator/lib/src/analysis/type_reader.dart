@@ -1,0 +1,165 @@
+import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/nullability_suffix.dart';
+import 'package:analyzer/dart/element/type.dart';
+import 'package:wonzy_firebase_generator/src/analysis/annotation_reader.dart';
+import 'package:wonzy_firebase_generator/src/analysis/diagnostics.dart';
+import 'package:wonzy_firebase_generator/src/analysis/library_scope.dart';
+import 'package:wonzy_firebase_generator/src/specs.dart';
+
+/// Reads the type of one field. Throws when it cannot be stored.
+final class TypeReader {
+  /// Reads the type of [element], which messages call [fieldName].
+  const TypeReader(this._scope, this.element, this.fieldName);
+
+  final LibraryScope _scope;
+
+  /// The field or parameter with the type.
+  final Element element;
+
+  /// Such as `Club.name`.
+  final String fieldName;
+
+  /// The spec of [type].
+  TypeSpec read(DartType type) => _read(type, type);
+
+  TypeSpec _read(DartType type, DartType whole) {
+    if (type is InvalidType) {
+      throw invalid(
+        element,
+        '$fieldName has a type that cannot be found.',
+        fix:
+            'Import it, or $ignoreHint. A class that another generator writes '
+            'cannot be the type of a field.',
+      );
+    }
+    final isNullable = type.nullabilitySuffix == NullabilitySuffix.question;
+    final scalar = _scalarKindOf(type);
+    if (scalar != null) return ScalarTypeSpec(scalar, isNullable: isNullable);
+    return switch (type) {
+      InterfaceType(isDartCoreList: true, typeArguments: [final item]) =>
+        ListTypeSpec(_readItem(item, whole), isNullable: isNullable),
+      InterfaceType(isDartCoreSet: true, typeArguments: [final item]) =>
+        SetTypeSpec(_readItem(item, whole), isNullable: isNullable),
+      InterfaceType(
+        isDartCoreMap: true,
+        typeArguments: [final key, final value],
+      )
+          when key.isDartCoreString && !_isNullable(key) =>
+        MapTypeSpec(_read(value, whole), isNullable: isNullable),
+      InterfaceType(:final EnumElement element) => EnumTypeSpec(
+        _codeForEnum(element, type),
+        hidesName: _hasOwnName(element),
+        isNullable: isNullable,
+      ),
+      InterfaceType(:final ClassElement element)
+          when FireAnnotation.model.valueOn(element) != null =>
+        ModelTypeSpec(_codeFor(element), isNullable: isNullable),
+      _ => throw _unsupported(type, whole),
+    };
+  }
+
+  /// Firestore rejects a list directly inside of a list when it is written.
+  TypeSpec _readItem(DartType item, DartType whole) {
+    final spec = _read(item, whole);
+    if (spec is! ListTypeSpec && spec is! SetTypeSpec) return spec;
+    throw invalid(
+      element,
+      '$fieldName has the type `$whole`, a list of lists, which Firestore '
+      'cannot store.',
+      fix:
+          'Put the inner list into a class with @FireModel() or into a map, '
+          'or $ignoreHint.',
+    );
+  }
+
+  String _codeFor(InterfaceElement element) {
+    final code = _scope.codeFor(element);
+    if (code != null) return code;
+    throw invalid(
+      this.element,
+      '$fieldName needs `${element.name}`, which its library does not import.',
+      fix: 'Import ${element.library.uri}.',
+    );
+  }
+
+  /// `Setting.values` has one type, whatever the type arguments of a value are.
+  String _codeForEnum(EnumElement element, InterfaceType type) {
+    final code = _codeFor(element);
+    final types = element.library.typeSystem;
+    final item = types.instantiateInterfaceToBounds(
+      element: element,
+      nullabilitySuffix: NullabilitySuffix.none,
+    );
+    if (types.isSubtypeOf(item, type)) return code;
+    throw invalid(
+      this.element,
+      '$fieldName has the type `$type`, but `$code.values` is a '
+      '`List<$item>`.',
+      fix: 'Use the type `$item`, or $ignoreHint.',
+    );
+  }
+
+  Exception _unsupported(DartType type, DartType whole) {
+    final inside = type == whole ? '' : ' in `$whole`';
+    final element = type.element;
+    // Nobody can annotate a class of somebody else.
+    final canBeModel =
+        element is ClassElement &&
+        !element.library.isInSdk &&
+        packageOf(element) == packageOf(_scope.library);
+    return invalid(
+      this.element,
+      '$fieldName has the unsupported type `$type`$inside.',
+      fix: canBeModel
+          ? 'Annotate `${element.name}` with @FireModel(), or $ignoreHint.'
+          : 'Use a supported type, or $ignoreHint.',
+    );
+  }
+}
+
+bool _isNullable(DartType type) =>
+    type.nullabilitySuffix == NullabilitySuffix.question;
+
+/// `EnumName.name` is an extension getter: a member of the enum wins over it.
+bool _hasOwnName(EnumElement element) =>
+    element.getGetter('name') != null ||
+    element.getInheritedMember(Name(null, 'name')) != null;
+
+/// The SDK declares its types in both, which is no part of its API.
+const _firestorePackages = {
+  'cloud_firestore',
+  'cloud_firestore_platform_interface',
+};
+
+ScalarKind? _scalarKindOf(DartType type) {
+  if (type.isDartCoreString) return ScalarKind.string;
+  if (type.isDartCoreInt) return ScalarKind.integer;
+  if (type.isDartCoreDouble) return ScalarKind.decimal;
+  if (type.isDartCoreNum) return ScalarKind.number;
+  if (type.isDartCoreBool) return ScalarKind.boolean;
+  if (type is! InterfaceType) return null;
+  final element = type.element;
+  if (element.library.isDartCore) {
+    return element.name == 'DateTime' ? ScalarKind.dateTime : null;
+  }
+  if (!isInPackage(element, _firestorePackages)) return null;
+  return switch (element.name) {
+    'GeoPoint' => ScalarKind.geoPoint,
+    'Blob' => ScalarKind.blob,
+    'DocumentReference' when _isPlainReference(type) => ScalarKind.reference,
+    _ => null,
+  };
+}
+
+/// Whether the SDK returns such a reference: one without a converter, which is
+/// a `DocumentReference<Map<String, dynamic>>`.
+bool _isPlainReference(InterfaceType type) => switch (type.typeArguments) {
+  [DynamicType()] => true,
+  [final data] when data.isDartCoreObject => true,
+  [
+    InterfaceType(isDartCoreMap: true, typeArguments: [final key, final value]),
+  ] =>
+    key.isDartCoreString &&
+        (value is DynamicType || value.isDartCoreObject && _isNullable(value)),
+  _ => false,
+};

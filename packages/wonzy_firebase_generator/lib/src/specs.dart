@@ -1,0 +1,229 @@
+/// What the generator knows about the annotated classes.
+///
+/// Analysis creates these values and emitters read them, so an emitter needs
+/// no type of `package:analyzer`. Everything here is immutable.
+library;
+
+/// A class that is stored as a document, or as a map inside of one.
+final class ModelSpec {
+  /// Describes a class.
+  ModelSpec({
+    required this.name,
+    required this.collection,
+    required this.idField,
+    required List<FieldSpec> fields,
+    required List<ArgumentSpec> arguments,
+  }) : fields = List.unmodifiable(fields),
+       arguments = List.unmodifiable(arguments);
+
+  /// The name of the class.
+  final String name;
+
+  /// Where the documents are, or `null` for a map inside of a document.
+  final CollectionSpec? collection;
+
+  /// The name of the field with the document id, or `null` without one.
+  final String? idField;
+
+  /// The stored fields, in the order of their declaration.
+  final List<FieldSpec> fields;
+
+  /// What the unnamed constructor is called with, in its own order.
+  final List<ArgumentSpec> arguments;
+}
+
+/// What `@FireCollection` says.
+final class CollectionSpec {
+  /// Describes a collection.
+  const CollectionSpec({
+    required this.path,
+    required this.softDelete,
+    required this.accessor,
+  });
+
+  /// Where the documents are.
+  final CollectionPath path;
+
+  /// Whether documents are marked as deleted instead of removed.
+  final bool softDelete;
+
+  /// The name that the annotation asks for, or `null`.
+  final String? accessor;
+}
+
+/// The path of a collection, such as `clubs/{clubId}/posts`.
+final class CollectionPath {
+  /// Describes a path that was checked before.
+  CollectionPath(this.template, {required List<String> parentIds})
+    : parentIds = List.unmodifiable(parentIds);
+
+  /// The path as it was written.
+  final String template;
+
+  /// The names between braces, in order.
+  final List<String> parentIds;
+}
+
+/// A field that is stored in the document.
+final class FieldSpec {
+  /// Describes a field.
+  const FieldSpec({
+    required this.name,
+    required this.storedName,
+    required this.type,
+  });
+
+  /// The name in Dart.
+  final String name;
+
+  /// The name in the document.
+  final String storedName;
+
+  /// The type of the field.
+  final TypeSpec type;
+}
+
+/// One argument of the constructor call that creates a model.
+///
+/// Arguments that can be left out have no spec.
+sealed class ArgumentSpec {
+  const ArgumentSpec(this.label);
+
+  /// The name of a named parameter, `null` for a positional one.
+  final String? label;
+}
+
+/// Passes the document id.
+final class IdArgument extends ArgumentSpec {
+  /// Passes the document id.
+  const IdArgument(super.label);
+}
+
+/// Passes the value of a stored field.
+final class FieldArgument extends ArgumentSpec {
+  /// Passes the value of [field].
+  const FieldArgument(
+    super.label, {
+    required this.field,
+    required this.isNullable,
+    required this.defaultCode,
+  });
+
+  /// The field to read.
+  final FieldSpec field;
+
+  /// Whether the parameter accepts `null`. The field itself may not.
+  final bool isNullable;
+
+  /// The code of the default value, or `null` without one.
+  final String? defaultCode;
+}
+
+/// Passes the same code for every document.
+final class FixedArgument extends ArgumentSpec {
+  /// Passes [code].
+  const FixedArgument(super.label, this.code);
+
+  /// An expression that the library of the model can compile.
+  final String code;
+}
+
+/// The type of a stored value.
+sealed class TypeSpec {
+  const TypeSpec({required this.isNullable});
+
+  /// Whether `null` is a value of the type.
+  final bool isNullable;
+}
+
+/// Types that need no information but their name.
+enum ScalarKind {
+  /// `String`
+  string,
+
+  /// `int`
+  integer,
+
+  /// `double`
+  decimal,
+
+  /// `num`
+  number,
+
+  /// `bool`
+  boolean,
+
+  /// `DateTime`
+  dateTime,
+
+  /// `GeoPoint` of `cloud_firestore`
+  geoPoint,
+
+  /// `Blob` of `cloud_firestore`
+  blob,
+
+  /// `DocumentReference` of `cloud_firestore`
+  reference,
+}
+
+/// A single value.
+final class ScalarTypeSpec extends TypeSpec {
+  /// Describes a single value.
+  const ScalarTypeSpec(this.kind, {required super.isNullable});
+
+  /// Which type it is.
+  final ScalarKind kind;
+}
+
+/// An enum, stored by the name of its value.
+final class EnumTypeSpec extends TypeSpec {
+  /// Describes an enum.
+  const EnumTypeSpec(
+    this.code, {
+    required this.hidesName,
+    required super.isNullable,
+  });
+
+  /// The enum as the library of the model writes it, with an import prefix.
+  final String code;
+
+  /// Whether the enum has a member `name` of its own, which is not the name
+  /// of the value.
+  final bool hidesName;
+}
+
+/// A `List`.
+final class ListTypeSpec extends TypeSpec {
+  /// Describes a list.
+  const ListTypeSpec(this.item, {required super.isNullable});
+
+  /// The type of every item.
+  final TypeSpec item;
+}
+
+/// A `Set`, stored as a list.
+final class SetTypeSpec extends TypeSpec {
+  /// Describes a set.
+  const SetTypeSpec(this.item, {required super.isNullable});
+
+  /// The type of every item.
+  final TypeSpec item;
+}
+
+/// A `Map` with `String` keys.
+final class MapTypeSpec extends TypeSpec {
+  /// Describes a map.
+  const MapTypeSpec(this.value, {required super.isNullable});
+
+  /// The type of every value.
+  final TypeSpec value;
+}
+
+/// Another class with `@FireModel()`.
+final class ModelTypeSpec extends TypeSpec {
+  /// Describes a nested model.
+  const ModelTypeSpec(this.code, {required super.isNullable});
+
+  /// The class as the library of the model writes it, with an import prefix.
+  final String code;
+}

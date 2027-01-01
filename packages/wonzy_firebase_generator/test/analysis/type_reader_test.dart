@@ -1,0 +1,289 @@
+import 'package:test/test.dart';
+
+import '../support/analysis.dart';
+
+/// Used as the types of fields.
+const _types = '''
+enum Color { red, green }
+enum City {
+  ankara('Ankara');
+  const City(this.name);
+  final String name;
+}
+mixin Named { String get name => 'x'; }
+enum Team with Named { red }
+enum Setting<T> { dark<bool>(), size<int>() }
+enum Range<T extends num> { low<int>() }
+
+@FireModel()
+class Address {
+  const Address(this.city);
+  final String city;
+}
+
+class Plain {}
+''';
+
+/// The spec of a field with the type [type].
+Future<String> _read(
+  String type, {
+  String imports = '',
+  Map<String, String> others = const {},
+}) async {
+  final specs = await specsOf(
+    '''
+@FireCollection('clubs')
+class Club {
+  const Club(this.value);
+  final $type value;
+}
+$_types
+''',
+    imports: imports,
+    others: others,
+  );
+  return describe(specs.first.fields.single.type);
+}
+
+void main() {
+  const types = {
+    'String': 'string',
+    'int': 'integer',
+    'double': 'decimal',
+    'num': 'number',
+    'bool': 'boolean',
+    'DateTime': 'dateTime',
+    'GeoPoint': 'geoPoint',
+    'Blob': 'blob',
+    'DocumentReference<Map<String, dynamic>>': 'reference',
+    'DocumentReference<Map<String, Object?>>': 'reference',
+    'DocumentReference<Object?>': 'reference',
+    'DocumentReference': 'reference',
+    'Color': 'enum Color',
+    'City': 'enum City with a name',
+    'Team': 'enum Team with a name',
+    'Setting<dynamic>': 'enum Setting',
+    'Setting<Object?>': 'enum Setting',
+    'Range<num>': 'enum Range',
+    'Address': 'model Address',
+    'List<String>': 'List<string>',
+    'Set<Color>': 'Set<enum Color>',
+    'Map<String, int>': 'Map<integer>',
+    'List<Map<String, List<Address?>>>': 'List<Map<List<model Address?>>>',
+  };
+  for (final MapEntry(key: type, value: expected) in types.entries) {
+    test('$type and its nullable form are supported', () async {
+      expect(await _read(type), expected);
+      expect(await _read('$type?'), '$expected?');
+    });
+  }
+
+  test('an alias stands for its type', () async {
+    expect(
+      await _read(
+        'Names',
+        imports: "import 'names.dart';",
+        others: {'app|lib/names.dart': 'typedef Names = List<String>;'},
+      ),
+      'List<string>',
+    );
+  });
+
+  test('a type of another library keeps its import prefix', () async {
+    const others = {
+      'app|lib/other.dart': '''
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+enum Level { low }
+@FireModel()
+class Place {
+  const Place(this.name);
+  final String name;
+}
+''',
+    };
+
+    expect(
+      await _read('Level', imports: "import 'other.dart';", others: others),
+      'enum Level',
+    );
+    expect(
+      await _read(
+        'o.Level',
+        imports: "import 'other.dart' as o;",
+        others: others,
+      ),
+      'enum o.Level',
+    );
+    expect(
+      await _read(
+        'o.Place',
+        imports: "import 'other.dart' as o;",
+        others: others,
+      ),
+      'model o.Place',
+    );
+  });
+
+  group('a build error names the field for', () {
+    Future<void> expectUnsupported(
+      String type, {
+      required String problem,
+      required String fix,
+      String imports = '',
+      Map<String, String> others = const {},
+    }) => expectLater(
+      _read(type, imports: imports, others: others),
+      throwsInvalid(problem: problem, fix: fix, element: 'value'),
+    );
+
+    const useSupported =
+        'Use a supported type, or exclude the field with '
+        '@FireField(ignore: true).';
+    const unsupported = {
+      'RegExp': '`RegExp`',
+      'Object': '`Object`',
+      'Object?': '`Object?`',
+      'dynamic': '`dynamic`',
+      'Timestamp': '`Timestamp`',
+      'Duration?': '`Duration?`',
+      'Iterable<int>': '`Iterable<int>`',
+      '(int, int)': '`(int, int)`',
+      'void Function()': '`void Function()`',
+      'DocumentReference<Plain>': '`DocumentReference<Plain>`',
+      'DocumentReference<Map<String, Object>>':
+          '`DocumentReference<Map<String, Object>>`',
+      'DocumentReference<Map<String, String?>>':
+          '`DocumentReference<Map<String, String?>>`',
+      'DocumentReference<Map<int, Object?>>':
+          '`DocumentReference<Map<int, Object?>>`',
+      'Map<int, String>': '`Map<int, String>`',
+      'Map<String?, String>': '`Map<String?, String>`',
+      'List<RegExp>': '`RegExp` in `List<RegExp>`',
+      'Map<String, Set<RegExp>>': '`RegExp` in `Map<String, Set<RegExp>>`',
+    };
+    for (final MapEntry(key: type, value: text) in unsupported.entries) {
+      test(type, () async {
+        await expectUnsupported(
+          type,
+          problem: 'Club.value has the unsupported type $text.',
+          fix: useSupported,
+        );
+      });
+    }
+
+    test('a class that is no model', () async {
+      await expectUnsupported(
+        'List<Plain>',
+        problem:
+            'Club.value has the unsupported type `Plain` in `List<Plain>`.',
+        fix:
+            'Annotate `Plain` with @FireModel(), or exclude the field with '
+            '@FireField(ignore: true).',
+      );
+    });
+
+    test('a class of the package, used in its tests', () async {
+      await expectLater(
+        specsOfLibrary(
+          '''
+import 'package:app/plain.dart';
+import 'package:wonzy_firebase/wonzy_firebase.dart';
+@FireModel()
+class Club { const Club(this.value); final Plain value; }
+''',
+          others: {'app|lib/plain.dart': 'class Plain {}'},
+          path: 'app|test/club.dart',
+        ),
+        throwsInvalid(
+          problem: 'Club.value has the unsupported type `Plain`.',
+          fix:
+              'Annotate `Plain` with @FireModel(), or exclude the field with '
+              '@FireField(ignore: true).',
+          element: 'value',
+        ),
+      );
+    });
+
+    for (final name in ['GeoPoint', 'DocumentReference<Object?>', 'DateTime']) {
+      test('a class $name of somebody else', () async {
+        final declaration = name.replaceFirst('<Object?>', '<T>');
+        Future<void> expectPlain(String library, {required String fix}) =>
+            expectUnsupported(
+              'o.$name',
+              problem: 'Club.value has the unsupported type `$name`.',
+              fix: '$fix, or exclude the field with @FireField(ignore: true).',
+              imports: "import '$library' as o;",
+              others: {
+                'app|lib/own.dart': 'class $declaration {}',
+                'other|lib/other.dart': 'class $declaration {}',
+              },
+            );
+        final className = name.replaceFirst('<Object?>', '');
+
+        await expectPlain(
+          'own.dart',
+          fix: 'Annotate `$className` with @FireModel()',
+        );
+        await expectPlain(
+          'package:other/other.dart',
+          fix: 'Use a supported type',
+        );
+      });
+    }
+
+    for (final type in [
+      'List<List<int>>',
+      'List<Set<int>?>',
+      'Set<List<int>>',
+    ]) {
+      test('$type, which Firestore cannot store', () async {
+        await expectUnsupported(
+          type,
+          problem:
+              'Club.value has the type `$type`, a list of lists, which '
+              'Firestore cannot store.',
+          fix:
+              'Put the inner list into a class with @FireModel() or into a '
+              'map, or exclude the field with @FireField(ignore: true).',
+        );
+      });
+    }
+
+    test('an enum with type arguments that its values do not have', () async {
+      await expectUnsupported(
+        'List<Setting<bool>>',
+        problem:
+            'Club.value has the type `Setting<bool>`, but `Setting.values` is '
+            'a `List<Setting<dynamic>>`.',
+        fix:
+            'Use the type `Setting<dynamic>`, or exclude the field with '
+            '@FireField(ignore: true).',
+      );
+    });
+
+    test('a type that does not exist', () async {
+      await expectUnsupported(
+        'List<Missing>',
+        problem: 'Club.value has a type that cannot be found.',
+        fix:
+            'Import it, or exclude the field with @FireField(ignore: true). A '
+            'class that another generator writes cannot be the type of a '
+            'field.',
+      );
+    });
+
+    test('a type that the library does not import', () async {
+      await expectUnsupported(
+        'Levels',
+        problem: 'Club.value needs `Level`, which its library does not import.',
+        fix: 'Import package:app/level.dart.',
+        imports: "import 'levels.dart';",
+        others: {
+          'app|lib/level.dart': 'enum Level { low }',
+          'app|lib/levels.dart':
+              "import 'level.dart'; typedef Levels = List<Level>;",
+        },
+      );
+    });
+  });
+}
