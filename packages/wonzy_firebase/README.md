@@ -67,8 +67,14 @@ final page = await fire.clubs
     .orderBy((c) => c.memberCount.descending())
     .getPage(limit: 20);
 
-await fire.clubs.update(id, (c) => [c.memberCount.increment(1)]);
-await fire.clubs.softDelete(id, actorId: uid);
+final updated = await fire.clubs.update(
+  id,
+  (c) => [c.memberCount.increment(1)],
+);
+if (updated.isSuccess) print('One more member.');
+
+final deleted = await fire.clubs.softDelete(id, actorId: uid);
+if (deleted.isSuccess) print('Deleted. restore() brings it back.');
 ```
 
 The
@@ -116,7 +122,8 @@ final clubs = clubsOf(fire);
 ```
 
 ```dart
-await clubs.add(const Club(name: 'Chess'));
+final added = await clubs.add(const Club(name: 'Chess'));
+if (added.isSuccess) print('Added.');
 
 switch (await clubs.get(clubId)) {
   case FireSuccess(data: final club?):
