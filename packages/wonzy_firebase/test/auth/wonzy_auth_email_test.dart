@@ -102,6 +102,29 @@ void main() {
         });
       });
 
+      test('still signs in when the answer comes too late', () {
+        fakeAsync((async) {
+          final server = Completer<void>();
+          sdk.script.delay = server.future;
+          AuthResult<FireUser>? result;
+          unawaited(signIn(_email, _password).then((value) => result = value));
+          async.elapse(const Duration(seconds: 15));
+          expect(result?.errorOrNull?.code, AuthErrorCode.timeout);
+
+          sdk.script.delay = null;
+          AuthResult<void>? signedOut;
+          unawaited(auth.signOut().then((value) => signedOut = value));
+          async.flushMicrotasks();
+          expect(signedOut?.isSuccess, isTrue);
+          expect(auth.currentUser, isNull);
+
+          server.complete();
+          async.flushMicrotasks();
+          expect(auth.currentUser?.uid, 'u1', reason: 'signOut stops nothing');
+          expect(result?.errorOrNull?.code, AuthErrorCode.timeout);
+        });
+      });
+
       test('a success without a user is unexpected', () async {
         sdk.nextUser = null;
 

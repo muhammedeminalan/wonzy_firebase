@@ -279,6 +279,10 @@ final class WonzyAuth {
   ///
   /// Succeeds when nobody is signed in. A guest cannot come back to the account
   /// afterwards.
+  ///
+  /// Does not stop a sign-in that is still on its way, such as one that has
+  /// failed with [AuthErrorCode.timeout]. When it gets through after this, the
+  /// user is signed in again, and [watchUser] says so.
   Future<AuthResult<void>> signOut() => _guard.run(nativeAuth.signOut);
 
   /// What the id token of the signed-in user says, custom claims included.
@@ -290,10 +294,24 @@ final class WonzyAuth {
   /// Fails with [AuthErrorCode.unauthenticated] when nobody is signed in or the
   /// session was ended elsewhere. Works offline while the kept token is valid,
   /// and fails with [AuthErrorCode.network] after that.
+  ///
+  /// Two platforms need a later SDK than this package does:
+  ///
+  /// - Windows needs `firebase_auth` 7.2.0. Before it, the SDK does not pass on
+  ///   the claims, and this fails with [AuthErrorCode.unsupportedPlatform].
+  /// - Android needs 7.1.0 to say that the session was ended. Before it, that
+  ///   is [AuthErrorCode.unknown], because the SDK loses the code.
   Future<AuthResult<AuthClaims>> getClaims({bool forceRefresh = false}) =>
       _withUser((user) async {
         final token = await user.getIdTokenResult(forceRefresh);
-        return AuthClaims(token.claims ?? const {});
+        // Every token has claims, such as `sub`. Without this, somebody with a
+        // role would look like somebody without one.
+        final claims =
+            token.claims ??
+            (throw UnsupportedError(
+              'This version of firebase_auth does not pass on the claims here.',
+            ));
+        return AuthClaims(claims);
       });
 
   Future<AuthResult<FireUser>> _signIn(

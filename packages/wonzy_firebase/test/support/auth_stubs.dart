@@ -14,9 +14,13 @@ class SdkScript {
   /// Whether the server never answers.
   bool hangs = false;
 
+  /// The server answers when this completes, and at once while it is `null`.
+  Future<void>? delay;
+
   Future<T> answer<T>(String call, T Function() value) async {
     calls.add(call);
     if (hangs) return Completer<T>().future;
+    if (delay case final delay?) await delay;
     if (error case final error?) {
       Error.throwWithStackTrace(error, StackTrace.current);
     }
